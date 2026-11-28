@@ -45,6 +45,7 @@ Contexto: avisos, novos (pks recebidos agora), resultado, erro, falha, pedir_sen
                     <thead class="text-important">
                         <tr class="bg-base-50 dark:bg-base-900">
                             <th class="border-b border-base-200 font-semibold px-6 py-2 text-left whitespace-nowrap dark:border-base-800">Comunicação</th>
+                            <th class="border-b border-base-200 font-semibold px-3 py-2 text-left whitespace-nowrap dark:border-base-800">Movimento</th>
                             <th class="border-b border-base-200 font-semibold px-3 py-2 text-left whitespace-nowrap dark:border-base-800">Destinatário / Órgão</th>
                             <th class="border-b border-base-200 font-semibold px-6 py-2 text-left whitespace-nowrap dark:border-base-800">Disponibilização / Prazo</th>
                         </tr>
@@ -61,6 +62,14 @@ Contexto: avisos, novos (pks recebidos agora), resultado, erro, falha, pedir_sen
                                         <a href="{% url 'sistemas:processo' sistema.pk ambiente.pk aviso.numero_processo %}" title="Consultar o processo"
                                            class="font-semibold text-primary-600 whitespace-nowrap hover:text-primary-700 dark:text-primary-500">{{ aviso.numero_processo_formatado }}</a>
                                     {% endif %}
+                                    {% if aviso.rito %}<div class="text-subtle text-xs">Rito {{ aviso.rito|lower }}</div>{% endif %}
+                                    {% if aviso.situacao_tribunal %}<div class="text-subtle text-xs" title="Situação do aviso no tribunal">{{ aviso.situacao_tribunal }}</div>{% endif %}
+                                </td>
+                                <td class="align-top border-base-200 px-3 py-3 dark:border-base-800 {% if not forloop.first %}border-t{% endif %}">
+                                    {% if aviso.movimento or aviso.evento %}
+                                        <div class="font-medium text-important">{% if aviso.evento %}<span class="whitespace-nowrap">Evento {{ aviso.evento }}</span>{% if aviso.movimento %} · {% endif %}{% endif %}{{ aviso.movimento }}</div>
+                                        {% if aviso.data_movimento %}<div class="text-subtle text-xs">{{ aviso.data_movimento|date:"d/m/Y H:i" }}</div>{% endif %}
+                                    {% else %}<span class="text-subtle">—</span>{% endif %}
                                 </td>
                                 <td class="align-top border-base-200 px-3 py-3 dark:border-base-800 {% if not forloop.first %}border-t{% endif %}">
                                     <div class="font-medium text-important">{{ aviso.destinatario|default:"—" }}</div>
@@ -69,6 +78,11 @@ Contexto: avisos, novos (pks recebidos agora), resultado, erro, falha, pedir_sen
                                 <td class="align-top border-base-200 px-6 py-3 whitespace-nowrap dark:border-base-800 {% if not forloop.first %}border-t{% endif %}">
                                     <div class="font-medium text-important">{{ aviso.data_disponibilizacao|date:"d/m/Y H:i"|default:"—" }}</div>
                                     <div class="text-subtle text-xs">Prazo: {{ aviso.prazo_descricao }}</div>
+                                    {% if aviso.data_audiencia %}
+                                        <div class="flex font-semibold gap-1 items-center mt-1 text-orange-700 text-xs dark:text-orange-400">
+                                            <span class="material-symbols-outlined text-sm">event</span>{{ aviso.audiencia_descricao }}: {{ aviso.data_audiencia|date:"d/m/Y H:i" }}
+                                        </div>
+                                    {% endif %}
                                 </td>
                             </tr>
                         {% endfor %}

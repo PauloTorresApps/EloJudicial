@@ -14,13 +14,11 @@ Usado por PJe, Projudi, e-SAJ, eproc (srv=intercomunicacao2.2) e serviços próp
 
 from xml.etree.ElementTree import SubElement, tostring
 
-from django.utils import timezone
-
 from .base import ClienteMNI
 from .comum import (
     Aviso, ConteudoDocumento, Documento, Movimento, Parte, Polo, Processo, Representante, ResultadoAvisos,
-    ResultadoDocumentos, ResultadoProcesso, conteudo_binario, corpo_resposta, data, envelope_soap, filho, filhos,
-    numero, ordem_data, organizar_processo, separar_mtom, serializar, texto, textos,
+    ResultadoDocumentos, ResultadoProcesso, conteudo_binario, corpo_resposta, data_local, envelope_soap, filho,
+    filhos, numero, ordem_data, organizar_processo, separar_mtom, serializar, texto, textos,
 )
 
 NS_SERVICO = 'http://www.cnj.jus.br/servico-intercomunicacao-2.2.2/'
@@ -144,12 +142,7 @@ def _situacao(resposta):
     return sucesso, [mensagem] if mensagem else []
 
 
-def _data(valor):
-    """AAAAMMDDHHMMSS sem fuso é horário de Brasília (fuso do projeto)."""
-    convertida = data(valor)
-    if convertida is not None and timezone.is_naive(convertida):
-        convertida = timezone.make_aware(convertida, timezone.get_default_timezone())
-    return convertida
+_data = data_local  # AAAAMMDDHHMMSS sem fuso é horário de Brasília
 
 
 def _nome_parte(parte):

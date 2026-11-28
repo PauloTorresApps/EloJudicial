@@ -15,7 +15,9 @@ from .models import AvisoPendente, ConsultaAvisos
 logger = logging.getLogger(__name__)
 
 # Campos de texto do aviso que o tribunal pode mandar maiores que a coluna: cortados no max_length do modelo.
-CAMPOS_TEXTO = ('tipo_codigo', 'numero_processo', 'destinatario', 'orgao_julgador', 'tipo_prazo')
+CAMPOS_TEXTO = ('tipo_codigo', 'numero_processo', 'destinatario', 'orgao_julgador', 'tipo_prazo',
+                'movimento', 'situacao_tribunal', 'rito', 'situacao_audiencia')
+CAMPOS = ('data_disponibilizacao', 'prazo', 'evento', 'data_movimento', 'data_audiencia', 'xml')
 
 
 def _cortar(campo, valor):
@@ -44,8 +46,8 @@ def consultar_e_registrar(usuario, ambiente, login, senha_hash):
         consulta.save(update_fields=['sucesso', 'mensagens', 'total_avisos'])
         for aviso in resultado.avisos:
             dados = {
-                'consulta': consulta, 'login': login, 'data_disponibilizacao': aviso.data_disponibilizacao,
-                'prazo': aviso.prazo, 'xml': aviso.xml,
+                'consulta': consulta, 'login': login,
+                **{campo: getattr(aviso, campo) for campo in CAMPOS},
                 **{campo: _cortar(campo, getattr(aviso, campo)) for campo in CAMPOS_TEXTO},
             }
             if not aviso.id:

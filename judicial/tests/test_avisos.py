@@ -14,6 +14,7 @@ from judicial.models import AvisoPendente, ConsultaAvisos, Credencial, SistemaJu
 
 DADOS = Path(__file__).parent / 'dados'
 RESPOSTA_OK = (DADOS / 'avisos_resposta.xml').read_bytes()
+RESPOSTA_DETALHADA = (DADOS / 'avisos_detalhados.xml').read_bytes()  # informacoesDetalhadas=true
 WSDL = (DADOS / 'servico_exemplo.wsdl').read_bytes()
 RESPOSTA_FALHA_AUTH = '''<?xml version="1.0" encoding="UTF-8"?>
 <SOAP-ENV:Envelope xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:ns1="http://www.cnj.jus.br/mni/v300/intercomunicacao" xmlns:ns2="http://www.cnj.jus.br/mni/v300/tipos-servico-intercomunicacao" xmlns:ns3="http://www.cnj.jus.br/mni/v300/"><SOAP-ENV:Body><ns3:respostaConsultarAvisosPendentes><ns2:recibo><ns1:sucesso>false</ns1:sucesso><ns1:mensagens><ns1:descritivo>-&gt;Falha na autenticação do usuário 123 [Senha ou usuário Inválidos  ]</ns1:descritivo><ns1:codigo>1</ns1:codigo><ns1:codigoUnico>x</ns1:codigoUnico></ns1:mensagens></ns2:recibo></ns3:respostaConsultarAvisosPendentes></SOAP-ENV:Body></SOAP-ENV:Envelope>'''.encode()
@@ -57,6 +58,23 @@ class ClienteMNITests(TestCase):
         self.assertIn('requisicaoConsultarAvisosPendentes', corpo)
         self.assertIn('>123<', corpo)
         self.assertIn('S3nh@&lt;&amp;&gt;', corpo)  # caracteres especiais escapados
+        # Pede os detalhes de cada aviso (movimento, situação, audiência), depois do consultante.
+        self.assertRegex(corpo, r'</ns\d:consultante><ns\d:outroParametro nome="informacoesDetalhadas" valor="true" />')
+
+    def test_detalhes_de_cada_aviso(self):
+        resultado, _ = self._consultar(return_value=_Resposta(RESPOSTA_DETALHADA))
+        self.assertTrue(resultado.sucesso)
+        intimacao, audiencia = sorted(resultado.avisos, key=lambda a: a.id)
+        self.assertEqual((intimacao.tipo, intimacao.evento, intimacao.movimento, intimacao.situacao_tribunal, intimacao.rito),
+                         ('Intimação de audiência', 52, 'Intimação Eletrônica - Expedida/Certificada - Audiência',
+                          'Aguardando Abertura', 'Sumário'))
+        self.assertEqual(intimacao.data_movimento.isoformat(), '2026-10-20T12:00:52-03:00')  # sem fuso: Brasília
+        self.assertEqual((intimacao.data_audiencia, intimacao.audiencia_descricao), (None, ''))
+        self.assertEqual((audiencia.evento, audiencia.movimento), (43, 'Audiência - de Instrução e Julgamento - designada'))
+        self.assertEqual(audiencia.data_audiencia.isoformat(), '2027-03-29T16:00:00-03:00')
+        self.assertEqual(audiencia.audiencia_descricao, 'Audiência designada')
+        self.assertEqual(audiencia.situacao_tribunal, '')
+        self.assertEqual(audiencia.prazo_descricao, 'Data certa')
 
     def test_interpreta_avisos(self):
         r, _ = self._consultar(return_value=_Resposta(RESPOSTA_OK))
@@ -144,6 +162,19 @@ class TelaAvisosTests(TestCase):
         self.assertContains(resp, '15 dias')
         self.assertNotContains(resp, 'https://')
 
+    def test_lista_os_detalhes_de_cada_aviso(self):
+        self._informar_senha()
+        resp, _ = self._get(RESPOSTA_DETALHADA)
+        self.assertContains(resp, '2 avisos pendentes')
+        self.assertContains(resp, 'Intimação de audiência', count=2)
+        self.assertContains(resp, 'Evento 52</span> · Intimação Eletrônica - Expedida/Certificada - Audiência')
+        self.assertContains(resp, 'Evento 43</span> · Audiência - de Instrução e Julgamento - designada')
+        self.assertContains(resp, '20/10/2026 12:00')  # data do movimento
+        self.assertContains(resp, 'Audiência designada: 29/03/2027 16:00')
+        self.assertContains(resp, 'Aguardando Abertura')
+        self.assertContains(resp, 'Rito sumário', count=2)
+        self.assertNotContains(resp, '00000000000')  # o documento do destinatário não é exibido
+
     def test_sem_avisos(self):
         self._informar_senha()
         resp, _ = self._get(RESPOSTA_SEM_AVISOS)
@@ -229,6 +260,16 @@ class RegistroAvisosTests(TestCase):
         # O XML original guarda também o que não é exibido (ex.: classe processual).
         self.assertIn('classeProcessual', primeiro.xml)
         self.assertIn('000000000000001', primeiro.xml)
+
+    def test_grava_os_detalhes_de_cada_aviso(self):
+        self.consultar(RESPOSTA_DETALHADA)
+        intimacao, audiencia = AvisoPendente.objects.order_by('id_aviso')
+        self.assertEqual((intimacao.evento, intimacao.situacao_tribunal, intimacao.rito, intimacao.data_audiencia),
+                         (52, 'Aguardando Abertura', 'Sumário', None))
+        self.assertEqual(intimacao.movimento, 'Intimação Eletrônica - Expedida/Certificada - Audiência')
+        self.assertEqual((audiencia.evento, audiencia.situacao_audiencia), (43, 'DESIGNADA'))
+        self.assertEqual(audiencia.data_audiencia.isoformat(), '2027-03-29T19:00:00+00:00')  # 16 h em Brasília
+        self.assertEqual(audiencia.audiencia_descricao, 'Audiência designada')
 
     def test_avisos_continuam_na_tela_depois_que_o_tribunal_deixa_de_devolve_los(self):
         resp = self.consultar(RESPOSTA_OK)

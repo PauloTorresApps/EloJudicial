@@ -16,6 +16,7 @@ from urllib.parse import unquote
 from xml.etree.ElementTree import Element, SubElement, tostring
 
 from defusedxml import ElementTree
+from django.utils import timezone
 
 TIPOS_COMUNICACAO = {
     'CIT': 'Citação',
@@ -124,7 +125,7 @@ def rotulo(nome):
 class DescricaoAviso:
     """Descrições de um aviso (usadas pelo resultado da consulta e pelo aviso guardado no banco).
 
-    Requer os atributos: tipo_codigo, numero_processo, tipo_prazo, prazo.
+    Requer os atributos: tipo_codigo, numero_processo, tipo_prazo, prazo, data_audiencia, situacao_audiencia.
     """
 
     @property
@@ -146,6 +147,13 @@ class DescricaoAviso:
             return f'{self.prazo} {singular if self.prazo == 1 else plural}'
         return '—'
 
+    @property
+    def audiencia_descricao(self):
+        """Ex.: "Audiência designada" (statusAudiencia do MNI 3.0); vazio se o aviso não traz audiência."""
+        if not self.data_audiencia:
+            return ''
+        return f'Audiência {self.situacao_audiencia.lower()}' if self.situacao_audiencia else 'Audiência'
+
 
 @dataclass
 class Aviso(DescricaoAviso):
@@ -157,6 +165,14 @@ class Aviso(DescricaoAviso):
     data_disponibilizacao: datetime | None = None
     tipo_prazo: str = ''
     prazo: int | None = None
+    # Detalhes (MNI 3.0 com informacoesDetalhadas=true, nos outroParametro do aviso e do processo):
+    evento: int | None = None  # número do evento que gerou o aviso (identificadorMovimento)
+    movimento: str = ''  # descrição do movimento (ex.: "Intimação Eletrônica - Expedida/Certificada")
+    data_movimento: datetime | None = None
+    situacao_tribunal: str = ''  # situação do aviso no tribunal (ex.: "Aguardando Abertura")
+    rito: str = ''
+    data_audiencia: datetime | None = None
+    situacao_audiencia: str = ''  # ex.: DESIGNADA
     xml: str = ''  # elemento original do aviso, com todos os campos enviados pelo tribunal
 
 
@@ -419,6 +435,14 @@ def data(valor):
         except ValueError:
             continue
     return None
+
+
+def data_local(valor):
+    """Como data(), mas a data sem fuso (ex.: AAAAMMDDHHMMSS) é horário de Brasília (fuso do projeto)."""
+    convertida = data(valor)
+    if convertida is not None and timezone.is_naive(convertida):
+        convertida = timezone.make_aware(convertida, timezone.get_default_timezone())
+    return convertida
 
 
 def ordem_data(valor):

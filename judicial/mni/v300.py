@@ -12,7 +12,7 @@ from django.core.cache import cache
 from .base import ClienteMNI
 from .comum import (
     Aviso, ConteudoDocumento, Documento, ErroMNI, Movimento, Parte, Polo, Processo, Representante,
-    ResultadoAvisos, ResultadoDocumentos, ResultadoProcesso, conteudo_binario, corpo_resposta, data, envelope_soap,
+    ResultadoAvisos, ResultadoDocumentos, ResultadoProcesso, conteudo_binario, corpo_resposta, data, data_local, envelope_soap,
     filho, filhos, numero, ordem_data, organizar_processo, separar_mtom, serializar, texto, textos,
 )
 
@@ -34,7 +34,9 @@ class ClienteMNI300(ClienteMNI):
 
     @staticmethod
     def envelope_avisos_pendentes(login, senha):
-        env, _ = _requisicao('requisicaoConsultarAvisosPendentes', login, senha)
+        env, req = _requisicao('requisicaoConsultarAvisosPendentes', login, senha)
+        # Pede o movimento que gerou cada aviso, a situação dele e a audiência (outroParametro na resposta).
+        SubElement(req, f'{{{NS_SERVICO}}}outroParametro', {'nome': 'informacoesDetalhadas', 'valor': 'true'})
         return serializar(env)
 
     @staticmethod
@@ -74,6 +76,8 @@ class ClienteMNI300(ClienteMNI):
         avisos = []
         for a in filhos(resposta, 'avisos'):
             prazo = texto(a, 'prazo')
+            detalhes = _parametros(a)  # só os do próprio aviso: os do processo vêm à parte
+            evento = detalhes.get('identificadorMovimento', '')
             avisos.append(Aviso(
                 id=texto(a, 'idAviso'),
                 tipo_codigo=texto(a, 'tipoComunicacao'),
@@ -83,6 +87,13 @@ class ClienteMNI300(ClienteMNI):
                 data_disponibilizacao=data(texto(a, 'dataDisponibilizacao')),
                 tipo_prazo=texto(a, 'tipoPrazo'),
                 prazo=int(prazo) if prazo.isdigit() else None,
+                evento=int(evento) if evento.isdigit() else None,
+                movimento=detalhes.get('descricaoMovimento', ''),
+                data_movimento=data_local(detalhes.get('dataHoraMovimento', '')),
+                situacao_tribunal=detalhes.get('status', ''),
+                rito=_parametros(filho(a, 'processo')).get('ritoProcessual', ''),
+                data_audiencia=data_local(detalhes.get('dataAudiencia', '')),
+                situacao_audiencia=detalhes.get('statusAudiencia', ''),
                 xml=tostring(a, encoding='unicode'),
             ))
         avisos.sort(key=lambda av: ordem_data(av.data_disponibilizacao), reverse=True)
@@ -180,6 +191,11 @@ def _requisicao(nome, login, senha):
     SubElement(auth, f'{{{NS_TIPOS}}}usuario').text = login
     SubElement(auth, f'{{{NS_TIPOS}}}senha').text = senha
     return env, req
+
+
+def _parametros(el):
+    """{nome: valor} dos outroParametro filhos diretos de `el` (sem os vazios)."""
+    return {p.get('nome'): valor for p in filhos(el, 'outroParametro') if (valor := p.get('valor', '').strip())}
 
 
 def _recibo(resposta):
