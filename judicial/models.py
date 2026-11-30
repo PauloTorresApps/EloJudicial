@@ -234,19 +234,32 @@ class AvisoPendente(DescricaoAviso, models.Model):
     tipo_codigo = models.CharField('tipo de comunicação', max_length=10, blank=True)
     numero_processo = models.CharField('número do processo', max_length=30, blank=True)
     destinatario = models.CharField('destinatário', max_length=500, blank=True)
+    destinatario_documento = models.CharField('documento do destinatário', max_length=20, blank=True)
+    destinatario_qualificacao = models.CharField(
+        'qualificação do destinatário', max_length=3, blank=True, help_text='FIS, JUR, AUT, ORP ou EDP.',
+    )
     orgao_julgador = models.CharField('órgão julgador', max_length=500, blank=True)
+    orgao_julgador_codigo = models.CharField('código do órgão julgador', max_length=50, blank=True)
+    orgao_julgador_instancia = models.CharField('instância do órgão julgador', max_length=4, blank=True)
+    orgao_julgador_localidade = models.CharField('localidade do órgão julgador', max_length=20, blank=True)
     data_disponibilizacao = models.DateTimeField('disponibilizado em', null=True, blank=True)
     tipo_prazo = models.CharField('tipo de prazo', max_length=20, blank=True)
     prazo = models.PositiveIntegerField('prazo', null=True, blank=True)
     # Detalhes do MNI 3.0 (informacoesDetalhadas=true); vazios nos avisos sem eles.
     evento = models.PositiveIntegerField('evento', null=True, blank=True, help_text='Evento do processo que gerou o aviso.')
     movimento = models.CharField('movimento', max_length=500, blank=True)
+    codigo_movimento = models.BigIntegerField('código local do movimento', null=True, blank=True)
+    codigo_movimento_nacional = models.IntegerField('código nacional do movimento', null=True, blank=True)
     data_movimento = models.DateTimeField('data do movimento', null=True, blank=True)
     situacao_tribunal = models.CharField('situação no tribunal', max_length=100, blank=True)
     rito = models.CharField('rito', max_length=100, blank=True)
     data_audiencia = models.DateTimeField('data da audiência', null=True, blank=True)
     situacao_audiencia = models.CharField('situação da audiência', max_length=50, blank=True)
     xml = models.TextField('XML original do aviso', blank=True)
+    parametros = models.JSONField(
+        'parâmetros do tribunal', default=list, blank=True,
+        help_text='Todos os outroParametro do aviso, como pares [nome, valor] (com os repetidos).',
+    )
     pendente = models.BooleanField(
         'pendente', default=True, db_index=True,
         help_text='Ainda não tratado (o teor da comunicação não foi consultado).',

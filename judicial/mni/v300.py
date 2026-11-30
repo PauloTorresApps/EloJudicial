@@ -91,6 +91,9 @@ class ClienteMNI300(ClienteMNI):
             prazo = texto(a, 'prazo')
             detalhes = _parametros(a)  # só os do próprio aviso: os do processo vêm à parte
             evento = detalhes.get('identificadorMovimento', '')
+            orgao = filho(a, 'remetente')
+            if orgao is None:
+                orgao = filho(filho(a, 'processo'), 'orgaoJulgador')
             avisos.append(Aviso(
                 id=texto(a, 'idAviso'),
                 tipo_codigo=texto(a, 'tipoComunicacao'),
@@ -109,6 +112,14 @@ class ClienteMNI300(ClienteMNI):
                 situacao_audiencia=detalhes.get('statusAudiencia', ''),
                 xml=tostring(a, encoding='unicode'),
                 processo=_processo_do_aviso(a),
+                destinatario_documento=texto(a, 'destinatario', 'numeroDocumentoPrincipal'),
+                destinatario_qualificacao=qualificacao(texto(a, 'destinatario', 'qualificacaoPessoa')),
+                orgao_julgador_codigo=texto(orgao, 'codigo'),
+                orgao_julgador_instancia=texto(orgao, 'instancia'),
+                orgao_julgador_localidade=texto(orgao, 'codigoLocalidade'),
+                codigo_movimento=numero(detalhes.get('codigoMovimento', ''), int),
+                codigo_movimento_nacional=numero(detalhes.get('codigoCNJ', ''), int),
+                parametros=_lista_parametros(a),
             ))
         avisos.sort(key=lambda av: ordem_data(av.data_disponibilizacao), reverse=True)
         return ResultadoAvisos(sucesso=sucesso, mensagens=mensagens, avisos=avisos)

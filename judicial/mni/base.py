@@ -23,6 +23,9 @@ logger = logging.getLogger('judicial.mni')
 TIMEOUT = 60  # segundos
 TAMANHO_MAXIMO = 20 * 1024 * 1024
 TAMANHO_MAXIMO_DOCUMENTO = 100 * 1024 * 1024
+# Avisos pendentes: o eproc devolve até 20.000 por resposta (LIMITE_RETORNO_AVISOS), ~2 KB cada com as
+# informações detalhadas (~40 MB). O limite geral (20 MB) faria perder a resposta inteira.
+TAMANHO_MAXIMO_AVISOS = 100 * 1024 * 1024
 
 
 class ClienteMNI(ABC):
@@ -81,7 +84,14 @@ class ClienteMNI(ABC):
         ele não volta mais. Por isso ao_receber(conteudo) recebe a resposta bruta ANTES de ela
         ser interpretada, para que seja guardada mesmo que a interpretação falhe.
         """
-        conteudo = self._enviar(self.OPERACAO_AVISOS, self.envelope_avisos_pendentes(login, senha))
+        corpo = self.envelope_avisos_pendentes(login, senha)
+        try:
+            conteudo, _ = self._enviar_bruto(self.OPERACAO_AVISOS, corpo, limite=TAMANHO_MAXIMO_AVISOS)
+        except RespostaGrandeDemais as exc:
+            # Mesmo cortada no limite, a resposta pode ser a única cópia dos avisos: vai para ao_receber.
+            if ao_receber is not None and exc.conteudo:
+                ao_receber(exc.conteudo)
+            raise
         if ao_receber is not None:
             ao_receber(conteudo)
         return self.interpretar_avisos_pendentes(conteudo)
@@ -154,5 +164,6 @@ class ClienteMNI(ABC):
             logger.warning('MNI %s: HTTP %s sem corpo', operacao, resposta.status)
             raise ErroMNI(f'O tribunal respondeu com erro (HTTP {resposta.status}). Tente novamente mais tarde.')
         if len(resposta.conteudo) > limite:
-            raise RespostaGrandeDemais('A resposta do tribunal excedeu o tamanho máximo permitido.')
+            raise RespostaGrandeDemais('A resposta do tribunal excedeu o tamanho máximo permitido.',
+                                       conteudo=resposta.conteudo[:limite])
         return resposta.conteudo, resposta.tipo

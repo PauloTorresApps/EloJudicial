@@ -68,7 +68,14 @@ class ErroMNI(Exception):
 
 
 class RespostaGrandeDemais(ErroMNI):
-    """A resposta passou do tamanho máximo (ex.: tribunal enviou o conteúdo dos documentos)."""
+    """A resposta passou do tamanho máximo (ex.: tribunal enviou o conteúdo dos documentos).
+
+    conteudo: o que chegou até o limite (incompleto), para quem precisar guardá-lo mesmo assim.
+    """
+
+    def __init__(self, mensagem='', conteudo=b''):
+        super().__init__(mensagem)
+        self.conteudo = conteudo
 
 
 class NumeroInvalido(ValueError):
@@ -174,6 +181,14 @@ class Aviso(DescricaoAviso):
     data_audiencia: datetime | None = None
     situacao_audiencia: str = ''  # ex.: DESIGNADA
     xml: str = ''  # elemento original do aviso, com todos os campos enviados pelo tribunal
+    destinatario_documento: str = ''  # CPF/CNPJ (numeroDocumentoPrincipal)
+    destinatario_qualificacao: str = ''  # FIS, JUR, AUT, ORP, EDP
+    orgao_julgador_codigo: str = ''  # remetente (3.0) ou órgão julgador do processo
+    orgao_julgador_instancia: str = ''
+    orgao_julgador_localidade: str = ''  # codigoLocalidade (3.0) ou codigoMunicipioIBGE (2.2.2)
+    codigo_movimento: int | None = None  # outroParametro codigoMovimento (código local)
+    codigo_movimento_nacional: int | None = None  # outroParametro codigoCNJ
+    parametros: list[tuple[str, str]] = field(default_factory=list)  # todos os outroParametro do aviso, com repetidos
     # Cabeçalho do processo que vem no aviso (3.0: só número, classe, órgão e parâmetros; 2.2.2: completo).
     # Usado para registrar o processo sem nova consulta (judicial/docs/0001, "Entrada pelos avisos").
     processo: 'Processo | None' = field(default=None, repr=False, compare=False)

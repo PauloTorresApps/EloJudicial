@@ -67,6 +67,7 @@ class ClienteMNI222(ClienteMNI):
         for a in filhos(resposta, 'aviso'):
             processo = filho(a, 'processo')
             orgao = filho(processo, 'orgaoJulgador')
+            pessoa = filho(filho(a, 'destinatario'), 'pessoa')
             avisos.append(Aviso(
                 id=a.get('idAviso', ''),
                 tipo_codigo=a.get('tipoComunicacao', ''),
@@ -76,6 +77,12 @@ class ClienteMNI222(ClienteMNI):
                 data_disponibilizacao=_data(texto(a, 'dataDisponibilizacao')),
                 xml=tostring(a, encoding='unicode'),
                 processo=_processo_do_aviso(processo),
+                destinatario_documento=pessoa.get('numeroDocumentoPrincipal', '') if pessoa is not None else '',
+                destinatario_qualificacao=qualificacao(pessoa.get('tipoPessoa', '')) if pessoa is not None else '',
+                orgao_julgador_codigo=orgao.get('codigoOrgao', '') if orgao is not None else '',
+                orgao_julgador_instancia=orgao.get('instancia', '') if orgao is not None else '',
+                orgao_julgador_localidade=orgao.get('codigoMunicipioIBGE', '') if orgao is not None else '',
+                parametros=[(o.get('nome', ''), o.get('valor', '')) for o in filhos(a, 'outroParametro') if o.get('nome')],
             ))
         avisos.sort(key=lambda av: ordem_data(av.data_disponibilizacao), reverse=True)
         return ResultadoAvisos(sucesso=sucesso, mensagens=mensagens, avisos=avisos)

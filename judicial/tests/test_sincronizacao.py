@@ -14,7 +14,7 @@ from judicial import models_processos as m
 from judicial.models import SistemaJudicial
 from judicial.tasks import capturar_hashes
 
-from .test_avisos import RESPOSTA_FALHA_AUTH, WSDL
+from .test_avisos import RESPOSTA_FALHA_AUTH, WSDL, _Resposta
 
 DADOS = Path(__file__).parent / 'dados'
 RESPOSTA_COMPLETA = (DADOS / 'processo_eproc_completo.xml').read_bytes()
@@ -529,3 +529,86 @@ class ListaDeProcessosTests(Base):
         resp = self.lista()
         self.assertContains(resp, f'href="{reverse("processos:lista")}"')
         self.assertContains(resp, 'aria-current="page"')
+
+
+class CamposCompletosDosAvisosTests(Base):
+    """Todos os dados do aviso guardados, inclusive nos avisos gravados antes das colunas novas."""
+
+    def receber_avisos(self, tribunal):
+        return EntradaPelosAvisosTests.receber_avisos(self, tribunal)
+
+    def test_campos_do_aviso_3_0(self):
+        a = mni.ClienteMNI300.interpretar_avisos_pendentes(AVISOS_3_0).avisos
+        intimacao = next(av for av in a if av.evento == 52)
+        self.assertEqual((intimacao.destinatario_documento, intimacao.destinatario_qualificacao), ('00000000000', 'FIS'))
+        self.assertEqual((intimacao.orgao_julgador_codigo, intimacao.orgao_julgador_instancia, intimacao.orgao_julgador_localidade),
+                         ('TO0000790', 'ORIG', '1721000'))
+        self.assertEqual((intimacao.codigo_movimento, intimacao.codigo_movimento_nacional), (540400415, 12265))
+        self.assertIn(('status', 'Aguardando Abertura'), intimacao.parametros)
+
+    def test_campos_do_aviso_2_2_2(self):
+        a = {av.id: av for av in mni.ClienteMNI222.interpretar_avisos_pendentes(AVISOS_2_2_2).avisos}
+        self.assertEqual((a['9001'].destinatario_documento, a['9001'].destinatario_qualificacao), ('04142491000166', 'JUR'))
+        self.assertEqual((a['9001'].orgao_julgador_codigo, a['9001'].orgao_julgador_instancia, a['9001'].orgao_julgador_localidade),
+                         ('10', 'ORIG', '2927408'))
+        self.assertEqual((a['9002'].destinatario_documento, a['9002'].orgao_julgador_codigo), ('', ''))  # interesse público
+
+    def test_colunas_gravadas(self):
+        from judicial.models import AvisoPendente
+
+        self.receber_avisos(Tribunal(consultarAvisosPendentes=AVISOS_3_0))
+        intimacao = AvisoPendente.objects.get(evento=52)
+        self.assertEqual((intimacao.destinatario_documento, intimacao.orgao_julgador_codigo, intimacao.codigo_movimento_nacional),
+                         ('00000000000', 'TO0000790', 12265))
+        self.assertIn(['codigoMovimento', '540400415'], intimacao.parametros)
+
+    def test_migracao_preenche_os_avisos_guardados_antes(self):
+        import importlib
+
+        from django.apps import apps
+
+        from judicial.models import AvisoPendente
+
+        self.receber_avisos(Tribunal(consultarAvisosPendentes=AVISOS_3_0))
+        AvisoPendente.objects.update(destinatario_documento='', orgao_julgador_codigo='', codigo_movimento=None,
+                                     codigo_movimento_nacional=None, parametros=[])  # como antes da 0018
+        migracao = importlib.import_module('judicial.migrations.0018_campos_completos_dos_avisos')
+        migracao.preencher(apps, None)
+        intimacao = AvisoPendente.objects.get(evento=52)
+        self.assertEqual((intimacao.destinatario_documento, intimacao.destinatario_qualificacao, intimacao.orgao_julgador_codigo,
+                          intimacao.codigo_movimento, intimacao.codigo_movimento_nacional),
+                         ('00000000000', 'FIS', 'TO0000790', 540400415, 12265))
+        self.assertIn(['status', 'Aguardando Abertura'], intimacao.parametros)
+        # o 2.2.2 também (destinatário em atributos, órgão dentro do processo)
+        aviso_222 = mni.ClienteMNI222.interpretar_avisos_pendentes(AVISOS_2_2_2).avisos
+        campos = migracao._campos(next(av for av in aviso_222 if av.id == '9001').xml)
+        self.assertEqual((campos['destinatario_documento'], campos['destinatario_qualificacao'], campos['orgao_julgador_codigo']),
+                         ('04142491000166', 'JUR', '10'))
+
+
+class LimiteDosAvisosTests(Base):
+    def test_resposta_maior_que_o_limite_geral_e_aceita(self):
+        from judicial.mni import base
+
+        from judicial import avisos
+
+        with mock.patch.object(base, 'TAMANHO_MAXIMO', 1000), \
+                mock.patch('urllib.request.urlopen', return_value=_Resposta(AVISOS_3_0)):
+            resultado, novos = avisos.consultar_e_registrar(self.user, self.amb, '123', 'h')
+        self.assertGreater(len(AVISOS_3_0), 1000)
+        self.assertTrue(resultado.sucesso)
+        self.assertEqual(len(novos), 2)
+
+    def test_acima_do_limite_dos_avisos_grava_a_parte_que_chegou(self):
+        from judicial import avisos
+        from judicial.mni import base
+        from judicial.models import AvisoPendente, ConsultaAvisos
+
+        with mock.patch.object(base, 'TAMANHO_MAXIMO_AVISOS', 1000), \
+                mock.patch('urllib.request.urlopen', return_value=_Resposta(AVISOS_3_0)):
+            with self.assertRaises(mni.RespostaGrandeDemais):
+                avisos.consultar_e_registrar(self.user, self.amb, '123', 'h')
+        consulta = ConsultaAvisos.objects.get()
+        self.assertEqual(bytes(consulta.resposta), AVISOS_3_0[:1000])
+        self.assertIn('acima do tamanho máximo', consulta.mensagens)
+        self.assertFalse(AvisoPendente.objects.exists())

@@ -16,8 +16,11 @@ logger = logging.getLogger(__name__)
 
 # Campos de texto do aviso que o tribunal pode mandar maiores que a coluna: cortados no max_length do modelo.
 CAMPOS_TEXTO = ('tipo_codigo', 'numero_processo', 'destinatario', 'orgao_julgador', 'tipo_prazo',
-                'movimento', 'situacao_tribunal', 'rito', 'situacao_audiencia')
-CAMPOS = ('data_disponibilizacao', 'prazo', 'evento', 'data_movimento', 'data_audiencia', 'xml')
+                'movimento', 'situacao_tribunal', 'rito', 'situacao_audiencia', 'destinatario_documento',
+                'destinatario_qualificacao', 'orgao_julgador_codigo', 'orgao_julgador_instancia',
+                'orgao_julgador_localidade')
+CAMPOS = ('data_disponibilizacao', 'prazo', 'evento', 'data_movimento', 'data_audiencia', 'xml',
+          'codigo_movimento', 'codigo_movimento_nacional')
 
 
 def _cortar(campo, valor):
@@ -34,7 +37,15 @@ def consultar_e_registrar(usuario, ambiente, login, senha_hash):
             usuario=usuario, ambiente=ambiente, login=login, resposta=bytes(conteudo),
         )
 
-    resultado = mni.consultar_avisos_pendentes(ambiente, login, senha_hash, ao_receber=guardar_resposta)
+    try:
+        resultado = mni.consultar_avisos_pendentes(ambiente, login, senha_hash, ao_receber=guardar_resposta)
+    except mni.RespostaGrandeDemais:
+        if consulta is not None:  # a parte que chegou ficou gravada: não se perde tudo
+            consulta.mensagens = ('Resposta acima do tamanho máximo: gravada só até o limite, '
+                                  'sem os avisos interpretados.')
+            consulta.save(update_fields=['mensagens'])
+            logger.error('Avisos pendentes: resposta acima do limite gravada cortada (consulta #%s).', consulta.pk)
+        raise
     novos = set()
     if consulta is None:  # nada chegou do tribunal
         return resultado, novos
@@ -50,6 +61,7 @@ def consultar_e_registrar(usuario, ambiente, login, senha_hash):
                 'consulta': consulta, 'login': login,
                 **{campo: getattr(aviso, campo) for campo in CAMPOS},
                 **{campo: _cortar(campo, getattr(aviso, campo)) for campo in CAMPOS_TEXTO},
+                'parametros': [list(par) for par in aviso.parametros],
             }
             if not aviso.id:
                 obj, criado = AvisoPendente.objects.create(usuario=usuario, ambiente=ambiente, **dados), True
