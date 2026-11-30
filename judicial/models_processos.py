@@ -75,6 +75,12 @@ class Processo(models.Model):
         return f'Processo #{self.pk}'
 
     @property
+    def numero_formatado(self):
+        from .mni import formatar_numero_processo
+
+        return formatar_numero_processo(self.numero)
+
+    @property
     def hashes(self):
         from .mni import CABECALHO, DOCUMENTOS, MOVIMENTOS
 

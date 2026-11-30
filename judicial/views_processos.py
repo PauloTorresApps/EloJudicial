@@ -3,12 +3,16 @@ import re
 from urllib.parse import urlsplit
 
 from django.contrib import messages
+from django.core.paginator import Paginator
+from django.db.models import Count, F, Q
+from django.db.models.functions import Coalesce, Greatest
 from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
 from . import mni, senhas, sincronizacao
 from .models import Ambiente
+from .models import Parte as ParteGravada, Processo as ProcessoGravado
 from .preferencias import ambiente_padrao
 from .selecao_documentos import documentos_da_tabela, lembrar_documentos, selecao_inicial
 from .views_sistemas import SESSAO_AMBIENTE, ambiente_ativo, credencial_do_usuario, _destino_seguro
@@ -169,3 +173,76 @@ def resposta_documento(request, dados, mimetype, encoding, nome):
         # Documentos (sobretudo HTML) vêm de fora: isola a página e bloqueia scripts.
         resposta['Content-Security-Policy'] = "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'"
     return resposta
+
+
+# --- processos sincronizados ------------------------------------------------------------------------
+
+PROCESSOS_POR_PAGINA = 25
+
+
+def lista(request):
+    """Processos gravados do usuário (sincronizados ou registrados pelos avisos), só os dele."""
+    processos = processos_do_usuario(request.user)
+    ambientes = (Ambiente.objects.filter(pk__in=ProcessoGravado.objects.filter(usuario=request.user).values('ambiente_id'))
+                 .select_related('sistema').order_by('sistema__nome', 'ordem'))
+    busca = request.GET.get('q', '').strip()[:100]
+    ambiente_pk = request.GET.get('ambiente', '')
+    so_avisos = request.GET.get('origem') == 'avisos'
+    if busca:
+        digitos = re.sub(r'\D', '', busca)
+        criterio = Q(pessoas__nome__icontains=busca) | Q(classe_descricao__icontains=busca)
+        if len(digitos) >= 4:
+            criterio |= Q(numero__contains=digitos)
+        processos = processos.filter(criterio).distinct()
+    if ambiente_pk.isdigit():
+        processos = processos.filter(ambiente_id=int(ambiente_pk))
+    if so_avisos:
+        processos = processos.filter(cabecalho_sincronizado_em__isnull=True)
+    pagina = Paginator(processos, PROCESSOS_POR_PAGINA).get_page(request.GET.get('pagina'))
+    _resumir_partes(pagina.object_list)
+    parametros = request.GET.copy()
+    parametros.pop('pagina', None)
+    return render(request, 'judicial/processos/lista.html', {
+        'pagina': pagina, 'ambientes': ambientes, 'busca': busca, 'ambiente_pk': ambiente_pk,
+        'so_avisos': so_avisos, 'filtrando': bool(busca or ambiente_pk or so_avisos),
+        'parametros': parametros.urlencode(),
+    })
+
+
+def processos_do_usuario(usuario):
+    """Do mais recentemente atualizado ao mais antigo, com a contagem de avisos ainda pendentes."""
+    criado = F('criado_em')
+    return (
+        ProcessoGravado.objects.filter(usuario=usuario)
+        .select_related('ambiente__sistema')
+        .annotate(
+            atualizado_em=Greatest(Coalesce('cabecalho_sincronizado_em', criado),
+                                   Coalesce('movimentos_sincronizados_em', criado),
+                                   Coalesce('documentos_sincronizados_em', criado)),
+            avisos_pendentes=Count('avisos', filter=Q(avisos__pendente=True), distinct=True),
+        )
+        .order_by('-atualizado_em', '-pk')
+    )
+
+
+def _resumir_partes(processos):
+    """processo.polo_ativo / polo_passivo: nome da 1ª parte e quantas mais há, numa consulta para a página."""
+    processos = list(processos)
+    por_processo = {p.pk: {} for p in processos}
+    partes = (ParteGravada.objects.filter(polo__processo__in=processos, polo__codigo__in=('AT', 'PA'),
+                                          parte_principal__isnull=True)
+              .select_related('polo', 'pessoa').order_by('polo__processo', 'polo__codigo', 'ordem', 'pk'))
+    for parte in partes:
+        nome = parte.pessoa.nome if parte.pessoa else parte.interesse_publico
+        por_processo[parte.polo.processo_id].setdefault(parte.polo.codigo, []).append(nome)
+    for p in processos:
+        nomes = por_processo[p.pk]
+        p.polo_ativo, p.polo_passivo = _resumo(nomes.get('AT')), _resumo(nomes.get('PA'))
+        n = p.avisos_pendentes
+        p.rotulo_avisos = f'{n} aviso{"s" if n > 1 else ""} pendente{"s" if n > 1 else ""}' if n else ''
+
+
+def _resumo(nomes):
+    if not nomes:
+        return ''
+    return nomes[0] + (f' e mais {len(nomes) - 1}' if len(nomes) > 1 else '')

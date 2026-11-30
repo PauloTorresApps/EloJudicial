@@ -23,6 +23,7 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('contas/', include('core.urls_contas')),
     path('sistemas/', include('judicial.urls_sistemas')),
+    path('processos/', include('judicial.urls_processos')),
     path('ingestao/', include('ingestao.urls')),
     path('', views.inicio, name='inicio'),
 ]

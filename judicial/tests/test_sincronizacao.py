@@ -461,3 +461,71 @@ class EntradaPelosAvisosTests(Base):
             self.receber_avisos(Tribunal(consultarAvisosPendentes=AVISOS_3_0))
         self.acessar(Tribunal(consultarProcesso=RESPOSTA_COMPLETA))
         self.assertFalse(AvisoPendente.objects.filter(processo__isnull=True).exists())
+
+
+class ListaDeProcessosTests(Base):
+    def lista(self, **params):
+        return self.client.get(reverse('processos:lista'), params)
+
+    def test_sem_processos(self):
+        resp = self.lista()
+        self.assertContains(resp, 'Nenhum processo ainda')
+        self.assertNotContains(resp, 'name="q"')
+
+    def test_lista_o_processo_sincronizado_com_partes_e_link(self):
+        self.sincronizado()
+        resp = self.lista()
+        self.assertContains(resp, '0001234-14.2024.8.27.2729')
+        self.assertContains(resp, reverse('sistemas:processo', args=[self.eproc.pk, self.amb.pk, NUMERO]))
+        self.assertContains(resp, 'PESSOA AUTORA EXEMPLO e mais 1')  # duas partes no polo ativo
+        self.assertContains(resp, '× PESSOA RE EXEMPLO')
+        self.assertContains(resp, 'Juízo do 2º Juizado Especial Cível de Palmas')
+        self.assertNotContains(resp, 'ainda não aberto')
+
+    def test_processo_dos_avisos_aparece_como_ainda_nao_aberto(self):
+        EntradaPelosAvisosTests.receber_avisos(self, Tribunal(consultarAvisosPendentes=AVISOS_3_0))
+        resp = self.lista()
+        self.assertContains(resp, 'ainda não aberto')
+        self.assertContains(resp, '2 avisos pendentes')
+        self.assertContains(resp, 'Abra o processo para ver as partes')
+
+    def test_so_os_processos_do_usuario(self):
+        self.sincronizado()
+        outro = get_user_model().objects.create_user('bia', email='bia@exemplo.com', password='x')
+        self.client.force_login(outro)
+        self.assertContains(self.lista(), 'Nenhum processo ainda')
+
+    def test_busca_por_numero_e_por_nome_da_parte(self):
+        self.sincronizado()
+        for termo in ('0001234-14', 'pessoa re', 'AUTORA'):
+            self.assertContains(self.lista(q=termo), '0001234-14.2024.8.27.2729', msg_prefix=termo)
+        resp = self.lista(q='ninguem com este nome')
+        self.assertContains(resp, 'Nenhum processo encontrado com esses filtros')
+        self.assertContains(resp, 'Limpar')
+
+    def test_filtro_dos_ainda_nao_abertos(self):
+        self.sincronizado()
+        self.assertContains(self.lista(origem='avisos'), 'Nenhum processo encontrado')
+
+    def test_filtro_por_ambiente(self):
+        self.sincronizado()
+        outro_ambiente = self.eproc.ambientes.order_by('ordem')[1]
+        self.assertContains(self.lista(ambiente=self.amb.pk), '0001234-14.2024.8.27.2729')
+        self.assertContains(self.lista(ambiente=outro_ambiente.pk), 'Nenhum processo encontrado')
+
+    def test_paginacao(self):
+        self.sincronizado()
+        base = self.registro()
+        for i in range(30):
+            m.Processo.objects.create(usuario=self.user, ambiente=self.amb, numero=f'{i:07d}'.ljust(20, '0'))
+        resp = self.lista()
+        self.assertContains(resp, '1–25 de 31 processos')
+        self.assertContains(resp, 'Página 1 de 2')
+        resp = self.lista(pagina=2, q='')
+        self.assertContains(resp, '26–31 de 31')
+        self.assertIsNotNone(base.pk)
+
+    def test_menu_do_topo(self):
+        resp = self.lista()
+        self.assertContains(resp, f'href="{reverse("processos:lista")}"')
+        self.assertContains(resp, 'aria-current="page"')

@@ -1,0 +1,114 @@
+{% extends "layouts/app.html" %}
+{% load unfold %}
+{% block titulo %}Processos{% endblock %}
+{% block trilha %}
+    {% include "layouts/_trilha_item.html" with rotulo="Processos" %}
+{% endblock %}
+{% block content %}
+    <div class="mb-6">
+        <h1 class="font-semibold text-2xl text-important tracking-tight">Processos</h1>
+        <p class="mt-1 text-subtle">Processos que você consultou ou que chegaram pelos seus avisos pendentes. Só você vê os seus processos.</p>
+    </div>
+
+    {% if pagina.paginator.count or filtrando %}
+        <form method="get" class="flex flex-col gap-3 mb-4 md:flex-row md:items-center" role="search">
+            <div class="flex items-center max-w-md min-w-0 relative w-full">
+                <span class="absolute left-3 material-symbols-outlined pointer-events-none text-subtle">search</span>
+                <input type="search" name="q" value="{{ busca }}" placeholder="Número do processo, nome da parte ou classe" aria-label="Pesquisar processos"
+                       class="bg-white border border-base-200 font-medium min-w-20 pl-9 placeholder-base-400 pr-3 py-2 rounded-default shadow-xs text-font-default-light text-sm w-full focus:-outline-offset-2 focus:outline-2 focus:outline-primary-600 dark:bg-base-900 dark:border-base-700 dark:scheme-dark dark:text-font-default-dark">
+            </div>
+            {% if ambientes|length > 1 %}
+                <select name="ambiente" aria-label="Ambiente"
+                        class="bg-white border border-base-200 font-medium px-3 py-2 rounded-default shadow-xs text-font-default-light text-sm focus:-outline-offset-2 focus:outline-2 focus:outline-primary-600 dark:bg-base-900 dark:border-base-700 dark:scheme-dark dark:text-font-default-dark">
+                    <option value="">Todos os ambientes</option>
+                    {% for amb in ambientes %}
+                        <option value="{{ amb.pk }}" {% if ambiente_pk == amb.pk|stringformat:"d" %}selected{% endif %}>{{ amb.sistema.nome }} · {{ amb.descricao }}</option>
+                    {% endfor %}
+                </select>
+            {% endif %}
+            <label class="flex gap-2 items-center text-important text-sm whitespace-nowrap">
+                <input type="checkbox" name="origem" value="avisos" {% if so_avisos %}checked{% endif %} class="elo-switch">
+                Só os que ainda não foram abertos
+            </label>
+            <div class="flex gap-2">
+                <button type="submit" class="bg-primary-600 cursor-pointer font-medium px-3 py-2 rounded-default text-sm text-white hover:bg-primary-600/80">Filtrar</button>
+                {% if filtrando %}
+                    <a href="{% url 'processos:lista' %}" class="border border-base-200 font-medium px-3 py-2 rounded-default shadow-xs text-important text-sm hover:bg-base-100/80 dark:border-base-700 dark:hover:bg-base-800/80">Limpar</a>
+                {% endif %}
+            </div>
+        </form>
+    {% endif %}
+
+    {% if pagina.object_list %}
+        <section class="bg-white border border-base-200 overflow-hidden rounded-default shadow-xs dark:bg-base-900 dark:border-base-800">
+            <div class="overflow-x-auto">
+                <table class="border-separate border-spacing-none w-full">
+                    <thead class="text-important">
+                        <tr class="bg-base-50 dark:bg-base-900">
+                            <th class="border-b border-base-200 font-semibold px-4 py-2 text-left whitespace-nowrap dark:border-base-800">Processo</th>
+                            <th class="border-b border-base-200 font-semibold px-3 py-2 text-left dark:border-base-800">Partes</th>
+                            <th class="border-b border-base-200 font-semibold px-3 py-2 text-left dark:border-base-800">Órgão julgador</th>
+                            <th class="border-b border-base-200 font-semibold px-3 py-2 text-left whitespace-nowrap dark:border-base-800">Sistema</th>
+                            <th class="border-b border-base-200 font-semibold px-4 py-2 text-left whitespace-nowrap dark:border-base-800">Atualizado em</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in pagina.object_list %}
+                            <tr class="{% cycle '' 'bg-base-50 dark:bg-white/[.02]' %}">
+                                <td class="align-top border-b border-base-200 px-4 py-2 dark:border-base-800">
+                                    <a href="{% url 'sistemas:processo' p.ambiente.sistema_id p.ambiente_id p.numero %}" class="font-semibold tabular-nums text-primary-600 whitespace-nowrap hover:text-primary-700 dark:text-primary-500">{{ p.numero_formatado }}</a>
+                                    <div class="text-subtle text-xs" {% if p.classe_codigo %}title="Código {{ p.classe_codigo }}"{% endif %}>{{ p.classe_descricao|default:p.classe_codigo|default:"" }}</div>
+                                    <div class="flex flex-wrap gap-1 mt-1">
+                                        {% if not p.cabecalho_sincronizado_em %}{% include "unfold/helpers/label.html" with text="ainda não aberto" type="warning" href="" %}{% endif %}
+                                        {% if p.rotulo_avisos %}{% include "unfold/helpers/label.html" with text=p.rotulo_avisos type="info" href="" %}{% endif %}
+                                        {% if p.nivel_sigilo %}{% include "unfold/helpers/label.html" with text="sigilo" type="warning" href="" %}{% endif %}
+                                    </div>
+                                </td>
+                                <td class="align-top border-b border-base-200 px-3 py-2 dark:border-base-800">
+                                    {% if p.polo_ativo or p.polo_passivo %}
+                                        <div class="text-important">{{ p.polo_ativo|default:"—" }}</div>
+                                        <div class="text-subtle text-xs">× {{ p.polo_passivo|default:"—" }}</div>
+                                    {% else %}
+                                        <span class="text-subtle">{% if p.cabecalho_sincronizado_em %}—{% else %}Abra o processo para ver as partes{% endif %}</span>
+                                    {% endif %}
+                                </td>
+                                <td class="align-top border-b border-base-200 px-3 py-2 dark:border-base-800">
+                                    {{ p.orgao_julgador_nome|default:"—" }}
+                                    {% if p.situacao %}<div class="text-subtle text-xs">{{ p.situacao }}</div>{% endif %}
+                                </td>
+                                <td class="align-top border-b border-base-200 px-3 py-2 dark:border-base-800">{{ p.ambiente.sistema.nome }} · {{ p.ambiente.descricao }}</td>
+                                <td class="align-top border-b border-base-200 px-4 py-2 tabular-nums whitespace-nowrap dark:border-base-800">{{ p.atualizado_em|date:"d/m/Y H:i" }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center justify-between">
+                <p class="tabular-nums text-subtle">{{ pagina.start_index }}–{{ pagina.end_index }} de {{ pagina.paginator.count }} processo{{ pagina.paginator.count|pluralize }}</p>
+                {% if pagina.has_other_pages %}
+                    <nav class="flex gap-1 items-center" aria-label="Páginas dos processos">
+                        {% if pagina.has_previous %}
+                            <a href="?{% if parametros %}{{ parametros }}&amp;{% endif %}pagina={{ pagina.previous_page_number }}" class="border border-base-200 flex h-8 items-center justify-center min-w-8 rounded-default shadow-xs text-important hover:bg-base-100/80 dark:border-base-700 dark:hover:bg-base-800/80" title="Página anterior" aria-label="Página anterior"><span class="material-symbols-outlined">chevron_left</span></a>
+                        {% endif %}
+                        <span class="px-2 tabular-nums text-important whitespace-nowrap">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+                        {% if pagina.has_next %}
+                            <a href="?{% if parametros %}{{ parametros }}&amp;{% endif %}pagina={{ pagina.next_page_number }}" class="border border-base-200 flex h-8 items-center justify-center min-w-8 rounded-default shadow-xs text-important hover:bg-base-100/80 dark:border-base-700 dark:hover:bg-base-800/80" title="Próxima página" aria-label="Próxima página"><span class="material-symbols-outlined">chevron_right</span></a>
+                        {% endif %}
+                    </nav>
+                {% endif %}
+            </div>
+        </section>
+    {% elif filtrando %}
+        {% component "unfold/components/card.html" %}
+            <p class="py-6 text-center text-subtle">Nenhum processo encontrado com esses filtros.</p>
+        {% endcomponent %}
+    {% else %}
+        {% component "unfold/components/card.html" %}
+            <div class="flex flex-col gap-2 items-center py-8 text-center">
+                <span class="material-symbols-outlined text-base-300 text-6xl! dark:text-base-500">gavel</span>
+                <p class="font-semibold text-important">Nenhum processo ainda</p>
+                <p class="text-subtle">Consulte um processo pela barra do topo, ou consulte os avisos pendentes de um sistema: os processos aparecem aqui.</p>
+            </div>
+        {% endcomponent %}
+    {% endif %}
+{% endblock %}
