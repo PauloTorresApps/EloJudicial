@@ -495,6 +495,7 @@ class SelecaoDeDocumentosTests(Base):
         resultado = mni.ClienteMNI300.interpretar_processo(RESPOSTA_PROCESSO)
         for mov in resultado.processo.movimentos:
             mov.documentos = []
+        resultado.processo.documentos = []  # a lista recebida também (é ela que vai para o banco)
         resp = self.dados_do_processo(resultado)
         self.assertNotContains(resp, 'arquivos-selecionados')
 

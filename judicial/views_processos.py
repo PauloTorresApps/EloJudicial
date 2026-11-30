@@ -7,7 +7,7 @@ from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
-from . import mni, senhas
+from . import mni, senhas, sincronizacao
 from .models import Ambiente
 from .preferencias import ambiente_padrao
 from .selecao_documentos import documentos_da_tabela, lembrar_documentos, selecao_inicial
@@ -88,14 +88,16 @@ def processo_dados(request, sistema_pk, pk, numero):
         return render(request, 'judicial/processos/_processo.html', contexto)
 
     try:
-        resultado = mni.consultar_processo(ambiente, credencial.login, senha_hash, numero)
+        # Sincroniza com o tribunal só no necessário (consultarAlteracao) e monta o processo do banco.
+        acesso = sincronizacao.acessar(request.user, ambiente, credencial.login, senha_hash, numero)
     except mni.ErroMNI as exc:
         contexto['erro'] = str(exc)
     else:
+        resultado = acesso.resultado
+        contexto['aviso'] = acesso.aviso
         if resultado.processo is not None:
             if not resultado.processo.numero:
                 resultado.processo.numero = numero
-            mni.descrever_competencia(ambiente, resultado.processo)
             documentos = documentos_da_tabela(resultado.processo)
             contexto.update(selecao_inicial(documentos, sistema.codigos_marcados()))
             lembrar_documentos(request.user, ambiente, numero, documentos)

@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Resposta real do eproc TJTO (MNI 3.0, 2026-11), ANONIMIZADA: nomes, documentos, endereços e número
+     são fictícios. Mantém a estrutura e as peculiaridades do eproc (judicial/docs/0001):
+     qualificacaoPessoa vazio no dadosBasicos da pessoa, xsi:nil, <prioridade/> vazio, endereços
+     repetidos, número sem os zeros à esquerda no historicoDeslocamento. -->
+<SOAP-ENV:Envelope xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:ns1="http://www.cnj.jus.br/mni/v300/intercomunicacao" xmlns:ns2="http://www.cnj.jus.br/mni/v300/tipos-servico-intercomunicacao" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ns3="http://www.cnj.jus.br/mni/v300/" xmlns:xmime="http://www.w3.org/2005/05/xmlmime">
+<SOAP-ENV:Body>
+<ns3:respostaConsultarProcesso>
+  <ns2:recibo>
+    <ns1:sucesso>true</ns1:sucesso>
+    <ns1:mensagens><ns1:descritivo>Processo consultado com sucesso</ns1:descritivo><ns1:codigo>0</ns1:codigo><ns1:codigoUnico/><ns1:tipo>INFORMACAO</ns1:tipo></ns1:mensagens>
+  </ns2:recibo>
+  <ns2:processo>
+    <ns1:dadosBasicos>
+      <ns1:dadosBasicos>
+        <ns1:numero>00012341420248272729</ns1:numero>
+        <ns1:classeProcessual>436</ns1:classeProcessual>
+        <ns1:orgaoJulgador><ns1:codigo>TO0000790</ns1:codigo><ns1:nome>Juízo do 2º Juizado Especial Cível de Palmas</ns1:nome><ns1:instancia>ORIG</ns1:instancia><ns1:codigoLocalidade>1721000</ns1:codigoLocalidade></ns1:orgaoJulgador>
+      </ns1:dadosBasicos>
+      <ns1:competencia>24</ns1:competencia>
+      <ns1:classeProcessual>436</ns1:classeProcessual>
+      <ns1:codigoLocalidade>2729</ns1:codigoLocalidade>
+      <ns1:nivelSigilo>0</ns1:nivelSigilo>
+      <ns1:intervencaoMP>false</ns1:intervencaoMP>
+      <ns1:tamanhoProcesso>17863716</ns1:tamanhoProcesso>
+      <ns1:dataAjuizamento>2025-10-07T16:12:18-03:00</ns1:dataAjuizamento>
+      <ns1:polo polo="AT">
+        <ns1:parte>
+          <ns1:pessoa>
+            <ns1:dadosBasicos><ns1:nome>PESSOA AUTORA EXEMPLO</ns1:nome><ns1:qualificacaoPessoa/><ns1:numeroDocumentoPrincipal>11144477735</ns1:numeroDocumentoPrincipal></ns1:dadosBasicos>
+            <ns1:dataNascimento>2003-11-28</ns1:dataNascimento>
+            <ns1:sexo>M</ns1:sexo>
+            <ns1:documento codigoDocumento="11144477735" emissorDocumento="RFB" tipoDocumento="CMF"/>
+            <ns1:nacionalidade>BR</ns1:nacionalidade>
+            <ns1:endereco><ns1:logradouro>Rua Exemplo</ns1:logradouro><ns1:numero>0</ns1:numero><ns1:bairro>Centro</ns1:bairro><ns1:cidade><ns1:municipio>Palmas</ns1:municipio><ns1:unidadeFederacao>TO</ns1:unidadeFederacao><ns1:codigoIBGE>1721000</ns1:codigoIBGE></ns1:cidade><ns1:unidadeFederacao>TO</ns1:unidadeFederacao><ns1:pais>BR</ns1:pais><ns1:cep>77000000</ns1:cep></ns1:endereco>
+            <ns1:pessoaRelacionada xsi:nil="true"/>
+            <ns1:qualificacaoPessoa>FIS</ns1:qualificacaoPessoa>
+            <ns1:numeroDocumentoPrincipal>11144477735</ns1:numeroDocumentoPrincipal>
+          </ns1:pessoa>
+          <ns1:advogado nome="ADVOGADO EXEMPLO UM" inscricao="TO0001111A" numeroDocumentoPrincipal="22233344405" intimacao="true" tipoRepresentante="A">
+            <ns1:endereco><ns1:logradouro>Quadra 100 Norte</ns1:logradouro><ns1:numero>19</ns1:numero><ns1:bairro>Plano Diretor Norte</ns1:bairro><ns1:cidade><ns1:municipio>Palmas</ns1:municipio><ns1:unidadeFederacao>TO</ns1:unidadeFederacao><ns1:codigoIBGE>1721000</ns1:codigoIBGE></ns1:cidade><ns1:unidadeFederacao>TO</ns1:unidadeFederacao><ns1:pais>BR</ns1:pais><ns1:cep>77006130</ns1:cep></ns1:endereco>
+            <ns1:endereco><ns1:logradouro>Quadra 100 Norte</ns1:logradouro><ns1:numero>19</ns1:numero><ns1:bairro>Plano Diretor Norte</ns1:bairro><ns1:cidade><ns1:municipio>Palmas</ns1:municipio><ns1:unidadeFederacao>TO</ns1:unidadeFederacao><ns1:codigoIBGE>1721000</ns1:codigoIBGE></ns1:cidade><ns1:unidadeFederacao>TO</ns1:unidadeFederacao><ns1:pais>BR</ns1:pais><ns1:cep>77006130</ns1:cep></ns1:endereco>
+          </ns1:advogado>
+          <ns1:assistenciaJudiciaria>false</ns1:assistenciaJudiciaria>
+          <ns1:relacionamentoProcessual>RP</ns1:relacionamentoProcessual>
+          <ns1:situacao>A</ns1:situacao>
+        </ns1:parte>
+        <ns1:parte>
+          <ns1:pessoa>
+            <ns1:dadosBasicos><ns1:nome>SEGUNDA AUTORA EXEMPLO</ns1:nome><ns1:qualificacaoPessoa/><ns1:numeroDocumentoPrincipal>33344455506</ns1:numeroDocumentoPrincipal></ns1:dadosBasicos>
+            <ns1:sexo>F</ns1:sexo>
+            <ns1:pessoaRelacionada xsi:nil="true"/>
+            <ns1:qualificacaoPessoa>FIS</ns1:qualificacaoPessoa>
+            <ns1:numeroDocumentoPrincipal>33344455506</ns1:numeroDocumentoPrincipal>
+          </ns1:pessoa>
+          <ns1:advogado nome="ADVOGADO EXEMPLO UM" inscricao="TO0001111A" numeroDocumentoPrincipal="22233344405" intimacao="false" tipoRepresentante="A"/>
+          <ns1:assistenciaJudiciaria>true</ns1:assistenciaJudiciaria>
+          <ns1:relacionamentoProcessual>RP</ns1:relacionamentoProcessual>
+          <ns1:situacao>A</ns1:situacao>
+        </ns1:parte>
+      </ns1:polo>
+      <ns1:polo polo="PA">
+        <ns1:parte>
+          <ns1:pessoa>
+            <ns1:dadosBasicos><ns1:nome>PESSOA RE EXEMPLO</ns1:nome><ns1:qualificacaoPessoa/><ns1:numeroDocumentoPrincipal>44455566607</ns1:numeroDocumentoPrincipal></ns1:dadosBasicos>
+            <ns1:dataNascimento>1998-02-12</ns1:dataNascimento>
+            <ns1:sexo>M</ns1:sexo>
+            <ns1:nomeGenitor>PAI EXEMPLO</ns1:nomeGenitor>
+            <ns1:nomeGenitora>MAE EXEMPLO</ns1:nomeGenitora>
+            <ns1:documento codigoDocumento="44455566607" emissorDocumento="RFB" tipoDocumento="CMF"/>
+            <ns1:nacionalidade>BR</ns1:nacionalidade>
+            <ns1:pessoaRelacionada xsi:nil="true"/>
+            <ns1:qualificacaoPessoa>FIS</ns1:qualificacaoPessoa>
+            <ns1:numeroDocumentoPrincipal>44455566607</ns1:numeroDocumentoPrincipal>
+          </ns1:pessoa>
+          <ns1:advogado nome="ADVOGADO EXEMPLO DOIS" inscricao="TO0002222A" numeroDocumentoPrincipal="55566677708" intimacao="true" tipoRepresentante="A"/>
+          <ns1:assistenciaJudiciaria>false</ns1:assistenciaJudiciaria>
+          <ns1:relacionamentoProcessual>RP</ns1:relacionamentoProcessual>
+          <ns1:situacao>A</ns1:situacao>
+        </ns1:parte>
+      </ns1:polo>
+      <ns1:assunto principal="true"><ns1:codigoNacional>10671</ns1:codigoNacional></ns1:assunto>
+      <ns1:magistradoAtuante>66677788809</ns1:magistradoAtuante>
+      <ns1:magistradoAtuante>77788899900</ns1:magistradoAtuante>
+      <ns1:magistradoAtuante>88899900011</ns1:magistradoAtuante>
+      <ns1:prioridade/>
+      <ns1:outroParametro nome="rito" valor="1"/>
+      <ns1:outroParametro nome="ritoProcessual" valor="Sumário"/>
+      <ns1:outroParametro nome="assuntoPrincipal" valor="10671"/>
+      <ns1:outroParametro nome="dataAutuacao" valor="20251007161218"/>
+      <ns1:outroParametro nome="orgaoJulgador" valor="Juízo do 2º Juizado Especial Cível de Palmas"/>
+      <ns1:outroParametro nome="situacao" valor="MOVIMENTO"/>
+      <ns1:outroParametro nome="prioridade" valor="Antecipação de Tutela - Requerida"/>
+      <ns1:outroParametro nome="prioridade" valor="Justiça Gratuita - Requerida"/>
+      <ns1:outroParametro nome="antecipacaoTutela" valor="Requerida"/>
+      <ns1:outroParametro nome="juizoDigital" valor="1"/>
+      <ns1:valorCausa>15000</ns1:valorCausa>
+      <ns1:orgaoJulgador><ns1:codigo>TO0000790</ns1:codigo><ns1:nome>Juízo do 2º Juizado Especial Cível de Palmas</ns1:nome><ns1:instancia>ORIG</ns1:instancia><ns1:codigoLocalidade>1721000</ns1:codigoLocalidade></ns1:orgaoJulgador>
+      <ns1:processoFisico>false</ns1:processoFisico>
+      <ns1:pedidoLiminarPendente>true</ns1:pedidoLiminarPendente>
+      <ns1:historicoDeslocamento><ns1:unidadeJudiciaria><ns1:justica>7</ns1:justica><ns1:tribunal>27</ns1:tribunal><ns1:unidade>2729</ns1:unidade></ns1:unidadeJudiciaria><ns1:dataAjuizamento>2025-10-07T17:22:05-03:00</ns1:dataAjuizamento><ns1:numeroProcesso>12341420248272729</ns1:numeroProcesso><ns1:classeProcessual>436</ns1:classeProcessual></ns1:historicoDeslocamento>
+      <ns1:historicoDeslocamento><ns1:unidadeJudiciaria><ns1:justica>7</ns1:justica><ns1:tribunal>27</ns1:tribunal><ns1:unidade>2729</ns1:unidade></ns1:unidadeJudiciaria><ns1:dataAjuizamento>2025-10-08T09:15:00-03:00</ns1:dataAjuizamento><ns1:numeroProcesso>12341420248272729</ns1:numeroProcesso><ns1:classeProcessual>436</ns1:classeProcessual></ns1:historicoDeslocamento>
+      <ns1:historicoDeslocamento><ns1:unidadeJudiciaria><ns1:justica>7</ns1:justica><ns1:tribunal>27</ns1:tribunal><ns1:unidade>2729</ns1:unidade></ns1:unidadeJudiciaria><ns1:dataAjuizamento>2025-10-08T09:15:00-03:00</ns1:dataAjuizamento><ns1:numeroProcesso>12341420248272729</ns1:numeroProcesso><ns1:classeProcessual>436</ns1:classeProcessual></ns1:historicoDeslocamento>
+    </ns1:dadosBasicos>
+    <ns1:movimento dataHora="2025-10-08T09:15:00-03:00" idMovimento="2">
+      <ns1:complemento>Movimentado por: MAGISTRADA EXEMPLO - MAGISTRADO</ns1:complemento>
+      <ns1:movimentoLocal codigoMovimento="241701" codigoPaiNacional="11010" descricao="Despacho - Mero expediente"/>
+      <ns1:idDocumentoVinculado>771759925656162374261585145934</ns1:idDocumentoVinculado>
+    </ns1:movimento>
+    <ns1:movimento dataHora="2025-10-07T16:12:18-03:00" idMovimento="1">
+      <ns1:complemento>Movimentado por: ADVOGADO EXEMPLO UM - ADVOGADO</ns1:complemento>
+      <ns1:movimentoLocal codigoMovimento="2147483647" codigoPaiNacional="26" descricao="Distribuído por sorteio"/>
+      <ns1:idDocumentoVinculado>771759836662706288615148912360</ns1:idDocumentoVinculado>
+    </ns1:movimento>
+    <ns1:documento>
+      <ns1:idDocumento>771759925656162374261585145934</ns1:idDocumento>
+      <ns1:codigoTipoDocumento>212</ns1:codigoTipoDocumento>
+      <ns1:dataHora>2025-10-08T09:15:00-03:00</ns1:dataHora>
+      <ns1:nivelSigilo>0</ns1:nivelSigilo>
+      <ns1:idMovimento>2</ns1:idMovimento>
+      <ns1:descricao>DECISÃO/DESPACHO</ns1:descricao>
+      <ns1:codigoTipoDocumentoLocal>212</ns1:codigoTipoDocumentoLocal>
+      <ns1:conteudo><ns1:idDocumento>771759925656162374261585145934</ns1:idDocumento><ns1:mimetype>text/html</ns1:mimetype><ns1:encoding>iso-8859-1</ns1:encoding><ns1:hash><ns1:hash>c4518a470a9eb1b620890910ac04ee5c60d0f8897b8f3854a4a836f17ab399bc</ns1:hash><ns1:algoritmo>SHA-256</ns1:algoritmo></ns1:hash></ns1:conteudo>
+      <ns1:tamanhoConteudo>55494</ns1:tamanhoConteudo>
+      <ns1:outroParametro nome="rotulo" valor="DECDESPA1"/>
+      <ns1:outroParametro nome="tamanho" valor="55494"/>
+    </ns1:documento>
+    <ns1:documento>
+      <ns1:idDocumento>771759836662706288615148912360</ns1:idDocumento>
+      <ns1:codigoTipoDocumento>1</ns1:codigoTipoDocumento>
+      <ns1:dataHora>2025-10-07T16:11:59-03:00</ns1:dataHora>
+      <ns1:nivelSigilo>1</ns1:nivelSigilo>
+      <ns1:idMovimento>1</ns1:idMovimento>
+      <ns1:descricao>PETIÇÃO INICIAL</ns1:descricao>
+      <ns1:codigoTipoDocumentoLocal>1</ns1:codigoTipoDocumentoLocal>
+      <ns1:conteudo><ns1:idDocumento>771759836662706288615148912360</ns1:idDocumento><ns1:mimetype>application/pdf</ns1:mimetype><ns1:encoding>iso-8859-1</ns1:encoding><ns1:hash><ns1:hash>dcff1449c585c2863d69b26fe43b6ed0581a0f9db262ca1ed1edefae64530a64</ns1:hash><ns1:algoritmo>SHA-256</ns1:algoritmo></ns1:hash></ns1:conteudo>
+      <ns1:tamanhoConteudo>651666</ns1:tamanhoConteudo>
+      <ns1:outroParametro nome="rotulo" valor="INIC1"/>
+      <ns1:outroParametro nome="tamanho" valor="651666"/>
+    </ns1:documento>
+  </ns2:processo>
+</ns3:respostaConsultarProcesso>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>

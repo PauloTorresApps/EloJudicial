@@ -13,7 +13,10 @@ from abc import ABC, abstractmethod
 
 from .. import http
 from ..limitador import TribunalOcupado
-from .comum import ErroMNI, ResultadoAvisos, ResultadoDocumentos, ResultadoProcesso, RespostaGrandeDemais
+from .comum import (
+    DOCUMENTOS, TODOS_OS_CONJUNTOS, ErroMNI, ResultadoAlteracao, ResultadoAvisos, ResultadoDocumentos, ResultadoProcesso,
+    RespostaGrandeDemais,
+)
 
 logger = logging.getLogger('judicial.mni')
 
@@ -30,6 +33,7 @@ class ClienteMNI(ABC):
     PREFIXO_ACAO = ''  # SOAPAction = PREFIXO_ACAO + nome da operação
     OPERACAO_AVISOS = 'consultarAvisosPendentes'
     OPERACAO_PROCESSO = 'consultarProcesso'
+    OPERACAO_ALTERACAO = 'consultarAlteracao'
     OPERACAO_DOCUMENTO = ''  # operação usada para obter o conteúdo de um documento
 
     def __init__(self, ambiente, endereco):
@@ -48,7 +52,15 @@ class ClienteMNI(ABC):
 
     @staticmethod
     @abstractmethod
-    def envelope_consultar_processo(login, senha, numero, incluir_documentos=True) -> bytes: ...
+    def envelope_consultar_processo(login, senha, numero, conjuntos=TODOS_OS_CONJUNTOS) -> bytes: ...
+
+    @staticmethod
+    @abstractmethod
+    def envelope_consultar_alteracao(login, senha, numero) -> bytes: ...
+
+    @staticmethod
+    @abstractmethod
+    def interpretar_alteracao(conteudo) -> ResultadoAlteracao: ...
 
     @staticmethod
     @abstractmethod
@@ -74,17 +86,30 @@ class ClienteMNI(ABC):
             ao_receber(conteudo)
         return self.interpretar_avisos_pendentes(conteudo)
 
-    def consultar_processo(self, login, senha, numero) -> ResultadoProcesso:
+    def consultar_processo(self, login, senha, numero, conjuntos=TODOS_OS_CONJUNTOS) -> ResultadoProcesso:
+        """Só os conjuntos pedidos (cabeçalho, movimentos, documentos) vêm na resposta: veja resultado.conjuntos."""
+        conjuntos = frozenset(conjuntos)
+        corpo = self.envelope_consultar_processo(login, senha, numero, conjuntos)
         try:
-            conteudo = self._enviar(self.OPERACAO_PROCESSO, self.envelope_consultar_processo(login, senha, numero))
+            conteudo = self._enviar(self.OPERACAO_PROCESSO, corpo)
         except RespostaGrandeDemais:
+            if DOCUMENTOS not in conjuntos or len(conjuntos) == 1:
+                raise
             # Processo muito grande com documentos: consulta de novo sem eles para não deixar o usuário sem resposta.
             logger.warning('consultarProcesso %s: resposta grande demais com documentos; repetindo sem documentos', numero)
-            corpo = self.envelope_consultar_processo(login, senha, numero, incluir_documentos=False)
+            conjuntos = conjuntos - {DOCUMENTOS}
+            corpo = self.envelope_consultar_processo(login, senha, numero, conjuntos)
             resultado = self.interpretar_processo(self._enviar(self.OPERACAO_PROCESSO, corpo))
             resultado.documentos_omitidos = True
-            return resultado
-        return self.interpretar_processo(conteudo)
+        else:
+            resultado = self.interpretar_processo(conteudo)
+        resultado.conjuntos, resultado.versao_mni = conjuntos, self.VERSAO
+        return resultado
+
+    def consultar_alteracao(self, login, senha, numero) -> ResultadoAlteracao:
+        """Hashes do cabeçalho, das movimentações e dos documentos do processo (consultarAlteracao)."""
+        corpo = self.envelope_consultar_alteracao(login, senha, numero)
+        return self.interpretar_alteracao(self._enviar(self.OPERACAO_ALTERACAO, corpo))
 
     def consultar_documento(self, login, senha, numero, id_documento) -> ResultadoDocumentos:
         """Conteúdo de um documento do processo."""

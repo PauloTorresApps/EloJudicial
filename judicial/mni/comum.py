@@ -11,7 +11,7 @@ import email
 import email.policy
 import re
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from urllib.parse import unquote
 from xml.etree.ElementTree import Element, SubElement, tostring
 
@@ -174,6 +174,9 @@ class Aviso(DescricaoAviso):
     data_audiencia: datetime | None = None
     situacao_audiencia: str = ''  # ex.: DESIGNADA
     xml: str = ''  # elemento original do aviso, com todos os campos enviados pelo tribunal
+    # Cabeçalho do processo que vem no aviso (3.0: só número, classe, órgão e parâmetros; 2.2.2: completo).
+    # Usado para registrar o processo sem nova consulta (judicial/docs/0001, "Entrada pelos avisos").
+    processo: 'Processo | None' = field(default=None, repr=False, compare=False)
 
 
 @dataclass
@@ -184,10 +187,59 @@ class ResultadoAvisos:
 
 
 @dataclass
+class Endereco:
+    cep: str = ''
+    logradouro: str = ''
+    numero: str = ''
+    complemento: str = ''
+    bairro: str = ''
+    cidade: str = ''
+    uf: str = ''
+    codigo_ibge: str = ''
+    pais: str = ''
+
+
+@dataclass
+class DocumentoIdentificacao:
+    """tipoDocumentoIdentificacao: CI, CNH, TE, PAS, CMF (CPF), OAB..."""
+    tipo: str
+    codigo: str
+    emissor: str = ''
+    nome: str = ''
+
+
+@dataclass
+class Pessoa:
+    """tipoPessoa: a pessoa por trás de uma parte (ou relacionada a ela)."""
+    nome: str
+    qualificacao: str = ''  # FIS, JUR, AUT, ORP, EDP (o 2.2.2 é normalizado para estes códigos)
+    documento_principal: str = ''
+    justificativa_sem_documento: str = ''
+    sexo: str = ''
+    data_nascimento: date | None = None
+    data_obito: date | None = None
+    nome_genitor: str = ''
+    nome_genitora: str = ''
+    nacionalidade: str = ''
+    cidade_natural: str = ''
+    uf_natural: str = ''
+    ibge_natural: str = ''
+    escolaridade: int | None = None
+    outros_nomes: list[str] = field(default_factory=list)
+    documentos: list[DocumentoIdentificacao] = field(default_factory=list)
+    enderecos: list[Endereco] = field(default_factory=list)
+    relacionadas: list[tuple[str, 'Pessoa']] = field(default_factory=list)  # (modalidade P/AP/SP/T/C, pessoa)
+    vinculada: 'Pessoa | None' = None  # pessoaVinculada: autoridade → ente que ela representa
+
+
+@dataclass
 class Representante:
     nome: str
     inscricao: str = ''
     tipo: str = ''
+    documento: str = ''
+    intimacao: bool | None = None  # preferencial para as intimações desta parte
+    enderecos: list[Endereco] = field(default_factory=list)
 
     @property
     def tipo_descricao(self):
@@ -197,6 +249,15 @@ class Representante:
     def inscricao_formatada(self):
         return formatar_oab(self.inscricao)
 
+    @property
+    def chave(self):
+        """Identidade do representante dentro do processo: o mesmo advogado repetido em várias partes é um só."""
+        if self.inscricao:
+            return f'oab:{self.inscricao.upper()}'
+        if self.documento:
+            return f'doc:{re.sub(r"\D", "", self.documento) or self.documento}'
+        return f'nome:{self.tipo}:{" ".join(self.nome.upper().split())}'[:100]
+
 
 @dataclass
 class Parte:
@@ -204,6 +265,14 @@ class Parte:
     documento: str = ''
     tipo_pessoa: str = ''
     representantes: list[Representante] = field(default_factory=list)
+    pessoa: Pessoa | None = None
+    interesse_publico: str = ''  # 'true' (3.0) ou a descrição do interesse (2.2.2), quando não há pessoa
+    situacao: str = ''  # A, I, B, S (3.0)
+    assistencia_judiciaria: bool | None = None
+    intimacao_pendente: int | None = None
+    relacionamento_processual: str = ''  # CP, RP, TF, AT, AS
+    complementos: list[str] = field(default_factory=list)
+    relacionadas: list['Parte'] = field(default_factory=list)  # pessoaProcessualRelacionada
 
     @property
     def documento_formatado(self):
@@ -242,6 +311,11 @@ class Documento:
     vinculados: list['Documento'] = field(default_factory=list)
     tipo_local: str = ''  # código do tipo de documento na tabela do tribunal
     evento: int | None = None  # número do evento (o vinculado herda o do principal; o repetido fica com o da juntada)
+    tipo_codigo: int | None = None  # codigoTipoDocumento (tabela nacional)
+    encoding: str = ''
+    hash: str = ''  # resumo do conteúdo calculado pelo tribunal (conteudo/hash, MNI 3.0)
+    algoritmo_hash: str = ''
+    parametros: list[tuple[str, str]] = field(default_factory=list)  # outroParametro além de rotulo e tamanho
 
     @property
     def nome(self):
@@ -263,10 +337,55 @@ class Movimento:
     id: str = ''
     ids_documentos: list[str] = field(default_factory=list)
     documentos: list[Documento] = field(default_factory=list)
+    nivel_sigilo: int | None = None
+    codigo_nacional: int | None = None
+    codigo_local: int | None = None
+    codigo_pai_nacional: int | None = None
 
     @property
     def total_documentos(self):
         return len(self.documentos) or len(self.ids_documentos)
+
+
+@dataclass
+class Assunto:
+    principal: bool = False
+    codigo_nacional: int | None = None
+    codigo_local: int | None = None
+    codigo_pai_nacional: int | None = None
+    codigo_local_pai: int | None = None
+    descricao: str = ''
+
+    @property
+    def rotulo(self):
+        return self.descricao or (f'Assunto {self.codigo_nacional}' if self.codigo_nacional is not None else 'Assunto')
+
+
+@dataclass
+class OrgaoJulgador:
+    codigo: str
+    nome: str = ''
+    instancia: str = ''
+    codigo_localidade: str = ''  # 3.0 (no eproc, o código IBGE do município)
+    codigo_municipio_ibge: str = ''  # 2.2.2
+    colegiado: 'OrgaoJulgador | None' = None
+
+
+@dataclass
+class Deslocamento:
+    """historicoDeslocamento (MNI 3.0): unidade judiciária por onde o processo tramitou."""
+    justica: int | None = None
+    tribunal: str = ''
+    unidade: str = ''
+    recebido_em: datetime | None = None
+    numero: str = ''
+    numero_interno: str = ''
+    classe: int | None = None
+
+
+# Conjuntos de dados do processo, como os separa o consultarAlteracao (um hash para cada).
+CABECALHO, MOVIMENTOS, DOCUMENTOS = 'cabecalho', 'movimentos', 'documentos'
+TODOS_OS_CONJUNTOS = frozenset({CABECALHO, MOVIMENTOS, DOCUMENTOS})
 
 
 @dataclass
@@ -280,15 +399,31 @@ class Processo:
     situacao: str = ''
     prioridades_tribunal: list[str] = field(default_factory=list)
     orgao_julgador: str = ''
-    data_ajuizamento: datetime | None = None
+    data_ajuizamento: datetime | None = None  # a exibida: a autuação do eproc, quando houver
     valor_causa: float | None = None
     nivel_sigilo: int | None = None
     outros_numeros: list[str] = field(default_factory=list)
     prioridades: list[str] = field(default_factory=list)
-    assuntos: list[str] = field(default_factory=list)
+    assuntos: list[str] = field(default_factory=list)  # rótulos exibidos (ver assunto_lista)
     polos: list[Polo] = field(default_factory=list)
     movimentos: list[Movimento] = field(default_factory=list)
     parametros: list[tuple[str, str]] = field(default_factory=list)
+    # Dados completos (gravados pela sincronização; ver judicial/docs/0001):
+    assunto_lista: list[Assunto] = field(default_factory=list)
+    orgao: OrgaoJulgador | None = None
+    data_ajuizamento_mni: datetime | None = None  # dataAjuizamento, como veio
+    data_autuacao: datetime | None = None  # outroParametro dataAutuacao (eproc)
+    rito: str = ''
+    intervencao_mp: bool | None = None
+    processo_fisico: bool | None = None
+    pedido_liminar_pendente: bool | None = None
+    tamanho_bytes: int | None = None
+    magistrados: list[str] = field(default_factory=list)
+    vinculados: list[tuple[str, str]] = field(default_factory=list)  # (número, vínculo)
+    deslocamentos: list[Deslocamento] = field(default_factory=list)
+    parametros_simples: list[tuple[str, str]] = field(default_factory=list)  # do tipoCabecalhoProcessoSimples (3.0)
+    documentos: list[Documento] = field(default_factory=list)  # lista recebida (os de cima; os vinculados dentro)
+    xml_cabecalho: str = ''
 
     @property
     def polos_principais(self):
@@ -325,6 +460,17 @@ class ResultadoProcesso:
     mensagens: list[str] = field(default_factory=list)
     processo: Processo | None = None
     documentos_omitidos: bool = False  # resposta grande demais: consultado de novo sem documentos
+    conjuntos: frozenset = TODOS_OS_CONJUNTOS  # conjuntos pedidos ao tribunal (só esses vêm completos)
+    versao_mni: str = ''
+
+
+@dataclass
+class ResultadoAlteracao:
+    """consultarAlteracao: um hash por conjunto de dados. Hash vazio = não informado."""
+    sucesso: bool
+    mensagens: list[str] = field(default_factory=list)
+    hashes: dict[str, str] = field(default_factory=dict)  # {CABECALHO|MOVIMENTOS|DOCUMENTOS: hash}
+    algoritmo: str = ''
 
 
 @dataclass
@@ -390,6 +536,7 @@ def organizar_processo(processo: Processo, documentos: list[Documento]):
             pendentes.extend(d.vinculados)
             d.evento = d.evento or i  # em ordem crescente: o primeiro evento é o da juntada
     processo.movimentos.sort(key=lambda mv: ordem_data(mv.data_hora), reverse=True)
+    processo.documentos = documentos
 
 
 # --- leitura de XML/SOAP (independente da versão) ---------------------------------------------
@@ -455,6 +602,45 @@ def numero(valor, tipo=float):
         return tipo(valor) if valor else None
     except ValueError:
         return None
+
+
+def booleano(valor):
+    """'true'/'1' → True, 'false'/'0' → False, vazio ou outro valor → None (não informado)."""
+    valor = (valor or '').strip().lower()
+    return True if valor in ('true', '1') else False if valor in ('false', '0') else None
+
+
+def data_simples(valor):
+    """Data sem hora: AAAA-MM-DD (3.0) ou AAAAMMDD (2.2.2)."""
+    for formato in ('%Y-%m-%d', '%Y%m%d'):
+        try:
+            return datetime.strptime((valor or '').strip()[:10], formato).date()
+        except ValueError:
+            continue
+    return None
+
+
+NS_XSI = 'http://www.w3.org/2001/XMLSchema-instance'
+
+
+def nulo(el):
+    """Elemento ausente ou xsi:nil="true" (o eproc manda <pessoaRelacionada xsi:nil="true"/>)."""
+    return el is None or el.get(f'{{{NS_XSI}}}nil', '').lower() == 'true'
+
+
+def numero_unico(valor):
+    """Número de processo com os zeros à esquerda que o eproc às vezes perde (18 → 20 dígitos)."""
+    digitos = re.sub(r'\D', '', valor or '')
+    return digitos.zfill(20) if digitos and len(digitos) < 20 else digitos or (valor or '')
+
+
+# Tipo de pessoa do MNI 2.2.2 nos códigos do 3.0.
+QUALIFICACOES = {'fisica': 'FIS', 'juridica': 'JUR', 'autoridade': 'AUT', 'orgaorepresentacao': 'ORP'}
+
+
+def qualificacao(valor):
+    valor = (valor or '').strip()
+    return QUALIFICACOES.get(valor.lower(), valor.upper())
 
 
 def envelope_soap(requisicao):

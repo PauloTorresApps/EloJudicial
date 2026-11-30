@@ -9,7 +9,7 @@ import logging
 
 from django.db import transaction
 
-from . import mni
+from . import mni, sincronizacao
 from .models import AvisoPendente, ConsultaAvisos
 
 logger = logging.getLogger(__name__)
@@ -39,6 +39,7 @@ def consultar_e_registrar(usuario, ambiente, login, senha_hash):
     if consulta is None:  # nada chegou do tribunal
         return resultado, novos
 
+    registros = []  # (aviso interpretado, registro do aviso)
     with transaction.atomic():
         consulta.sucesso = resultado.sucesso
         consulta.mensagens = '\n'.join(resultado.mensagens)
@@ -59,9 +60,31 @@ def consultar_e_registrar(usuario, ambiente, login, senha_hash):
                 )
             if criado:
                 novos.add(obj.pk)
+            registros.append((aviso, obj))
+    _registrar_processos(usuario, ambiente, registros)
     if novos:
         logger.info('%s aviso(s) pendente(s) registrado(s) (consulta #%s).', len(novos), consulta.pk)
     return resultado, novos
+
+
+def _registrar_processos(usuario, ambiente, registros):
+    """Registro leve dos processos dos avisos, sem consultar o tribunal (judicial/docs/0001).
+
+    Fora da transação dos avisos: uma falha aqui não pode custar avisos, que o tribunal não entrega de novo.
+    """
+    processos = {}  # número -> registro do processo (vários avisos do mesmo processo: um registro)
+    for aviso, obj in registros:
+        if aviso.processo is None or obj.processo_id:
+            continue
+        numero = aviso.processo.numero
+        try:
+            if numero not in processos:
+                processos[numero] = sincronizacao.registrar_do_aviso(usuario, ambiente, aviso.processo)
+        except Exception:
+            logger.exception('Falha ao registrar o processo do aviso #%s', obj.pk)
+            processos[numero] = None
+        if processos[numero] is not None:
+            AvisoPendente.objects.filter(pk=obj.pk).update(processo=processos[numero])
 
 
 def ultima_consulta(usuario, ambiente):

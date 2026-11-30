@@ -226,6 +226,10 @@ class AvisoPendente(DescricaoAviso, models.Model):
         ConsultaAvisos, on_delete=models.CASCADE, related_name='avisos', verbose_name='consulta de origem',
     )
     login = models.CharField('usuário no sistema', max_length=150)
+    processo = models.ForeignKey(
+        'judicial.Processo', on_delete=models.SET_NULL, null=True, blank=True, related_name='avisos',
+        verbose_name='processo', help_text='Processo registrado a partir do aviso (judicial/docs/0001).',
+    )
     id_aviso = models.CharField('identificador do aviso', max_length=100, blank=True)
     tipo_codigo = models.CharField('tipo de comunicação', max_length=10, blank=True)
     numero_processo = models.CharField('número do processo', max_length=30, blank=True)
@@ -264,3 +268,11 @@ class AvisoPendente(DescricaoAviso, models.Model):
     def __str__(self):
         # Sem dados do aviso: o texto aparece em telas da administração (ex.: ao excluir um usuário).
         return f'Aviso pendente #{self.pk}'
+
+
+# Processos sincronizados do MNI (judicial/docs/0001). Num módulo à parte, importado aqui para o Django registrá-los.
+from .models_processos import (  # noqa: E402,F401
+    DocumentoProcesso, Endereco, Movimento, OrgaoJulgador, Parte, Pessoa, PessoaDocumento, PessoaRelacionamento,
+    Polo, Processo, ProcessoAssunto, ProcessoDeslocamento, ProcessoParametro, ProcessoVinculado, Representacao,
+    Representante,
+)

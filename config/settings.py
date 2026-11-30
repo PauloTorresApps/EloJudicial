@@ -243,6 +243,8 @@ CELERY_BROKER_TRANSPORT_OPTIONS = {'visibility_timeout': 2 * 60 * 60}
 CELERY_TASK_ROUTES = {
     'ingestao.reconhecer_arquivo': {'queue': 'ocr'},  # worker-ocr (ingestao/docs/0018); o nome exato vence o padrão
     'ingestao.*': {'queue': 'ingestao'},
+    # Captura dos hashes do consultarAlteracao (judicial/docs/0001): mesmo worker que já fala com os tribunais.
+    'judicial.*': {'queue': 'ingestao'},
 }
 # Páginas sem texto aproveitável vão para a fila "ocr" depois da extração.
 INGESTAO_OCR = os.environ.get('INGESTAO_OCR', '1') == '1'

@@ -1,0 +1,463 @@
+"""Sincronização dos processos (judicial/docs/0001): leitura completa, consultarAlteracao, gravação por conjunto."""
+
+from datetime import date
+from pathlib import Path
+from unittest import mock
+
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
+from django.test import TestCase
+from django.urls import reverse
+
+from judicial import mni, sincronizacao, wsdl
+from judicial import models_processos as m
+from judicial.models import SistemaJudicial
+from judicial.tasks import capturar_hashes
+
+from .test_avisos import RESPOSTA_FALHA_AUTH, WSDL
+
+DADOS = Path(__file__).parent / 'dados'
+RESPOSTA_COMPLETA = (DADOS / 'processo_eproc_completo.xml').read_bytes()
+NUMERO = '00012341420248272729'
+
+_ENVELOPE = ('<?xml version="1.0"?><SOAP-ENV:Envelope xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" '
+             'xmlns:ns1="http://www.cnj.jus.br/mni/v300/intercomunicacao" '
+             'xmlns:ns2="http://www.cnj.jus.br/mni/v300/tipos-servico-intercomunicacao" '
+             'xmlns:ns3="http://www.cnj.jus.br/mni/v300/"><SOAP-ENV:Body>{}</SOAP-ENV:Body></SOAP-ENV:Envelope>')
+_RECIBO = ('<ns2:recibo><ns1:sucesso>{}</ns1:sucesso><ns1:mensagens><ns1:descritivo>{}</ns1:descritivo>'
+           '<ns1:codigo>0</ns1:codigo><ns1:codigoUnico/><ns1:tipo>INFORMACAO</ns1:tipo></ns1:mensagens></ns2:recibo>')
+
+
+def alteracao(cabecalho='c1', movimentos='m1', documentos='d1'):
+    hashes = ''.join(
+        f'<ns2:{nome}><ns1:hash>{valor}</ns1:hash><ns1:algoritmo>SHA-1</ns1:algoritmo></ns2:{nome}>'
+        for nome, valor in (('hashCabecalho', cabecalho), ('hashMovimentacoes', movimentos), ('hashDocumentos', documentos))
+    )
+    corpo = f'<ns3:respostaConsultarAlteracao>{_RECIBO.format("true", "Consulta realizada com sucesso")}{hashes}</ns3:respostaConsultarAlteracao>'
+    return _ENVELOPE.format(corpo).encode()
+
+
+ALTERACAO_FALHA = _ENVELOPE.format(
+    f'<ns3:respostaConsultarAlteracao>{_RECIBO.format("false", "Processo não encontrado. [x]")}</ns3:respostaConsultarAlteracao>'
+).encode()
+
+# Resposta com só os movimentos (incluirCabecalho=false): sem dadosBasicos, sem partes, sem documentos.
+SO_MOVIMENTOS = _ENVELOPE.format(
+    '<ns3:respostaConsultarProcesso>' + _RECIBO.format('true', 'Processo consultado com sucesso')
+    + f'<ns2:processo><ns1:numeroProcesso>{NUMERO}</ns1:numeroProcesso>'
+    '<ns1:movimento dataHora="2026-11-20T10:00:00-03:00" idMovimento="3"><ns1:complemento>Prazo: 5 dias</ns1:complemento>'
+    '<ns1:movimentoLocal codigoMovimento="540400415" codigoPaiNacional="12265" descricao="Intimação Eletrônica - Expedida"/></ns1:movimento>'
+    '<ns1:movimento dataHora="2025-10-08T09:15:00-03:00" idMovimento="2"><ns1:movimentoLocal codigoMovimento="241701" codigoPaiNacional="11010" descricao="Despacho - Mero expediente"/>'
+    '<ns1:idDocumentoVinculado>771759925656162374261585145934</ns1:idDocumentoVinculado></ns1:movimento>'
+    '<ns1:movimento dataHora="2025-10-07T16:12:18-03:00" idMovimento="1"><ns1:movimentoLocal codigoMovimento="30101" codigoPaiNacional="26" descricao="Distribuído por sorteio"/>'
+    '<ns1:idDocumentoVinculado>771759836662706288615148912360</ns1:idDocumentoVinculado></ns1:movimento>'
+    '</ns2:processo></ns3:respostaConsultarProcesso>'
+).encode()
+
+RESPOSTA_ALTERACAO_222 = b'''<?xml version="1.0"?><soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body>
+<ns4:consultarAlteracaoResposta xmlns:ns3="http://www.cnj.jus.br/tipos-servico-intercomunicacao-2.2.2" xmlns:ns4="http://www.cnj.jus.br/servico-intercomunicacao-2.2.2/">
+<ns3:sucesso>true</ns3:sucesso><ns3:mensagem>Consulta realizada com sucesso</ns3:mensagem>
+<ns3:hashCabecalho>aaa</ns3:hashCabecalho><ns3:hashMovimentacoes>bbb</ns3:hashMovimentacoes><ns3:hashDocumentos>ccc</ns3:hashDocumentos>
+</ns4:consultarAlteracaoResposta></soap:Body></soap:Envelope>'''
+
+
+class LeituraCompletaTests(TestCase):
+    """O que o eproc envia de fato (fixture anonimizado de uma resposta real)."""
+
+    def setUp(self):
+        self.p = mni.ClienteMNI300.interpretar_processo(RESPOSTA_COMPLETA).processo
+
+    def test_qualificacao_vem_de_fora_do_dados_basicos(self):
+        autor = self.p.polos[0].partes[0]
+        self.assertEqual((autor.tipo_pessoa, autor.pessoa.qualificacao, autor.tipo_pessoa_descricao), ('FIS', 'FIS', 'Pessoa Física'))
+
+    def test_pessoa_completa_e_nulos_ignorados(self):
+        reu = self.p.polos[1].partes[0].pessoa
+        self.assertEqual((reu.nome_genitor, reu.nome_genitora, reu.data_nascimento, reu.sexo, reu.nacionalidade),
+                         ('PAI EXEMPLO', 'MAE EXEMPLO', date(1998, 2, 12), 'M', 'BR'))
+        self.assertEqual([(d.tipo, d.codigo, d.emissor) for d in reu.documentos], [('CMF', '44455566607', 'RFB')])
+        self.assertEqual(reu.relacionadas, [])  # <pessoaRelacionada xsi:nil="true"/>
+
+    def test_parte_e_representantes(self):
+        autor = self.p.polos[0].partes[0]
+        self.assertEqual((autor.situacao, autor.assistencia_judiciaria, autor.relacionamento_processual), ('A', False, 'RP'))
+        adv = autor.representantes[0]
+        self.assertEqual((adv.documento, adv.intimacao, adv.chave), ('22233344405', True, 'oab:TO0001111A'))
+        self.assertEqual(len(adv.enderecos), 2)  # repetidos, como o tribunal envia
+        self.assertEqual((adv.enderecos[0].cidade, adv.enderecos[0].uf, adv.enderecos[0].codigo_ibge), ('Palmas', 'TO', '1721000'))
+
+    def test_cabecalho(self):
+        p = self.p
+        self.assertEqual((p.orgao.codigo, p.orgao.codigo_localidade, p.codigo_localidade), ('TO0000790', '1721000', '2729'))
+        self.assertEqual((p.intervencao_mp, p.processo_fisico, p.pedido_liminar_pendente, p.tamanho_bytes),
+                         (False, False, True, 17863716))
+        self.assertEqual(p.prioridades, [])  # <prioridade/> vazio
+        self.assertEqual(p.prioridades_tribunal, ['Antecipação de Tutela - Requerida', 'Justiça Gratuita - Requerida'])
+        self.assertEqual(len(p.magistrados), 3)
+        self.assertEqual(p.rito, 'Sumário')
+        self.assertEqual(p.data_autuacao.isoformat(), '2025-10-07T16:12:18-03:00')
+        self.assertEqual([(a.codigo_nacional, a.principal) for a in p.assunto_lista], [(10671, True)])
+        # numeroProcesso do histórico vem sem os zeros à esquerda: completado até 20 dígitos
+        self.assertEqual([d.numero for d in p.deslocamentos], [NUMERO] * 3)
+        self.assertIn('PESSOA AUTORA EXEMPLO', p.xml_cabecalho)
+
+    def test_movimentos_e_documentos(self):
+        evento1 = next(mv for mv in self.p.movimentos if mv.id == '1')
+        self.assertEqual((evento1.codigo_local, evento1.codigo_pai_nacional), (2147483647, 26))
+        inicial = evento1.documentos[0]
+        self.assertEqual((inicial.tipo_codigo, inicial.encoding, inicial.algoritmo_hash), (1, 'iso-8859-1', 'SHA-256'))
+        self.assertTrue(inicial.hash.startswith('dcff1449'))
+        self.assertEqual(len(self.p.documentos), 2)
+
+
+class EnvelopesTests(TestCase):
+    def test_3_0_so_o_conjunto_pedido_vai_com_true(self):
+        corpo = mni.ClienteMNI300.envelope_consultar_processo('u', 'h', NUMERO, {mni.MOVIMENTOS}).decode()
+        for campo, valor in (('incluirCabecalho', 'false'), ('incluirPartes', 'false'), ('incluirEnderecos', 'false'),
+                             ('incluirMovimentos', 'true'), ('incluirDocumentos', 'false')):
+            self.assertIn(f'{campo}>{valor}<', corpo)
+
+    def test_3_0_partes_acompanham_o_cabecalho(self):
+        corpo = mni.ClienteMNI300.envelope_consultar_processo('u', 'h', NUMERO, {mni.CABECALHO}).decode()
+        self.assertIn('incluirCabecalho>true<', corpo)
+        self.assertIn('incluirPartes>true<', corpo)
+        self.assertIn('incluirMovimentos>false<', corpo)
+
+    def test_2_2_2_campos_da_versao(self):
+        corpo = mni.ClienteMNI222.envelope_consultar_processo('u', 'h', NUMERO, {mni.DOCUMENTOS}).decode()
+        self.assertIn('movimentos>false<', corpo)
+        self.assertIn('incluirCabecalho>false<', corpo)
+        self.assertIn('incluirDocumentos>true<', corpo)
+
+    def test_consultar_alteracao(self):
+        corpo = mni.ClienteMNI300.envelope_consultar_alteracao('u', 'h', NUMERO).decode()
+        self.assertIn('requisicaoConsultarAlteracao', corpo)
+        self.assertIn(f'numeroProcesso>{NUMERO}<', corpo)
+        self.assertIn('autenticacaoSimples', corpo)
+        corpo = mni.ClienteMNI222.envelope_consultar_alteracao('u', 'h', NUMERO).decode()
+        self.assertIn('consultarAlteracao', corpo)
+        self.assertIn('idConsultante>u<', corpo)
+
+    def test_interpreta_alteracao_nas_duas_versoes(self):
+        r = mni.ClienteMNI300.interpretar_alteracao(alteracao('c', 'm', 'd'))
+        self.assertTrue(r.sucesso)
+        self.assertEqual((r.hashes, r.algoritmo), ({'cabecalho': 'c', 'movimentos': 'm', 'documentos': 'd'}, 'SHA-1'))
+        r = mni.ClienteMNI222.interpretar_alteracao(RESPOSTA_ALTERACAO_222)
+        self.assertEqual(r.hashes, {'cabecalho': 'aaa', 'movimentos': 'bbb', 'documentos': 'ccc'})
+        r = mni.ClienteMNI300.interpretar_alteracao(ALTERACAO_FALHA)
+        self.assertEqual((r.sucesso, r.hashes), (False, {}))
+
+
+class Tribunal:
+    """Simula o tribunal por operação (SOAPAction) e registra cada chamada, em ordem."""
+
+    def __init__(self, **respostas):
+        self.respostas = respostas  # operação -> bytes ou lista de bytes/exceções (uma por chamada)
+        self.chamadas = []
+
+    def __call__(self, cliente, operacao, corpo, **kwargs):
+        self.chamadas.append((operacao, corpo.decode()))
+        resposta = self.respostas[operacao]
+        if isinstance(resposta, list):
+            resposta = resposta.pop(0)
+        if isinstance(resposta, Exception):
+            raise resposta
+        return resposta, 'text/xml'
+
+    @property
+    def operacoes(self):
+        return [op for op, _ in self.chamadas]
+
+
+class Base(TestCase):
+    def setUp(self):
+        cache.clear()
+        p = mock.patch.object(wsdl, '_baixar', return_value=WSDL)
+        p.start()
+        self.addCleanup(p.stop)
+        p = mock.patch.object(mni.ClienteMNI300, 'descrever_competencia')  # sem consultarCompetencias
+        p.start()
+        self.addCleanup(p.stop)
+        self.user = get_user_model().objects.create_user('ana', email='ana@exemplo.com', password='x')
+        self.client.force_login(self.user)
+        self.eproc = SistemaJudicial.objects.get(nome='EPROC TJTO')
+        self.amb = self.eproc.ambientes.order_by('ordem').first()
+        self.client.post(reverse('sistemas:informar_senha', args=[self.eproc.pk]), {'login': '123', 'senha': 's'})
+
+    def acessar(self, tribunal):
+        with mock.patch.object(mni.ClienteMNI, '_enviar_bruto', autospec=True, side_effect=tribunal), \
+                mock.patch('judicial.tasks.capturar_hashes.apply_async') as agendar, \
+                self.captureOnCommitCallbacks(execute=True):
+            resp = self.client.get(reverse('sistemas:processo_dados', args=[self.eproc.pk, self.amb.pk, NUMERO]))
+        return resp, agendar
+
+    def registro(self):
+        return m.Processo.objects.get(usuario=self.user, ambiente=self.amb, numero=NUMERO)
+
+    def sincronizado(self, hashes=('c1', 'm1', 'd1')):
+        """Processo já gravado e com os hashes capturados."""
+        self.acessar(Tribunal(consultarProcesso=RESPOSTA_COMPLETA))
+        m.Processo.objects.filter(pk=self.registro().pk).update(
+            hash_cabecalho=hashes[0], hash_movimentos=hashes[1], hash_documentos=hashes[2], algoritmo_hash='SHA-1')
+
+
+class PrimeiraSincronizacaoTests(Base):
+    def test_consulta_completa_grava_tudo_e_agenda_a_captura_em_5_segundos(self):
+        tribunal = Tribunal(consultarProcesso=RESPOSTA_COMPLETA)
+        resp, agendar = self.acessar(tribunal)
+        self.assertEqual(tribunal.operacoes, ['consultarProcesso'])  # nada de consultarAlteracao em seguida
+        corpo = tribunal.chamadas[0][1]
+        for campo in ('incluirCabecalho', 'incluirPartes', 'incluirMovimentos', 'incluirDocumentos'):
+            self.assertIn(f'{campo}>true<', corpo)
+        registro = self.registro()
+        agendar.assert_called_once_with((registro.pk,), countdown=5)
+        self.assertEqual(registro.hashes, {'cabecalho': '', 'movimentos': '', 'documentos': ''})
+        self.assertIsNotNone(registro.cabecalho_sincronizado_em)
+        self.assertEqual(registro.versao_mni, '3.0')
+        self.assertContains(resp, 'PESSOA AUTORA EXEMPLO')
+        self.assertContains(resp, 'DECDESPA1')
+
+    def test_tabelas_do_cabecalho(self):
+        self.acessar(Tribunal(consultarProcesso=RESPOSTA_COMPLETA))
+        r = self.registro()
+        self.assertEqual((r.classe_codigo, r.competencia, r.orgao_julgador.codigo, r.rito, r.tamanho_bytes),
+                         ('436', '24', 'TO0000790', 'Sumário', 17863716))
+        self.assertEqual(str(r.valor_causa), '15000.00')
+        self.assertEqual(list(r.polos.values_list('codigo', flat=True)), ['AT', 'PA'])
+        self.assertEqual(m.Parte.objects.filter(polo__processo=r).count(), 3)
+        # o mesmo advogado em duas partes é um representante, com duas representações
+        self.assertEqual(sorted(m.Representante.objects.filter(processo=r).values_list('chave', flat=True)),
+                         ['oab:TO0001111A', 'oab:TO0002222A'])
+        adv = m.Representante.objects.get(processo=r, chave='oab:TO0001111A')
+        self.assertEqual(sorted(adv.representacoes.values_list('intimacao', flat=True)), [False, True])
+        self.assertEqual(adv.enderecos.count(), 2)
+        reu = m.Pessoa.objects.get(processo=r, documento_principal='44455566607')
+        self.assertEqual((reu.qualificacao, reu.nome_genitora, reu.documentos.get().tipo), ('FIS', 'MAE EXEMPLO', 'CMF'))
+        self.assertEqual(r.deslocamentos.count(), 3)  # repetidos, como vieram
+        self.assertEqual(r.parametros.filter(nome='prioridade').count(), 2)
+        self.assertEqual(r.movimentos.count(), 2)
+        self.assertEqual(r.documentos.get(id_documento='771759836662706288615148912360').hash[:8], 'dcff1449')
+
+    def test_captura_grava_os_tres_hashes(self):
+        tribunal = Tribunal(consultarProcesso=RESPOSTA_COMPLETA)
+        self.acessar(tribunal)
+        registro = self.registro()
+        with mock.patch.object(mni.ClienteMNI, '_enviar_bruto', autospec=True,
+                               side_effect=Tribunal(consultarAlteracao=alteracao('c', 'm', 'd'))):
+            capturar_hashes(registro.pk)
+        registro.refresh_from_db()
+        self.assertEqual((registro.hashes, registro.algoritmo_hash),
+                         ({'cabecalho': 'c', 'movimentos': 'm', 'documentos': 'd'}, 'SHA-1'))
+        self.assertIsNotNone(registro.verificado_em)
+        self.assertIsNone(sincronizacao.acesso_da_captura(registro.pk))  # a chave com a senha foi apagada
+
+    def test_captura_sem_hashes_nao_grava(self):
+        self.acessar(Tribunal(consultarProcesso=RESPOSTA_COMPLETA))
+        registro = self.registro()
+        with mock.patch.object(mni.ClienteMNI, '_enviar_bruto', autospec=True,
+                               side_effect=Tribunal(consultarAlteracao=ALTERACAO_FALHA)):
+            capturar_hashes(registro.pk)
+        registro.refresh_from_db()
+        self.assertEqual(registro.hash_cabecalho, '')
+
+    def test_sem_hashes_o_proximo_acesso_sincroniza_por_completo_de_novo(self):
+        self.acessar(Tribunal(consultarProcesso=RESPOSTA_COMPLETA))
+        tribunal = Tribunal(consultarProcesso=RESPOSTA_COMPLETA)
+        _, agendar = self.acessar(tribunal)
+        self.assertEqual(tribunal.operacoes, ['consultarProcesso'])
+        agendar.assert_called_once()
+        self.assertEqual(m.Processo.objects.count(), 1)
+        self.assertEqual(m.Parte.objects.count(), 3)  # substituídas, não duplicadas
+
+    def test_senha_recusada_nao_grava(self):
+        resp, agendar = self.acessar(Tribunal(consultarProcesso=RESPOSTA_FALHA_AUTH))
+        self.assertContains(resp, 'senha recusada pelo tribunal')
+        self.assertFalse(m.Processo.objects.exists())
+        agendar.assert_not_called()
+
+    def test_cada_usuario_tem_a_sua_copia(self):
+        self.sincronizado()
+        outro = get_user_model().objects.create_user('bia', email='bia@exemplo.com', password='x')
+        self.client.force_login(outro)
+        self.client.post(reverse('sistemas:informar_senha', args=[self.eproc.pk]), {'login': '456', 'senha': 's'})
+        tribunal = Tribunal(consultarProcesso=RESPOSTA_COMPLETA)
+        self.acessar(tribunal)
+        self.assertEqual(tribunal.operacoes, ['consultarProcesso'])  # não aproveita os dados da Ana
+        self.assertEqual(m.Processo.objects.filter(numero=NUMERO).count(), 2)
+
+
+class AcessoDeProcessoGravadoTests(Base):
+    def test_sem_mudanca_so_consulta_alteracao_e_exibe_do_banco(self):
+        self.sincronizado()
+        tribunal = Tribunal(consultarAlteracao=alteracao())
+        resp, agendar = self.acessar(tribunal)
+        self.assertEqual(tribunal.operacoes, ['consultarAlteracao'])
+        agendar.assert_not_called()
+        self.assertContains(resp, 'PESSOA AUTORA EXEMPLO')
+        self.assertContains(resp, 'Despacho - Mero expediente')
+        self.assertIsNotNone(self.registro().verificado_em)
+
+    def test_so_movimentos_mudaram_pede_so_os_movimentos(self):
+        self.sincronizado()
+        partes_antes = m.Parte.objects.count()
+        tribunal = Tribunal(consultarAlteracao=alteracao(movimentos='m2'), consultarProcesso=SO_MOVIMENTOS)
+        resp, _ = self.acessar(tribunal)
+        self.assertEqual(tribunal.operacoes, ['consultarAlteracao', 'consultarProcesso'])
+        corpo = tribunal.chamadas[1][1]
+        for campo, valor in (('incluirCabecalho', 'false'), ('incluirPartes', 'false'), ('incluirMovimentos', 'true'),
+                             ('incluirDocumentos', 'false')):
+            self.assertIn(f'{campo}>{valor}<', corpo)
+        registro = self.registro()
+        self.assertEqual(registro.hashes, {'cabecalho': 'c1', 'movimentos': 'm2', 'documentos': 'd1'})
+        self.assertEqual(registro.movimentos.count(), 3)
+        # a resposta não trazia partes nem documentos: os guardados continuam
+        self.assertEqual(m.Parte.objects.count(), partes_antes)
+        self.assertEqual(registro.documentos.count(), 2)
+        self.assertContains(resp, 'Intimação Eletrônica - Expedida')
+        self.assertContains(resp, 'PESSOA AUTORA EXEMPLO')
+        self.assertContains(resp, 'DECDESPA1')  # documento guardado, associado ao movimento novo pelo id
+
+    def test_cabecalho_e_documentos_mudaram(self):
+        self.sincronizado()
+        tribunal = Tribunal(consultarAlteracao=alteracao(cabecalho='c2', documentos='d2'), consultarProcesso=RESPOSTA_COMPLETA)
+        self.acessar(tribunal)
+        corpo = tribunal.chamadas[1][1]
+        for campo, valor in (('incluirCabecalho', 'true'), ('incluirPartes', 'true'), ('incluirMovimentos', 'false'),
+                             ('incluirDocumentos', 'true')):
+            self.assertIn(f'{campo}>{valor}<', corpo)
+        self.assertEqual(self.registro().hashes, {'cabecalho': 'c2', 'movimentos': 'm1', 'documentos': 'd2'})
+
+    def test_tribunal_fora_do_ar_mostra_os_dados_guardados_com_aviso(self):
+        self.sincronizado()
+        tribunal = Tribunal(consultarAlteracao=mni.ErroMNI('Não foi possível conectar ao tribunal.'))
+        resp, _ = self.acessar(tribunal)
+        self.assertContains(resp, 'Não foi possível verificar atualizações no tribunal')
+        self.assertContains(resp, 'Exibindo os dados guardados em')
+        self.assertContains(resp, 'PESSOA AUTORA EXEMPLO')
+
+    def test_senha_recusada_na_verificacao_pede_a_senha(self):
+        self.sincronizado()
+        resp, _ = self.acessar(Tribunal(consultarAlteracao=RESPOSTA_FALHA_AUTH.replace(
+            b'respostaConsultarProcesso', b'respostaConsultarAlteracao')))
+        self.assertContains(resp, 'senha recusada pelo tribunal')
+        self.assertNotContains(resp, 'PESSOA AUTORA EXEMPLO')
+
+    def test_alteracao_recusada_cai_na_consulta_completa(self):
+        """No eproc, processo sem procurador ativo faz o consultarAlteracao falhar."""
+        self.sincronizado()
+        tribunal = Tribunal(consultarAlteracao=ALTERACAO_FALHA, consultarProcesso=RESPOSTA_COMPLETA)
+        resp, agendar = self.acessar(tribunal)
+        self.assertEqual(tribunal.operacoes, ['consultarAlteracao', 'consultarProcesso'])
+        agendar.assert_not_called()
+        self.assertContains(resp, 'PESSOA AUTORA EXEMPLO')
+
+    def test_recusa_na_consulta_nao_altera_o_guardado(self):
+        self.sincronizado()
+        nao_encontrado = _ENVELOPE.format('<ns3:respostaConsultarProcesso>' + _RECIBO.format('false', 'Sem acesso ao processo')
+                                          + '</ns3:respostaConsultarProcesso>').encode()
+        tribunal = Tribunal(consultarAlteracao=alteracao(cabecalho='c2'), consultarProcesso=nao_encontrado)
+        resp, _ = self.acessar(tribunal)
+        self.assertContains(resp, 'Sem acesso ao processo')
+        self.assertEqual(self.registro().hash_cabecalho, 'c1')
+        self.assertEqual(m.Parte.objects.count(), 3)
+
+
+class CarregarTests(Base):
+    def test_o_que_volta_do_banco_e_o_que_veio_do_tribunal(self):
+        self.sincronizado()
+        original = mni.ClienteMNI300.interpretar_processo(RESPOSTA_COMPLETA).processo
+        carregado = sincronizacao.carregar(self.registro())
+        for campo in ('numero', 'classe', 'competencia', 'codigo_localidade', 'situacao', 'rito', 'prioridades',
+                      'prioridades_tribunal', 'orgao_julgador', 'data_ajuizamento', 'data_autuacao', 'valor_causa',
+                      'nivel_sigilo', 'outros_numeros', 'assuntos', 'magistrados', 'parametros', 'parametros_simples',
+                      'intervencao_mp', 'processo_fisico', 'pedido_liminar_pendente', 'tamanho_bytes', 'orgao',
+                      'deslocamentos', 'xml_cabecalho'):
+            self.assertEqual(getattr(carregado, campo), getattr(original, campo), campo)
+        # O representante é um só no processo: os endereços que vieram na 1ª parte valem também na 2ª.
+        segunda = carregado.polos[0].partes[1].representantes[0]
+        self.assertEqual((segunda.chave, len(segunda.enderecos), segunda.intimacao), ('oab:TO0001111A', 2, False))
+        for polos in (carregado.polos, original.polos):
+            for polo in polos:
+                for parte in polo.partes:
+                    for rep in parte.representantes:
+                        rep.enderecos = []
+        self.assertEqual(carregado.polos, original.polos)
+        self.assertEqual([(mv.numero, mv.descricao, mv.complementos, [d.id for d in mv.documentos]) for mv in carregado.movimentos],
+                         [(mv.numero, mv.descricao, mv.complementos, [d.id for d in mv.documentos]) for mv in original.movimentos])
+        self.assertEqual(carregado.documentos, original.documentos)
+
+
+AVISOS_3_0 = (DADOS / 'avisos_detalhados.xml').read_bytes()
+AVISOS_2_2_2 = (DADOS / 'avisos_222.xml').read_bytes()
+
+
+class EntradaPelosAvisosTests(Base):
+    """Os processos dos avisos pendentes entram com um registro leve, sem requisição a mais."""
+
+    def receber_avisos(self, tribunal):
+        from judicial import avisos
+
+        with mock.patch.object(mni.ClienteMNI, '_enviar_bruto', autospec=True, side_effect=tribunal):
+            return avisos.consultar_e_registrar(self.user, self.amb, '123', 'h')
+
+    def test_cabecalho_leve_vem_no_aviso_nas_duas_versoes(self):
+        p = mni.ClienteMNI300.interpretar_avisos_pendentes(AVISOS_3_0).avisos[0].processo
+        self.assertEqual((p.numero, p.classe, p.orgao.codigo, p.rito, p.situacao), (NUMERO, '436', 'TO0000790', 'Sumário', 'MOVIMENTO'))
+        self.assertEqual(p.data_autuacao.isoformat(), '2025-10-07T16:12:18-03:00')
+        self.assertEqual(p.polos, [])  # o 3.0 não traz partes no aviso
+        processos = [a.processo for a in mni.ClienteMNI222.interpretar_avisos_pendentes(AVISOS_2_2_2).avisos]
+        p = next(p for p in processos if p.competencia)  # o fixture tem um aviso só com número e classe
+        self.assertEqual((p.numero, p.classe, p.competencia, p.codigo_localidade), (NUMERO, '7', '1', '2729'))
+
+    def test_registra_o_processo_e_liga_os_avisos_sem_consultar_o_processo(self):
+        tribunal = Tribunal(consultarAvisosPendentes=AVISOS_3_0)
+        self.receber_avisos(tribunal)
+        self.assertEqual(tribunal.operacoes, ['consultarAvisosPendentes'])
+        registro = self.registro()
+        self.assertEqual((registro.classe_codigo, registro.orgao_julgador.codigo, registro.rito, registro.situacao),
+                         ('436', 'TO0000790', 'Sumário', 'MOVIMENTO'))
+        # nada sincronizado, nenhum hash: o primeiro acesso faz a sincronização completa
+        self.assertIsNone(registro.cabecalho_sincronizado_em)
+        self.assertEqual(set(registro.hashes.values()), {''})
+        self.assertEqual(registro.avisos.count(), m.Processo.objects.get().avisos.count())
+        self.assertTrue(registro.avisos.exists())
+        self.assertFalse(registro.avisos.model.objects.filter(processo__isnull=True).exists())
+
+    def test_primeiro_acesso_depois_do_aviso_sincroniza_por_completo(self):
+        self.receber_avisos(Tribunal(consultarAvisosPendentes=AVISOS_3_0))
+        tribunal = Tribunal(consultarProcesso=RESPOSTA_COMPLETA)
+        resp, agendar = self.acessar(tribunal)
+        self.assertEqual(tribunal.operacoes, ['consultarProcesso'])
+        agendar.assert_called_once()
+        self.assertContains(resp, 'PESSOA AUTORA EXEMPLO')
+        self.assertEqual(m.Processo.objects.count(), 1)
+
+    def test_falha_no_primeiro_acesso_nao_mostra_o_registro_leve_como_dados_guardados(self):
+        self.receber_avisos(Tribunal(consultarAvisosPendentes=AVISOS_3_0))
+        resp, _ = self.acessar(Tribunal(consultarProcesso=mni.ErroMNI('Não foi possível conectar ao tribunal.')))
+        self.assertContains(resp, 'Não foi possível conectar ao tribunal.')
+        self.assertNotContains(resp, 'Exibindo os dados guardados')
+
+    def test_aviso_nao_altera_processo_ja_sincronizado(self):
+        self.sincronizado()
+        m.Processo.objects.filter(pk=self.registro().pk).update(situacao='BAIXADO')
+        self.receber_avisos(Tribunal(consultarAvisosPendentes=AVISOS_3_0))
+        registro = self.registro()
+        self.assertEqual(registro.situacao, 'BAIXADO')
+        self.assertTrue(registro.avisos.exists())
+
+    def test_falha_ao_registrar_o_processo_nao_custa_os_avisos(self):
+        from judicial.models import AvisoPendente
+
+        with mock.patch.object(sincronizacao, 'registrar_do_aviso', side_effect=RuntimeError('x')):
+            self.receber_avisos(Tribunal(consultarAvisosPendentes=AVISOS_3_0))
+        self.assertEqual(AvisoPendente.objects.filter(usuario=self.user).count(), 2)
+        self.assertFalse(m.Processo.objects.exists())
+
+    def test_aviso_antigo_e_ligado_quando_o_processo_e_gravado(self):
+        from judicial.models import AvisoPendente
+
+        with mock.patch.object(sincronizacao, 'registrar_do_aviso', return_value=None):
+            self.receber_avisos(Tribunal(consultarAvisosPendentes=AVISOS_3_0))
+        self.acessar(Tribunal(consultarProcesso=RESPOSTA_COMPLETA))
+        self.assertFalse(AvisoPendente.objects.filter(processo__isnull=True).exists())

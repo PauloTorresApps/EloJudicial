@@ -11,9 +11,11 @@ são a interface usada pelo restante do sistema e não dependem da versão.
 
 from .base import ClienteMNI
 from .comum import (
-    Aviso, ConteudoDocumento, DescricaoAviso, Documento, ErroMNI, Movimento, NumeroInvalido, Parte, Polo,
-    Processo, Representante, RespostaGrandeDemais, ResultadoAvisos, ResultadoDocumentos, ResultadoProcesso,
-    falha_de_autenticacao, formatar_documento, formatar_numero_processo, formatar_oab, normalizar_numero_processo,
+    CABECALHO, DOCUMENTOS, MOVIMENTOS, TODOS_OS_CONJUNTOS, Assunto, Aviso, ConteudoDocumento, DescricaoAviso,
+    Deslocamento, Documento, DocumentoIdentificacao, Endereco, ErroMNI, Movimento, NumeroInvalido, OrgaoJulgador,
+    Parte, Pessoa, Polo, Processo, Representante, RespostaGrandeDemais, ResultadoAlteracao, ResultadoAvisos,
+    ResultadoDocumentos, ResultadoProcesso, falha_de_autenticacao, formatar_documento, formatar_numero_processo,
+    formatar_oab, normalizar_numero_processo, organizar_processo,
 )
 from .v222 import ClienteMNI222
 from .v300 import ClienteMNI300
@@ -25,8 +27,14 @@ def consultar_avisos_pendentes(ambiente, login, senha, ao_receber=None) -> Resul
     return cliente(ambiente).consultar_avisos_pendentes(login, senha, ao_receber=ao_receber)
 
 
-def consultar_processo(ambiente, login, senha, numero) -> ResultadoProcesso:
-    return cliente(ambiente).consultar_processo(login, senha, numero)
+def consultar_processo(ambiente, login, senha, numero, conjuntos=TODOS_OS_CONJUNTOS) -> ResultadoProcesso:
+    """Só os conjuntos pedidos (CABECALHO, MOVIMENTOS, DOCUMENTOS) vêm na resposta."""
+    return cliente(ambiente).consultar_processo(login, senha, numero, conjuntos)
+
+
+def consultar_alteracao(ambiente, login, senha, numero) -> ResultadoAlteracao:
+    """Hashes dos três conjuntos de dados do processo, para saber se algo mudou."""
+    return cliente(ambiente).consultar_alteracao(login, senha, numero)
 
 
 def consultar_documento(ambiente, login, senha, numero, id_documento) -> ResultadoDocumentos:
@@ -48,6 +56,8 @@ def descrever_competencia(ambiente, processo):
 
 
 __all__ = [
+    'CABECALHO', 'DOCUMENTOS', 'MOVIMENTOS', 'TODOS_OS_CONJUNTOS', 'Assunto', 'Deslocamento', 'DocumentoIdentificacao',
+    'Endereco', 'OrgaoJulgador', 'Pessoa', 'ResultadoAlteracao', 'consultar_alteracao', 'organizar_processo',
     'Aviso', 'ClienteMNI', 'ClienteMNI222', 'ClienteMNI300', 'ConteudoDocumento', 'DescricaoAviso', 'Documento',
     'ErroMNI', 'Movimento', 'NumeroInvalido', 'Parte', 'Polo', 'Processo', 'Representante', 'RespostaGrandeDemais',
     'ResultadoAvisos', 'ResultadoDocumentos', 'ResultadoProcesso', 'cliente', 'consultar_avisos_pendentes',

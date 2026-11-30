@@ -30,6 +30,9 @@
 {% else %}
 {% with p=resultado.processo %}
 
+{% if aviso %}
+    {% include "unfold/helpers/messages/warning.html" with message=aviso %}
+{% endif %}
 {% if resultado.documentos_omitidos %}
     {% include "unfold/helpers/messages/warning.html" with message="Este processo é muito grande para trazer a lista de documentos: os eventos são exibidos sem os arquivos." %}
 {% endif %}

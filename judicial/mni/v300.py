@@ -11,9 +11,11 @@ from django.core.cache import cache
 
 from .base import ClienteMNI
 from .comum import (
-    Aviso, ConteudoDocumento, Documento, ErroMNI, Movimento, Parte, Polo, Processo, Representante,
-    ResultadoAvisos, ResultadoDocumentos, ResultadoProcesso, conteudo_binario, corpo_resposta, data, data_local, envelope_soap,
-    filho, filhos, numero, ordem_data, organizar_processo, separar_mtom, serializar, texto, textos,
+    CABECALHO, DOCUMENTOS, MOVIMENTOS, TODOS_OS_CONJUNTOS, Assunto, Aviso, ConteudoDocumento, Deslocamento, Documento,
+    DocumentoIdentificacao, Endereco, ErroMNI, Movimento, OrgaoJulgador, Parte, Pessoa, Polo, Processo, Representante,
+    ResultadoAlteracao, ResultadoAvisos, ResultadoDocumentos, ResultadoProcesso, booleano, conteudo_binario,
+    corpo_resposta, data, data_local, data_simples, envelope_soap, filho, filhos, nulo, numero, numero_unico,
+    ordem_data, organizar_processo, qualificacao, separar_mtom, serializar, texto, textos,
 )
 
 logger = logging.getLogger('judicial.mni')
@@ -40,16 +42,27 @@ class ClienteMNI300(ClienteMNI):
         return serializar(env)
 
     @staticmethod
-    def envelope_consultar_processo(login, senha, numero, incluir_documentos=True):
+    def envelope_consultar_processo(login, senha, numero, conjuntos=TODOS_OS_CONJUNTOS):
+        """Só os conjuntos pedidos vão com true; os demais, com false explícito (no eproc, ausente vale false).
+
+        As partes ficam dentro do cabeçalho: incluirPartes acompanha o incluirCabecalho.
+        """
         env, req = _requisicao('requisicaoConsultarProcesso', login, senha)
         # A ordem dos elementos segue a <sequence> do XSD.
         SubElement(req, f'{{{NS_SERVICO}}}numeroProcesso').text = numero
-        for nome, valor in (('incluirCabecalho', 'true'), ('incluirPartes', 'true'), ('incluirEnderecos', 'false'),
-                            ('incluirMovimentos', 'true'), ('incluirDocumentos', 'true' if incluir_documentos else 'false')):
-            SubElement(req, f'{{{NS_SERVICO}}}{nome}').text = valor
+        cabecalho = CABECALHO in conjuntos
+        for nome, valor in (('incluirCabecalho', cabecalho), ('incluirPartes', cabecalho), ('incluirEnderecos', False),
+                            ('incluirMovimentos', MOVIMENTOS in conjuntos), ('incluirDocumentos', DOCUMENTOS in conjuntos)):
+            SubElement(req, f'{{{NS_SERVICO}}}{nome}').text = 'true' if valor else 'false'
         # Parâmetros adicionais (último elemento da sequência): pede as descrições
         # de classe, assuntos, movimentos etc., além dos códigos.
         SubElement(req, f'{{{NS_SERVICO}}}parametros', {'nome': 'incluirDescricoes', 'valor': 'true'})
+        return serializar(env)
+
+    @staticmethod
+    def envelope_consultar_alteracao(login, senha, numero):
+        env, req = _requisicao('requisicaoConsultarAlteracao', login, senha)
+        SubElement(req, f'{{{NS_SERVICO}}}numeroProcesso').text = numero
         return serializar(env)
 
     @staticmethod
@@ -95,6 +108,7 @@ class ClienteMNI300(ClienteMNI):
                 data_audiencia=data_local(detalhes.get('dataAudiencia', '')),
                 situacao_audiencia=detalhes.get('statusAudiencia', ''),
                 xml=tostring(a, encoding='unicode'),
+                processo=_processo_do_aviso(a),
             ))
         avisos.sort(key=lambda av: ordem_data(av.data_disponibilizacao), reverse=True)
         return ResultadoAvisos(sucesso=sucesso, mensagens=mensagens, avisos=avisos)
@@ -115,19 +129,38 @@ class ClienteMNI300(ClienteMNI):
         ))
         if basicos is not None:
             _cabecalho(processo, basicos)
+            processo.xml_cabecalho = tostring(basicos, encoding='unicode')
         for m in filhos(el, 'movimento'):
             complementos = textos(m, 'complemento')
             descricao = _descricao_movimento(m, complementos)
+            local, nacional = filho(m, 'movimentoLocal'), filho(m, 'movimentoNacional')
             processo.movimentos.append(Movimento(
                 data_hora=data(m.get('dataHora', '')),
                 descricao=descricao,
                 complementos=[c for c in complementos if c != descricao],
                 id=m.get('idMovimento', ''),
                 ids_documentos=textos(m, 'idDocumentoVinculado'),
+                nivel_sigilo=numero(m.get('nivelSigilo', ''), int),
+                codigo_nacional=numero(nacional.get('codigoNacional', ''), int) if nacional is not None else None,
+                codigo_local=numero(local.get('codigoMovimento', ''), int) if local is not None else None,
+                codigo_pai_nacional=numero(local.get('codigoPaiNacional', ''), int) if local is not None else None,
             ))
         organizar_processo(processo, [_documento(d) for d in filhos(el, 'documento')])
         _aplicar_parametros(processo)
         return ResultadoProcesso(sucesso=sucesso, mensagens=mensagens, processo=processo)
+
+    @staticmethod
+    def interpretar_alteracao(conteudo):
+        resposta = corpo_resposta(conteudo)
+        sucesso, mensagens = _recibo(resposta)
+        hashes, algoritmo = {}, ''
+        for conjunto, nome in ((CABECALHO, 'hashCabecalho'), (MOVIMENTOS, 'hashMovimentacoes'),
+                               (DOCUMENTOS, 'hashDocumentos')):
+            el = filho(resposta, nome)
+            if (valor := texto(el, 'hash')):
+                hashes[conjunto] = valor
+                algoritmo = algoritmo or texto(el, 'algoritmo')
+        return ResultadoAlteracao(sucesso=sucesso, mensagens=mensagens, hashes=hashes, algoritmo=algoritmo)
 
     @staticmethod
     def interpretar_documentos(conteudo, content_type=''):
@@ -211,61 +244,201 @@ def _campo(el, nome):
 
 
 def _cabecalho(processo, basicos):
-    processo.classe = _campo(basicos, 'classeProcessual')
+    simples = filho(basicos, 'dadosBasicos')
+    processo.classe = _campo(basicos, 'classeProcessual') or texto(simples, 'classeProcessual')
     processo.competencia = texto(basicos, 'competencia')
     processo.codigo_localidade = texto(basicos, 'codigoLocalidade')
     orgao = filho(basicos, 'orgaoJulgador')
+    if orgao is None:
+        orgao = filho(simples, 'orgaoJulgador')
     if orgao is not None:
-        processo.orgao_julgador = texto(orgao, 'nome') or orgao.get('nomeOrgao', '')
-    processo.data_ajuizamento = data(_campo(basicos, 'dataAjuizamento'))
+        processo.orgao = _orgao(orgao)
+        processo.orgao_julgador = processo.orgao.nome
+    processo.data_ajuizamento = processo.data_ajuizamento_mni = data(_campo(basicos, 'dataAjuizamento'))
     processo.valor_causa = numero(texto(basicos, 'valorCausa'))
     processo.nivel_sigilo = numero(_campo(basicos, 'nivelSigilo'), int)
+    processo.intervencao_mp = booleano(texto(basicos, 'intervencaoMP'))
+    processo.processo_fisico = booleano(texto(basicos, 'processoFisico'))
+    processo.pedido_liminar_pendente = booleano(texto(basicos, 'pedidoLiminarPendente'))
+    processo.tamanho_bytes = numero(texto(basicos, 'tamanhoProcesso'), int)
     processo.outros_numeros = textos(basicos, 'outrosNumeros')
-    processo.prioridades = textos(basicos, 'prioridade')
-    processo.parametros = [
-        (o.get('nome', ''), o.get('valor', '') or (o.text or '').strip())
-        for o in filhos(basicos, 'outroParametro') if o.get('nome')
+    processo.prioridades = textos(basicos, 'prioridade')  # textos() já descarta o <prioridade/> vazio do eproc
+    processo.magistrados = textos(basicos, 'magistradoAtuante')
+    processo.parametros = _lista_parametros(basicos)
+    processo.parametros_simples = _lista_parametros(simples)
+    processo.vinculados = [
+        (numero_unico(v.get('numeroProcesso', '') or texto(v, 'numeroProcesso')), v.get('vinculo', '') or texto(v, 'vinculo'))
+        for v in filhos(basicos, 'processoVinculado')
+    ]
+    processo.deslocamentos = [
+        Deslocamento(
+            justica=numero(texto(d, 'unidadeJudiciaria', 'justica'), int),
+            tribunal=texto(d, 'unidadeJudiciaria', 'tribunal'),
+            unidade=texto(d, 'unidadeJudiciaria', 'unidade'),
+            recebido_em=data(texto(d, 'dataAjuizamento')),
+            numero=numero_unico(texto(d, 'numeroProcesso')),
+            numero_interno=texto(d, 'numeroInterno'),
+            classe=numero(texto(d, 'classeProcessual'), int),
+        )
+        for d in filhos(basicos, 'historicoDeslocamento')
     ]
     for a in filhos(basicos, 'assunto'):
-        assunto_local = filho(a, 'assuntoLocal')
-        if assunto_local is not None and assunto_local.get('descricao'):
-            processo.assuntos.append(assunto_local.get('descricao'))
-        elif texto(a, 'codigoNacional'):
-            processo.assuntos.append(f"Assunto {texto(a, 'codigoNacional')}")
+        local = filho(a, 'assuntoLocal')
+        processo.assunto_lista.append(Assunto(
+            principal=booleano(a.get('principal', '')) is True,
+            codigo_nacional=numero(texto(a, 'codigoNacional'), int),
+            codigo_local=numero(local.get('codigoAssunto', ''), int) if local is not None else None,
+            codigo_pai_nacional=numero(local.get('codigoPaiNacional', ''), int) if local is not None else None,
+            codigo_local_pai=(numero(filho(local, 'assuntoLocalPai').get('codigoAssunto', ''), int)
+                              if filho(local, 'assuntoLocalPai') is not None else None),
+            descricao=local.get('descricao', '') if local is not None else '',
+        ))
+    processo.assuntos = [a.rotulo for a in processo.assunto_lista]
     for p in filhos(basicos, 'polo'):
         polo = Polo(codigo=p.get('polo', ''))
-        for parte in filhos(p, 'parte'):
-            pessoa = filho(parte, 'pessoa')
-            dados = filho(pessoa, 'dadosBasicos')
-            origem = dados if dados is not None else pessoa
-            polo.partes.append(Parte(
-                nome=texto(origem, 'nome') or '—',
-                documento=texto(origem, 'numeroDocumentoPrincipal'),
-                tipo_pessoa=texto(origem, 'qualificacaoPessoa'),
-                representantes=[
-                    Representante(nome=a.get('nome', ''), inscricao=a.get('inscricao', ''),
-                                  tipo=a.get('tipoRepresentante', ''))
-                    for a in filhos(parte, 'advogado') if a.get('nome')
-                ],
-            ))
+        polo.partes = [_parte(parte) for parte in filhos(p, 'parte')]
         processo.polos.append(polo)
+
+
+def _processo_do_aviso(aviso):
+    """tipoCabecalhoProcessoSimples do aviso: número, classe, órgão julgador e outroParametro (sem partes)."""
+    el = filho(aviso, 'processo')
+    numero = texto(aviso, 'numeroProcesso') or texto(el, 'numero')
+    if el is None or not numero:
+        return None
+    processo = Processo(numero=numero_unico(numero), classe=texto(el, 'classeProcessual'))
+    orgao = filho(el, 'orgaoJulgador')
+    if orgao is None:
+        orgao = filho(aviso, 'remetente')
+    if orgao is not None:
+        processo.orgao = _orgao(orgao)
+        processo.orgao_julgador = processo.orgao.nome
+    processo.parametros = _lista_parametros(el)
+    _aplicar_parametros(processo)
+    return processo
+
+
+def _lista_parametros(el):
+    return [
+        (o.get('nome', ''), o.get('valor', '') or (o.text or '').strip())
+        for o in filhos(el, 'outroParametro') if o.get('nome')
+    ]
+
+
+def _orgao(el) -> OrgaoJulgador:
+    colegiado = filho(el, 'orgaoColegiado')
+    return OrgaoJulgador(
+        codigo=texto(el, 'codigo') or el.get('codigoOrgao', ''),
+        nome=texto(el, 'nome') or el.get('nomeOrgao', ''),
+        instancia=texto(el, 'instancia') or el.get('instancia', ''),
+        codigo_localidade=texto(el, 'codigoLocalidade'),
+        codigo_municipio_ibge=el.get('codigoMunicipioIBGE', ''),
+        colegiado=_orgao(colegiado) if not nulo(colegiado) else None,
+    )
+
+
+def _parte(el) -> Parte:
+    pessoa_el = filho(el, 'pessoa')
+    pessoa = _pessoa(pessoa_el) if not nulo(pessoa_el) else None
+    interesse = texto(el, 'interessePublico')
+    if pessoa is not None:
+        nome = pessoa.nome or '—'
+    else:
+        nome = 'Interesse público' if interesse.lower() == 'true' else (interesse or '—')
+    return Parte(
+        nome=nome,
+        documento=pessoa.documento_principal if pessoa else '',
+        tipo_pessoa=pessoa.qualificacao if pessoa else '',
+        representantes=[_representante(a) for a in filhos(el, 'advogado') if a.get('nome')],
+        pessoa=pessoa,
+        interesse_publico='' if pessoa is not None else interesse,
+        situacao=texto(el, 'situacao'),
+        assistencia_judiciaria=booleano(texto(el, 'assistenciaJudiciaria')),
+        intimacao_pendente=numero(texto(el, 'intimacaoPendente'), int),
+        relacionamento_processual=texto(el, 'relacionamentoProcessual'),
+        complementos=textos(el, 'complemento'),
+        relacionadas=[_parte(r) for r in filhos(el, 'pessoaProcessualRelacionada') if not nulo(r)],
+    )
+
+
+def _pessoa(el) -> Pessoa:
+    """tipoPessoa. O eproc deixa vazio o qualificacaoPessoa do dadosBasicos e o repete fora dele."""
+    basicos = filho(el, 'dadosBasicos')
+    cidade = filho(el, 'cidadeNatural')
+    vinculada = filho(el, 'pessoaVinculada')
+    return Pessoa(
+        nome=texto(basicos, 'nome') or texto(el, 'nome'),
+        qualificacao=qualificacao(texto(basicos, 'qualificacaoPessoa') or texto(el, 'qualificacaoPessoa')),
+        documento_principal=texto(basicos, 'numeroDocumentoPrincipal') or texto(el, 'numeroDocumentoPrincipal'),
+        justificativa_sem_documento=(texto(basicos, 'justificativaAusenciaDocumentoPrincipal')
+                                     or texto(el, 'justificativaAusenciaDocumentoPrincipal')),
+        sexo=texto(el, 'sexo'),
+        data_nascimento=data_simples(texto(el, 'dataNascimento')),
+        data_obito=data_simples(texto(el, 'dataObito')),
+        nome_genitor=texto(el, 'nomeGenitor'),
+        nome_genitora=texto(el, 'nomeGenitora'),
+        nacionalidade=texto(el, 'nacionalidade'),
+        cidade_natural=texto(cidade, 'municipio'),
+        uf_natural=texto(cidade, 'unidadeFederacao'),
+        ibge_natural=texto(cidade, 'codigoIBGE'),
+        escolaridade=numero(texto(el, 'escolaridade'), int),
+        outros_nomes=textos(el, 'outroNome'),
+        documentos=[
+            DocumentoIdentificacao(tipo=d.get('tipoDocumento', ''), codigo=d.get('codigoDocumento', ''),
+                                   emissor=d.get('emissorDocumento', ''), nome=d.get('nome', ''))
+            for d in filhos(el, 'documento') if d.get('codigoDocumento')
+        ],
+        enderecos=[_endereco(e) for e in filhos(el, 'endereco') if not nulo(e)],
+        relacionadas=[
+            (r.get('modalidadeRelacionamento', ''), _pessoa(filho(r, 'pessoa')))
+            for r in filhos(el, 'pessoaRelacionada') if not nulo(r) and not nulo(filho(r, 'pessoa'))
+        ],
+        vinculada=_pessoa(vinculada) if not nulo(vinculada) else None,
+    )
+
+
+def _representante(el) -> Representante:
+    return Representante(
+        nome=el.get('nome', ''), inscricao=el.get('inscricao', ''), tipo=el.get('tipoRepresentante', ''),
+        documento=el.get('numeroDocumentoPrincipal', ''), intimacao=booleano(el.get('intimacao', '')),
+        enderecos=[_endereco(e) for e in filhos(el, 'endereco') if not nulo(e)],
+    )
+
+
+def _endereco(el) -> Endereco:
+    cidade = filho(el, 'cidade')
+    return Endereco(
+        cep=texto(el, 'cep') or el.get('cep', ''),
+        logradouro=texto(el, 'logradouro'), numero=texto(el, 'numero'), complemento=texto(el, 'complemento'),
+        bairro=texto(el, 'bairro'),
+        cidade=texto(cidade, 'municipio') or (cidade.text or '').strip() if cidade is not None else '',
+        uf=texto(el, 'unidadeFederacao') or texto(cidade, 'unidadeFederacao'),
+        codigo_ibge=texto(cidade, 'codigoIBGE'),
+        pais=texto(el, 'pais'),
+    )
 
 
 def _documento(el) -> Documento:
     # O conteúdo (base64) é ignorado de propósito: só os dados do documento são usados.
-    params = {p.get('nome'): p.get('valor', '') for p in filhos(el, 'outroParametro')}
+    params = [(p.get('nome', ''), p.get('valor', '')) for p in filhos(el, 'outroParametro') if p.get('nome')]
+    por_nome = dict(params)
     conteudo = filho(el, 'conteudo')
     return Documento(
         id=_campo(el, 'idDocumento'),
         descricao=_campo(el, 'descricao'),
-        rotulo=params.get('rotulo', ''),
+        rotulo=por_nome.get('rotulo', ''),
         data_hora=data(_campo(el, 'dataHora')),
         id_movimento=_campo(el, 'idMovimento'),
         nivel_sigilo=numero(_campo(el, 'nivelSigilo'), int),
         mimetype=texto(conteudo, 'mimetype'),
-        tamanho=numero(params.get('tamanho') or _campo(el, 'tamanhoConteudo'), int),
+        tamanho=numero(por_nome.get('tamanho') or _campo(el, 'tamanhoConteudo'), int),
         vinculados=[_documento(v) for v in filhos(el, 'documentoVinculado')],
         tipo_local=_campo(el, 'codigoTipoDocumentoLocal'),
+        tipo_codigo=numero(_campo(el, 'codigoTipoDocumento'), int),
+        encoding=texto(conteudo, 'encoding'),
+        hash=texto(conteudo, 'hash', 'hash'),
+        algoritmo_hash=texto(conteudo, 'hash', 'algoritmo'),
+        parametros=[(n, v) for n, v in params if n not in ('rotulo', 'tamanho')],
     )
 
 
@@ -288,18 +461,22 @@ def _aplicar_parametros(processo):
         params.setdefault(nome, valor)
     processo.classe_descricao = params.get('desClasse', '')
     processo.situacao = params.get('situacao', '')
+    processo.rito = params.get('ritoProcessual', '')
     processo.prioridades_tribunal = [v for n, v in processo.parametros if n == 'prioridade' and v]
     if params.get('dataAutuacao'):
-        processo.data_ajuizamento = data(params['dataAutuacao']) or processo.data_ajuizamento
+        processo.data_autuacao = data_local(params['dataAutuacao'])  # AAAAMMDDHHMMSS, horário de Brasília
+        processo.data_ajuizamento = processo.data_autuacao or processo.data_ajuizamento
     if not processo.orgao_julgador:
         processo.orgao_julgador = params.get('orgaoJulgador', '')
     # Descrição do assunto principal (o MNI só traz o código).
     if params.get('desAssunto'):
-        principal = params.get('assuntoPrincipal', '')
-        rotulo_assunto = f'Assunto {principal}'
-        if principal and rotulo_assunto in processo.assuntos:
-            processo.assuntos[processo.assuntos.index(rotulo_assunto)] = params['desAssunto']
+        principal = numero(params.get('assuntoPrincipal', ''), int)
+        alvo = next((a for a in processo.assunto_lista
+                     if principal is not None and a.codigo_nacional == principal and not a.descricao), None)
+        if alvo is not None:
+            alvo.descricao = params['desAssunto']
         elif params['desAssunto'] not in processo.assuntos:
-            processo.assuntos.insert(0, params['desAssunto'])
+            processo.assunto_lista.insert(0, Assunto(principal=True, descricao=params['desAssunto']))
+        processo.assuntos = [a.rotulo for a in processo.assunto_lista]
     for polo in processo.polos:
         polo.descricao = params.get(f'desTipoParte{polo.codigo}', '')
