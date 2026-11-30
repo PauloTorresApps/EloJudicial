@@ -90,10 +90,10 @@ class LoginRedirecionaTests(Base):
     def test_sem_padrao_vai_para_inicio(self):
         self.assertRedirects(self.login(), reverse('inicio'))
 
-    def test_com_padrao_vai_direto_para_o_ambiente(self):
+    def test_com_padrao_vai_para_os_processos_com_avisos_pendentes(self):
         definir_ambiente_padrao(self.user, self.amb1)
         resp = self.login()
-        self.assertRedirects(resp, self.url_servicos(self.amb1))
+        self.assertRedirects(resp, reverse('processos:avisos'))
         self.assertEqual(self.client.session['ambiente_id'], self.amb1.pk)
 
     def test_abrir_o_site_e_logar_vai_para_o_padrao(self):
@@ -101,7 +101,7 @@ class LoginRedirecionaTests(Base):
         definir_ambiente_padrao(self.user, self.amb1)
         self.assertRedirects(self.client.get('/'), f"{reverse('login')}?next=/")
         resp = self.login(next='/', query='?next=/')
-        self.assertRedirects(resp, self.url_servicos(self.amb1))
+        self.assertRedirects(resp, reverse('processos:avisos'))
 
     def test_next_especifico_tem_prioridade(self):
         definir_ambiente_padrao(self.user, self.amb1)
@@ -112,7 +112,7 @@ class LoginRedirecionaTests(Base):
     def test_next_externo_e_ignorado(self):
         definir_ambiente_padrao(self.user, self.amb1)
         resp = self.login(next='https://malicioso.com/')
-        self.assertRedirects(resp, self.url_servicos(self.amb1))
+        self.assertRedirects(resp, reverse('processos:avisos'))
 
     def test_padrao_desativado_volta_para_inicio(self):
         definir_ambiente_padrao(self.user, self.amb1)
@@ -140,4 +140,4 @@ class LoginRedirecionaTests(Base):
     def test_login_por_email_tambem_redireciona(self):
         definir_ambiente_padrao(self.user, self.amb1)
         resp = self.client.post(reverse('login'), {'username': 'ana@exemplo.com', 'password': SENHA})
-        self.assertRedirects(resp, self.url_servicos(self.amb1))
+        self.assertRedirects(resp, reverse('processos:avisos'))

@@ -1,0 +1,78 @@
+{% load unfold %}
+{% comment %}
+Processos com avisos pendentes, agrupados por tipo de comunicação. Os urgentes ficam no topo, sempre
+abertos; os demais grupos vêm recolhidos. Redesenhado inteiro pelo botão (processos:avisos_dados).
+Contexto: urgentes, grupos, total_avisos, total_processos, novos, consultando, pedir_senha, erro_senha,
+erro, resultado, falha, consultado_em, ultima_consulta.
+{% endcomment %}
+{% url 'processos:avisos_dados' as url_dados %}
+<div class="flex flex-col gap-4">
+    <div class="bg-white border border-base-200 flex flex-col gap-3 px-4 py-3 rounded-default shadow-xs sm:flex-row sm:items-center sm:justify-between dark:bg-base-900 dark:border-base-800">
+        <p class="text-important">
+            {% if total_avisos %}
+                <span class="font-semibold">{{ total_avisos }} aviso{{ total_avisos|pluralize }} pendente{{ total_avisos|pluralize }}</span>
+                em {{ total_processos }} processo{{ total_processos|pluralize }}
+            {% else %}
+                <span class="font-semibold">Nenhum aviso pendente</span>
+            {% endif %}
+            <span class="text-subtle">
+                {% if consultando %}· consultando novos avisos no tribunal…
+                {% elif consultado_em %}· consultado às {{ consultado_em|time:"H:i" }}
+                {% elif ultima_consulta %}· última consulta em {{ ultima_consulta|date:"d/m/Y H:i" }}
+                {% else %}· ainda não consultado{% endif %}
+            </span>
+        </p>
+        {% if not pedir_senha %}
+            <button type="button" class="border border-base-200 cursor-pointer flex font-medium gap-1 items-center px-3 py-2 rounded-default shadow-xs text-important whitespace-nowrap hover:bg-base-100/80 disabled:cursor-wait disabled:opacity-60 dark:border-base-700 dark:hover:bg-base-800/80"
+                    hx-get="{{ url_dados }}" hx-target="#avisos-processos" hx-swap="innerHTML" hx-disabled-elt="this"
+                    x-data="{ carregando: {{ consultando|yesno:'true,false' }} }" x-on:htmx:before-request="carregando = true"
+                    {% if consultando %}disabled{% endif %}>
+                <span class="material-symbols-outlined" x-bind:class="{ 'animate-spin': carregando }">refresh</span> Consultar avisos pendentes
+            </button>
+        {% endif %}
+    </div>
+
+    {% if pedir_senha %}
+        {% include "judicial/sistemas/_senha_necessaria.html" with titulo="Consultar avisos pendentes" icone="notifications" texto="A consulta dos avisos pendentes começa assim que você informar a senha." login_inicial=credencial.login %}
+    {% endif %}
+    {% if erro %}
+        {% include "unfold/helpers/messages/error.html" with message=erro %}
+    {% elif resultado and not resultado.sucesso and not pedir_senha %}
+        {% for msg in resultado.mensagens %}
+            {% include "unfold/helpers/messages/error.html" with message="O tribunal não realizou a consulta: "|add:msg %}
+        {% empty %}
+            {% include "unfold/helpers/messages/error.html" with message="O tribunal não realizou a consulta. Tente novamente em instantes." %}
+        {% endfor %}
+    {% endif %}
+
+    {% if urgentes %}
+        {# Urgentes: sempre abertos, no topo. #}
+        <section class="bg-white border-2 border-red-600 overflow-hidden rounded-default shadow-xs dark:bg-base-900 dark:border-red-500" aria-label="Avisos urgentes">
+            <div class="bg-red-50 flex font-semibold gap-2 items-center px-4 py-3 text-red-700 dark:bg-red-500/10 dark:text-red-400">
+                <span class="material-symbols-outlined">priority_high</span>
+                {{ urgentes.titulo }}
+                <span class="font-normal">({{ urgentes.processos|length }} processo{{ urgentes.processos|length|pluralize }} · {{ urgentes.total_avisos }} aviso{{ urgentes.total_avisos|pluralize }})</span>
+            </div>
+            <div class="border-t border-red-200 dark:border-red-500/30">
+                {% include "judicial/processos/_grupo_avisos.html" with grupo=urgentes %}
+            </div>
+        </section>
+    {% endif %}
+
+    {% for grupo in grupos %}
+        {% capture as conteudo_grupo silent %}{% include "judicial/processos/_grupo_avisos.html" %}{% endcapture %}
+        {% capture as titulo_grupo silent %}{{ grupo.titulo }}{% endcapture %}
+        {% capture as contador_grupo silent %}{{ grupo.processos|length }} processo{{ grupo.processos|length|pluralize }} · {{ grupo.total_avisos }} aviso{{ grupo.total_avisos|pluralize }}{% endcapture %}
+        {% include "judicial/processos/_secao.html" with titulo=titulo_grupo contador=contador_grupo aberta=False conteudo=conteudo_grupo %}
+    {% endfor %}
+
+    {% if not urgentes and not grupos and not pedir_senha and not falha and not consultando %}
+        {% component "unfold/components/card.html" %}
+            <div class="flex flex-col gap-2 items-center py-8 text-center">
+                <span class="material-symbols-outlined text-green-700 text-6xl! dark:text-green-400">task_alt</span>
+                <p class="font-semibold text-important">Tudo em dia!</p>
+                <p class="text-subtle">Não há avisos pendentes para você neste ambiente.</p>
+            </div>
+        {% endcomponent %}
+    {% endif %}
+</div>

@@ -3,11 +3,11 @@ from django.contrib.auth import views as auth_views
 from django.shortcuts import resolve_url
 from django.urls import reverse
 
-from judicial.preferencias import url_ambiente_padrao
+from judicial.preferencias import ambiente_padrao
 
 
 class LoginView(auth_views.LoginView):
-    """Login que leva o usuário direto ao seu ambiente de trabalho padrão.
+    """Login que leva o usuário direto aos processos com avisos pendentes do seu ambiente padrão.
 
     Se o usuário estava indo para uma página específica (parâmetro "next"),
     ela tem prioridade. "next" apontando para a página inicial não conta como
@@ -22,4 +22,6 @@ class LoginView(auth_views.LoginView):
             return destino
         if self.request.user.is_superuser:
             return reverse('admin:index')
-        return url_ambiente_padrao(self.request.user) or self.get_default_redirect_url()
+        if ambiente_padrao(self.request.user) is not None:
+            return reverse('processos:avisos')
+        return self.get_default_redirect_url()

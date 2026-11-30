@@ -94,35 +94,43 @@ def servicos(request, sistema_pk, pk):
     })
 
 
+def consultar_avisos(request, ambiente, credencial):
+    """Consulta os avisos no tribunal e grava o que chegar. Devolve o contexto da consulta para a tela:
+    novos, resultado, erro, pedir_senha, erro_senha, falha e consultado_em."""
+    sistema = ambiente.sistema
+    senha_hash = senhas.obter(request, sistema)
+    if credencial is None or senha_hash is None:
+        return {'pedir_senha': True, 'novos': set()}
+    contexto = {'novos': set()}
+    _marcar_avisos_consultados(request, ambiente)
+    try:
+        resultado, contexto['novos'] = consultar_e_registrar(request.user, ambiente, credencial.login, senha_hash)
+    except mni.ErroMNI as exc:
+        contexto['erro'] = str(exc)
+    else:
+        if mni.falha_de_autenticacao(resultado):
+            # Senha recusada: descarta o hash e pede de novo.
+            senhas.esquecer(request, sistema)
+            contexto['pedir_senha'] = True
+            contexto['erro_senha'] = ' '.join(resultado.mensagens)
+        contexto['resultado'] = resultado
+    contexto['falha'] = 'erro' in contexto or not contexto['resultado'].sucesso
+    contexto['consultado_em'] = timezone.localtime()
+    return contexto
+
+
 def avisos_pendentes(request, sistema_pk, pk):
     """Fragmento HTML com os avisos pendentes: consulta o tribunal (MNI), grava o que chegou
     e mostra todos os avisos ainda pendentes guardados para o usuário."""
     ambiente = ambiente_ativo(sistema_pk, pk)
     sistema = ambiente.sistema
     credencial = credencial_do_usuario(request, sistema)
-    senha_hash = senhas.obter(request, sistema)
     contexto = {
         'ambiente': ambiente, 'sistema': sistema, 'credencial': credencial,
         'voltar_para': reverse('sistemas:servicos', args=[sistema.pk, ambiente.pk]),
         'novos': set(),
     }
-    if credencial is None or senha_hash is None:
-        contexto['pedir_senha'] = True
-    else:
-        _marcar_avisos_consultados(request, ambiente)
-        try:
-            resultado, contexto['novos'] = consultar_e_registrar(request.user, ambiente, credencial.login, senha_hash)
-        except mni.ErroMNI as exc:
-            contexto['erro'] = str(exc)
-        else:
-            if mni.falha_de_autenticacao(resultado):
-                # Senha recusada: descarta o hash e pede de novo.
-                senhas.esquecer(request, sistema)
-                contexto['pedir_senha'] = True
-                contexto['erro_senha'] = ' '.join(resultado.mensagens)
-            contexto['resultado'] = resultado
-        contexto['falha'] = 'erro' in contexto or not contexto['resultado'].sucesso
-        contexto['consultado_em'] = timezone.localtime()
+    contexto.update(consultar_avisos(request, ambiente, credencial))
     contexto['avisos'] = avisos_guardados(request.user, ambiente)
     contexto['ultima_consulta'] = ultima_consulta(request.user, ambiente)
     return render(request, 'judicial/sistemas/_avisos.html', contexto)

@@ -1,0 +1,60 @@
+{% load unfold %}
+{% comment %}Processos de um grupo de avisos, com os avisos daquele tipo. Parâmetros: grupo, ambiente, sistema, novos.{% endcomment %}
+<div class="overflow-x-auto">
+    <table class="border-separate border-spacing-none w-full">
+        <thead class="text-important">
+            <tr class="bg-base-50 dark:bg-base-900">
+                <th class="border-b border-base-200 font-semibold px-4 py-2 text-left whitespace-nowrap dark:border-base-800">Processo</th>
+                <th class="border-b border-base-200 font-semibold px-3 py-2 text-left dark:border-base-800">Partes</th>
+                <th class="border-b border-base-200 font-semibold px-3 py-2 text-left dark:border-base-800">Movimento</th>
+                <th class="border-b border-base-200 font-semibold px-4 py-2 text-left whitespace-nowrap dark:border-base-800">Disponibilização / Prazo</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in grupo.processos %}
+                {% with p=item.registro %}
+                {% for aviso in item.avisos %}
+                    <tr class="{% if forloop.parentloop.counter|divisibleby:2 %}bg-base-50 dark:bg-white/[.02]{% endif %}">
+                        {% if forloop.first %}
+                            <td class="align-top border-b border-base-200 px-4 py-2 dark:border-base-800" rowspan="{{ item.avisos|length }}">
+                                {% if item.numero %}
+                                    <a href="{% url 'sistemas:processo' sistema.pk ambiente.pk item.numero %}" class="font-semibold tabular-nums text-primary-600 whitespace-nowrap hover:text-primary-700 dark:text-primary-500">{{ item.numero_formatado }}</a>
+                                {% else %}<span class="text-subtle">Sem número</span>{% endif %}
+                                {% if p %}
+                                    <div class="text-subtle text-xs">{{ p.classe_descricao|default:"" }}</div>
+                                    <div class="text-subtle text-xs">{{ p.orgao_julgador_nome|default:"" }}</div>
+                                {% endif %}
+                            </td>
+                            <td class="align-top border-b border-base-200 px-3 py-2 dark:border-base-800" rowspan="{{ item.avisos|length }}">
+                                {% if p.polo_ativo or p.polo_passivo %}
+                                    <div class="text-important">{{ p.polo_ativo|default:"—" }}</div>
+                                    <div class="text-subtle text-xs">× {{ p.polo_passivo|default:"—" }}</div>
+                                {% else %}
+                                    <div class="text-important">{{ aviso.destinatario|default:"—" }}</div>
+                                    <div class="text-subtle text-xs">destinatário</div>
+                                {% endif %}
+                            </td>
+                        {% endif %}
+                        <td class="align-top border-b border-base-200 px-3 py-2 dark:border-base-800">
+                            <div class="flex flex-wrap gap-1 items-center">
+                                {% if aviso.pk in novos %}{% include "unfold/helpers/label.html" with text="novo" type="success" href="" %}{% endif %}
+                                <span class="font-medium text-important">{% if aviso.evento %}<span class="whitespace-nowrap">Evento {{ aviso.evento }}</span>{% if aviso.movimento %} · {% endif %}{% endif %}{{ aviso.movimento|default:aviso.tipo }}</span>
+                            </div>
+                            {% if aviso.situacao_tribunal %}<div class="text-subtle text-xs" title="Situação do aviso no tribunal">{{ aviso.situacao_tribunal }}</div>{% endif %}
+                        </td>
+                        <td class="align-top border-b border-base-200 px-4 py-2 whitespace-nowrap dark:border-base-800">
+                            <div class="font-medium text-important">{{ aviso.data_disponibilizacao|date:"d/m/Y H:i"|default:"—" }}</div>
+                            <div class="text-subtle text-xs">Prazo: {{ aviso.prazo_descricao }}</div>
+                            {% if aviso.data_audiencia %}
+                                <div class="flex font-semibold gap-1 items-center mt-1 text-orange-700 text-xs dark:text-orange-400">
+                                    <span class="material-symbols-outlined text-sm">event</span>{{ aviso.audiencia_descricao }}: {{ aviso.data_audiencia|date:"d/m/Y H:i" }}
+                                </div>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+                {% endwith %}
+            {% endfor %}
+        </tbody>
+    </table>
+</div>

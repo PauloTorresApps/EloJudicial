@@ -6,6 +6,7 @@ chega (antes de ser interpretada) e cada aviso vira um registro do usuário, mar
 como pendente até ser tratado.
 """
 import logging
+from dataclasses import dataclass, field
 
 from django.db import transaction
 
@@ -111,3 +112,61 @@ def avisos_guardados(usuario, ambiente):
     """Avisos ainda pendentes do usuário neste ambiente — somente os dele."""
     # O XML original não é exibido na lista: evita trazer essa coluna (grande) do banco.
     return AvisoPendente.objects.filter(usuario=usuario, ambiente=ambiente, pendente=True).defer('xml')
+
+
+# --- avisos agrupados por tipo de comunicação (tela inicial: processos com avisos pendentes) --------
+
+# Na ordem de exibição. URG fica à parte: sempre no topo e sempre aberto.
+GRUPOS = (
+    ('CIT', 'Citações'), ('INT', 'Intimações'), ('IDP', 'Intimações de despacho'), ('IDC', 'Intimações de decisão'),
+    ('IAD', 'Intimações de audiência'), ('IST', 'Intimações de sentença'), ('IAC', 'Intimações de acórdão'),
+    ('NOT', 'Notificações'), ('VIS', 'Vistas para manifestação'), ('URG', 'Urgentes'),
+    ('PTA', 'Pautas de julgamento/audiência'),
+)
+URGENTE = 'URG'
+
+
+@dataclass
+class ProcessoComAvisos:
+    numero: str
+    registro: object = None  # judicial.Processo, quando o processo já está gravado
+    avisos: list = field(default_factory=list)
+
+    @property
+    def numero_formatado(self):
+        return mni.formatar_numero_processo(self.numero)
+
+
+@dataclass
+class GrupoDeAvisos:
+    codigo: str
+    titulo: str
+    processos: list[ProcessoComAvisos] = field(default_factory=list)
+
+    @property
+    def total_avisos(self):
+        return sum(len(p.avisos) for p in self.processos)
+
+
+def agrupar_por_tipo(avisos):
+    """(grupo dos urgentes ou None, demais grupos na ordem de GRUPOS, só os que têm avisos).
+
+    Dentro de cada grupo, um item por processo, com os avisos daquele tipo; o processo com o aviso
+    mais recente vem primeiro. Um processo com avisos de tipos diferentes aparece em cada grupo.
+    Tipos fora da lista vão para grupos próprios, no fim.
+    """
+    titulos = dict(GRUPOS)
+    por_tipo = {}
+    for aviso in sorted(avisos, key=lambda a: mni.comum.ordem_data(a.data_disponibilizacao), reverse=True):
+        codigo = aviso.tipo_codigo or ''
+        grupo = por_tipo.setdefault(codigo, GrupoDeAvisos(codigo, titulos.get(codigo) or f'Outras comunicações ({codigo or "sem tipo"})'))
+        chave = aviso.numero_processo or f'aviso-{aviso.pk}'
+        item = next((p for p in grupo.processos if p.numero == chave), None)
+        if item is None:
+            item = ProcessoComAvisos(numero=aviso.numero_processo, registro=aviso.processo)
+            grupo.processos.append(item)
+        item.avisos.append(aviso)
+    urgentes = por_tipo.pop(URGENTE, None)
+    ordem = [codigo for codigo, _ in GRUPOS]
+    demais = sorted(por_tipo.values(), key=lambda g: (ordem.index(g.codigo) if g.codigo in ordem else len(ordem), g.codigo))
+    return urgentes, demais

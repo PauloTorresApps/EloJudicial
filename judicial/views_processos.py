@@ -15,7 +15,10 @@ from .models import Ambiente
 from .models import Parte as ParteGravada, Processo as ProcessoGravado
 from .preferencias import ambiente_padrao
 from .selecao_documentos import documentos_da_tabela, lembrar_documentos, selecao_inicial
-from .views_sistemas import SESSAO_AMBIENTE, ambiente_ativo, credencial_do_usuario, _destino_seguro
+from .avisos import agrupar_por_tipo, avisos_guardados, ultima_consulta
+from .views_sistemas import (
+    SESSAO_AMBIENTE, _avisos_ja_consultados, _destino_seguro, ambiente_ativo, consultar_avisos, credencial_do_usuario,
+)
 
 
 SESSAO_BUSCA = 'busca_processo'
@@ -238,7 +241,7 @@ def _resumir_partes(processos):
     for p in processos:
         nomes = por_processo[p.pk]
         p.polo_ativo, p.polo_passivo = _resumo(nomes.get('AT')), _resumo(nomes.get('PA'))
-        n = p.avisos_pendentes
+        n = getattr(p, 'avisos_pendentes', 0)
         p.rotulo_avisos = f'{n} aviso{"s" if n > 1 else ""} pendente{"s" if n > 1 else ""}' if n else ''
 
 
@@ -246,3 +249,50 @@ def _resumo(nomes):
     if not nomes:
         return ''
     return nomes[0] + (f' e mais {len(nomes) - 1}' if len(nomes) > 1 else '')
+
+
+# --- processos com avisos pendentes (tela inicial depois do login) -----------------------------------
+
+def avisos(request):
+    """Processos com avisos pendentes no ambiente de trabalho, agrupados por tipo de comunicação.
+
+    Mostra na hora o que está guardado. Na primeira abertura do ambiente na sessão (a mesma marcação da
+    tela do ambiente), consulta o tribunal em seguida (htmx); depois, só pelo botão.
+    """
+    ambiente = _ambiente_de_trabalho(request)
+    if ambiente is None:
+        messages.warning(request, 'Escolha o sistema e o ambiente de trabalho para ver os avisos pendentes.')
+        return redirect('sistemas:lista')
+    request.session[SESSAO_AMBIENTE] = ambiente.pk
+    credencial = credencial_do_usuario(request, ambiente.sistema)
+    contexto = _contexto_avisos(request, ambiente, credencial)
+    contexto['consultar_agora'] = (credencial is not None and senhas.obter(request, ambiente.sistema) is not None
+                                   and not _avisos_ja_consultados(request, ambiente))
+    contexto['pedir_senha'] = credencial is None or senhas.obter(request, ambiente.sistema) is None
+    return render(request, 'judicial/processos/avisos.html', contexto)
+
+
+def avisos_dados(request):
+    """Fragmento: consulta os avisos no tribunal (consultarAvisosPendentes) e redesenha os grupos."""
+    ambiente = _ambiente_de_trabalho(request)
+    if ambiente is None:
+        raise Http404('Sem ambiente de trabalho.')
+    credencial = credencial_do_usuario(request, ambiente.sistema)
+    contexto = _contexto_avisos(request, ambiente, credencial, consulta=consultar_avisos(request, ambiente, credencial))
+    return render(request, 'judicial/processos/_avisos_por_tipo.html', contexto)
+
+
+def _contexto_avisos(request, ambiente, credencial, consulta=None):
+    guardados = list(avisos_guardados(request.user, ambiente).select_related('processo'))
+    urgentes, grupos = agrupar_por_tipo(guardados)
+    registros = {p.registro.pk: p.registro for g in [urgentes, *grupos] if g for p in g.processos if p.registro}
+    _resumir_partes(registros.values())
+    return {
+        'ambiente': ambiente, 'sistema': ambiente.sistema, 'credencial': credencial,
+        'urgentes': urgentes, 'grupos': grupos,
+        'total_avisos': len(guardados),
+        'total_processos': len({a.numero_processo or a.pk for a in guardados}),
+        'ultima_consulta': ultima_consulta(request.user, ambiente),
+        'voltar_para': reverse('processos:avisos'),
+        **(consulta or {'novos': set()}),
+    }

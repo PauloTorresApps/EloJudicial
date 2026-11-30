@@ -1,5 +1,3 @@
-from django.urls import reverse
-
 from .models import Ambiente, Preferencia
 
 
@@ -14,11 +12,3 @@ def ambiente_padrao(usuario):
 
 def definir_ambiente_padrao(usuario, ambiente):
     Preferencia.objects.update_or_create(usuario=usuario, defaults={'ambiente_padrao': ambiente})
-
-
-def url_ambiente_padrao(usuario):
-    """URL da tela de serviços do ambiente padrão, ou None."""
-    ambiente = ambiente_padrao(usuario)
-    if ambiente is None:
-        return None
-    return reverse('sistemas:servicos', args=[ambiente.sistema_id, ambiente.pk])
