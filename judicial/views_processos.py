@@ -11,13 +11,13 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 
 from . import mni, senhas, sincronizacao
-from .models import Ambiente
 from .models import Parte as ParteGravada, Processo as ProcessoGravado
-from .preferencias import ambiente_padrao
+from .preferencias import ambiente_padrao, avisos_todos_prazos, definir_avisos_todos_prazos
 from .selecao_documentos import documentos_da_tabela, lembrar_documentos, selecao_inicial
-from .avisos import agrupar_por_tipo, avisos_guardados, ultima_consulta
+from .avisos import agrupar_urgentes, avisos_guardados, separar_por_situacao, ultima_consulta
 from .views_sistemas import (
-    SESSAO_AMBIENTE, _avisos_ja_consultados, _destino_seguro, ambiente_ativo, consultar_avisos, credencial_do_usuario,
+    SESSAO_AMBIENTE, _avisos_ja_consultados, _destino_seguro, ambiente_ativo, ambiente_de_trabalho, consultar_avisos,
+    credencial_do_usuario,
 )
 
 
@@ -27,19 +27,13 @@ EVENTOS_POR_PAGINA = [(10, '10'), (25, '25'), (35, '35'), (50, '50'), (100, '100
 EVENTOS_POR_PAGINA_PADRAO = 35
 
 
-def _ambiente_de_trabalho(request):
-    """Ambiente em uso na sessão; se não houver, o ambiente padrão do usuário."""
-    ambiente = Ambiente.objects.ativos().filter(pk=request.session.get(SESSAO_AMBIENTE)).first()
-    return ambiente or ambiente_padrao(request.user)
-
-
 def buscar(request):
     """Recebe o número digitado na barra do topo e abre a consulta no ambiente de trabalho."""
     if referer := _destino_seguro(request, request.META.get('HTTP_REFERER', '')):
         partes = urlsplit(referer)
         voltar = partes.path + (f'?{partes.query}' if partes.query else '')
     else:
-        voltar = reverse('inicio')
+        voltar = reverse('painel:index')
     try:
         numero = mni.normalizar_numero_processo(request.GET.get('numero', ''))
     except mni.NumeroInvalido as exc:
@@ -48,10 +42,10 @@ def buscar(request):
         request.session[SESSAO_BUSCA] = request.GET.get('numero', '')[:25]
         return redirect(voltar)
 
-    ambiente = _ambiente_de_trabalho(request)
+    ambiente = ambiente_de_trabalho(request)
     if ambiente is None:
         messages.warning(request, 'Escolha o sistema e o ambiente de trabalho para consultar o processo.')
-        return redirect('sistemas:lista')
+        return redirect('inicio')
     return redirect('sistemas:processo', sistema_pk=ambiente.sistema_id, pk=ambiente.pk, numero=numero)
 
 
@@ -184,12 +178,14 @@ PROCESSOS_POR_PAGINA = 25
 
 
 def lista(request):
-    """Processos gravados do usuário (sincronizados ou registrados pelos avisos), só os dele."""
-    processos = processos_do_usuario(request.user)
-    ambientes = (Ambiente.objects.filter(pk__in=ProcessoGravado.objects.filter(usuario=request.user).values('ambiente_id'))
-                 .select_related('sistema').order_by('sistema__nome', 'ordem'))
+    """Processos gravados do usuário (sincronizados ou registrados pelos avisos) no ambiente de trabalho, só os dele."""
+    ambiente = ambiente_de_trabalho(request)
+    if ambiente is None:
+        messages.warning(request, 'Escolha o sistema e o ambiente de trabalho para ver os processos.')
+        return redirect('inicio')
+    request.session[SESSAO_AMBIENTE] = ambiente.pk
+    processos = processos_do_usuario(request.user).filter(ambiente=ambiente)
     busca = request.GET.get('q', '').strip()[:100]
-    ambiente_pk = request.GET.get('ambiente', '')
     so_avisos = request.GET.get('origem') == 'avisos'
     if busca:
         digitos = re.sub(r'\D', '', busca)
@@ -197,8 +193,6 @@ def lista(request):
         if len(digitos) >= 4:
             criterio |= Q(numero__contains=digitos)
         processos = processos.filter(criterio).distinct()
-    if ambiente_pk.isdigit():
-        processos = processos.filter(ambiente_id=int(ambiente_pk))
     if so_avisos:
         processos = processos.filter(cabecalho_sincronizado_em__isnull=True)
     pagina = Paginator(processos, PROCESSOS_POR_PAGINA).get_page(request.GET.get('pagina'))
@@ -206,14 +200,14 @@ def lista(request):
     parametros = request.GET.copy()
     parametros.pop('pagina', None)
     return render(request, 'judicial/processos/lista.html', {
-        'pagina': pagina, 'ambientes': ambientes, 'busca': busca, 'ambiente_pk': ambiente_pk,
-        'so_avisos': so_avisos, 'filtrando': bool(busca or ambiente_pk or so_avisos),
+        'pagina': pagina, 'ambiente': ambiente, 'busca': busca,
+        'so_avisos': so_avisos, 'filtrando': bool(busca or so_avisos),
         'parametros': parametros.urlencode(),
     })
 
 
 def processos_do_usuario(usuario):
-    """Do mais recentemente atualizado ao mais antigo, com a contagem de avisos ainda pendentes."""
+    """Do mais recentemente atualizado ao mais antigo, com a contagem de avisos ainda pendentes (e dos urgentes)."""
     criado = F('criado_em')
     return (
         ProcessoGravado.objects.filter(usuario=usuario)
@@ -223,6 +217,7 @@ def processos_do_usuario(usuario):
                                    Coalesce('movimentos_sincronizados_em', criado),
                                    Coalesce('documentos_sincronizados_em', criado)),
             avisos_pendentes=Count('avisos', filter=Q(avisos__pendente=True), distinct=True),
+            avisos_urgentes=Count('avisos', filter=Q(avisos__pendente=True, avisos__urgente=True), distinct=True),
         )
         .order_by('-atualizado_em', '-pk')
     )
@@ -251,48 +246,62 @@ def _resumo(nomes):
     return nomes[0] + (f' e mais {len(nomes) - 1}' if len(nomes) > 1 else '')
 
 
-# --- processos com avisos pendentes (tela inicial depois do login) -----------------------------------
+# --- Painel: página principal do ambiente (processos com avisos pendentes) ----------------------------
 
-def avisos(request):
+def painel(request):
     """Processos com avisos pendentes no ambiente de trabalho, agrupados por tipo de comunicação.
 
-    Mostra na hora o que está guardado. Na primeira abertura do ambiente na sessão (a mesma marcação da
-    tela do ambiente), consulta o tribunal em seguida (htmx); depois, só pelo botão.
+    Mostra na hora o que está guardado. Na primeira abertura do ambiente na sessão, consulta o tribunal
+    em seguida (htmx); depois, só pelo botão.
     """
-    ambiente = _ambiente_de_trabalho(request)
+    ambiente = ambiente_de_trabalho(request)
     if ambiente is None:
-        messages.warning(request, 'Escolha o sistema e o ambiente de trabalho para ver os avisos pendentes.')
-        return redirect('sistemas:lista')
+        messages.warning(request, 'Escolha o sistema e o ambiente de trabalho.')
+        return redirect('inicio')
     request.session[SESSAO_AMBIENTE] = ambiente.pk
     credencial = credencial_do_usuario(request, ambiente.sistema)
+    senha_ok = senhas.obter(request, ambiente.sistema) is not None
     contexto = _contexto_avisos(request, ambiente, credencial)
-    contexto['consultar_agora'] = (credencial is not None and senhas.obter(request, ambiente.sistema) is not None
-                                   and not _avisos_ja_consultados(request, ambiente))
-    contexto['pedir_senha'] = credencial is None or senhas.obter(request, ambiente.sistema) is None
-    return render(request, 'judicial/processos/avisos.html', contexto)
+    contexto['senha_ok'] = senha_ok
+    contexto['pedir_senha'] = credencial is None or not senha_ok
+    contexto['consultar_agora'] = not contexto['pedir_senha'] and not _avisos_ja_consultados(request, ambiente)
+    contexto['padrao'] = ambiente_padrao(request.user)
+    contexto['todos_prazos'] = avisos_todos_prazos(request.user)
+    return render(request, 'judicial/painel.html', contexto)
 
 
-def avisos_dados(request):
-    """Fragmento: consulta os avisos no tribunal (consultarAvisosPendentes) e redesenha os grupos."""
-    ambiente = _ambiente_de_trabalho(request)
+def painel_avisos(request):
+    """Fragmento: consulta os avisos no tribunal (consultarAvisosPendentes) e redesenha os grupos.
+
+    O toggle "todos os prazos" do Painel chega em ?todos_prazos=true (desligado, não vem) e fica guardado
+    nas preferências do usuário.
+    """
+    ambiente = ambiente_de_trabalho(request)
     if ambiente is None:
         raise Http404('Sem ambiente de trabalho.')
+    todos_prazos = request.GET.get('todos_prazos') == 'true'
+    if todos_prazos != avisos_todos_prazos(request.user):
+        definir_avisos_todos_prazos(request.user, todos_prazos)
     credencial = credencial_do_usuario(request, ambiente.sistema)
-    contexto = _contexto_avisos(request, ambiente, credencial, consulta=consultar_avisos(request, ambiente, credencial))
+    consulta = consultar_avisos(request, ambiente, credencial, todos_prazos=todos_prazos)
+    contexto = _contexto_avisos(request, ambiente, credencial, consulta=consulta)
     return render(request, 'judicial/processos/_avisos_por_tipo.html', contexto)
 
 
 def _contexto_avisos(request, ambiente, credencial, consulta=None):
     guardados = list(avisos_guardados(request.user, ambiente).select_related('processo'))
-    urgentes, grupos = agrupar_por_tipo(guardados)
-    registros = {p.registro.pk: p.registro for g in [urgentes, *grupos] if g for p in g.processos if p.registro}
+    secoes = separar_por_situacao(guardados)
+    urgentes = agrupar_urgentes(guardados)
+    registros = {p.registro.pk: p.registro for g in [urgentes, *(g for s in secoes for g in s.grupos)] if g
+                 for p in g.processos if p.registro}
     _resumir_partes(registros.values())
     return {
         'ambiente': ambiente, 'sistema': ambiente.sistema, 'credencial': credencial,
-        'urgentes': urgentes, 'grupos': grupos,
+        'secoes': secoes, 'urgentes': urgentes,
+        'total_urgentes': urgentes.total_avisos if urgentes else 0,
         'total_avisos': len(guardados),
         'total_processos': len({a.numero_processo or a.pk for a in guardados}),
         'ultima_consulta': ultima_consulta(request.user, ambiente),
-        'voltar_para': reverse('processos:avisos'),
+        'voltar_para': reverse('painel:index'),
         **(consulta or {'novos': set()}),
     }

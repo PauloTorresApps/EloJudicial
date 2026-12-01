@@ -24,8 +24,9 @@ class Base(TestCase):
         self.eproc = SistemaJudicial.objects.get(nome='EPROC TJTO')
         self.amb1, self.amb2 = self.eproc.ambientes.order_by('ordem')[:2]
 
-    def url_servicos(self, amb):
-        return reverse('sistemas:servicos', args=[amb.sistema_id, amb.pk])
+    def painel_do(self, amb):
+        """Escolhe o ambiente e devolve o Painel dele."""
+        return self.client.get(reverse('sistemas:selecionar_ambiente', args=[amb.sistema_id, amb.pk]), follow=True)
 
     def login(self, **extra):
         return self.client.post(reverse('login') + extra.pop('query', ''), {'username': 'ana', 'password': SENHA, **extra})
@@ -39,7 +40,8 @@ class DefinirPadraoTests(Base):
     def test_definir_e_trocar_padrao(self):
         url = reverse('sistemas:definir_padrao', args=[self.eproc.pk, self.amb1.pk])
         resp = self.client.post(url, follow=True)
-        self.assertRedirects(resp, self.url_servicos(self.amb1))
+        self.assertRedirects(resp, reverse('painel:index'))
+        self.assertEqual(self.client.session['ambiente_id'], self.amb1.pk)
         self.assertContains(resp, 'agora é o seu ambiente padrão')
         self.assertContains(resp, 'ambiente padrão')
         self.assertEqual(ambiente_padrao(self.user), self.amb1)
@@ -62,14 +64,14 @@ class DefinirPadraoTests(Base):
 
     def test_remover_padrao(self):
         definir_ambiente_padrao(self.user, self.amb1)
-        resp = self.client.post(reverse('sistemas:remover_padrao'), {'next': self.url_servicos(self.amb1)})
-        self.assertRedirects(resp, self.url_servicos(self.amb1))
+        resp = self.client.post(reverse('sistemas:remover_padrao'), {'next': reverse('painel:index')})
+        self.assertRedirects(resp, reverse('painel:index'), fetch_redirect_response=False)
         self.assertIsNone(ambiente_padrao(self.user))
 
     def test_remover_ignora_next_externo(self):
         definir_ambiente_padrao(self.user, self.amb1)
         resp = self.client.post(reverse('sistemas:remover_padrao'), {'next': 'https://malicioso.com/'})
-        self.assertRedirects(resp, reverse('sistemas:lista'))
+        self.assertRedirects(resp, reverse('inicio'))
 
     def test_marcacoes_nas_telas(self):
         definir_ambiente_padrao(self.user, self.amb1)
@@ -77,8 +79,8 @@ class DefinirPadraoTests(Base):
         self.assertContains(self.client.get(reverse('sistemas:ambientes', args=[self.eproc.pk])), '★ padrão')
         self.user.credenciais_judiciais.create(sistema=self.eproc, login='x')  # o início só mostra sistemas com usuário
         self.assertContains(self.client.get(reverse('inicio')), '★ padrão: 1º Grau')
-        self.assertContains(self.client.get(self.url_servicos(self.amb1)), 'Padrão · remover')
-        self.assertContains(self.client.get(self.url_servicos(self.amb2)), 'Definir como padrão')
+        self.assertContains(self.painel_do(self.amb1), 'Padrão · remover')
+        self.assertContains(self.painel_do(self.amb2), 'Definir como padrão')
 
     def test_padrao_e_individual(self):
         outro = get_user_model().objects.create_user('beto', email='beto@exemplo.com', password='x')
@@ -90,10 +92,10 @@ class LoginRedirecionaTests(Base):
     def test_sem_padrao_vai_para_inicio(self):
         self.assertRedirects(self.login(), reverse('inicio'))
 
-    def test_com_padrao_vai_para_os_processos_com_avisos_pendentes(self):
+    def test_com_padrao_vai_para_o_painel(self):
         definir_ambiente_padrao(self.user, self.amb1)
         resp = self.login()
-        self.assertRedirects(resp, reverse('processos:avisos'))
+        self.assertRedirects(resp, reverse('painel:index'))
         self.assertEqual(self.client.session['ambiente_id'], self.amb1.pk)
 
     def test_abrir_o_site_e_logar_vai_para_o_padrao(self):
@@ -101,18 +103,18 @@ class LoginRedirecionaTests(Base):
         definir_ambiente_padrao(self.user, self.amb1)
         self.assertRedirects(self.client.get('/'), f"{reverse('login')}?next=/")
         resp = self.login(next='/', query='?next=/')
-        self.assertRedirects(resp, reverse('processos:avisos'))
+        self.assertRedirects(resp, reverse('painel:index'))
 
     def test_next_especifico_tem_prioridade(self):
         definir_ambiente_padrao(self.user, self.amb1)
-        destino = reverse('sistemas:lista')
+        destino = reverse('processos:lista')
         resp = self.login(next=destino, query=f'?next={destino}')
-        self.assertRedirects(resp, destino)
+        self.assertRedirects(resp, destino, fetch_redirect_response=False)
 
     def test_next_externo_e_ignorado(self):
         definir_ambiente_padrao(self.user, self.amb1)
         resp = self.login(next='https://malicioso.com/')
-        self.assertRedirects(resp, reverse('processos:avisos'))
+        self.assertRedirects(resp, reverse('painel:index'))
 
     def test_padrao_desativado_volta_para_inicio(self):
         definir_ambiente_padrao(self.user, self.amb1)
@@ -140,4 +142,4 @@ class LoginRedirecionaTests(Base):
     def test_login_por_email_tambem_redireciona(self):
         definir_ambiente_padrao(self.user, self.amb1)
         resp = self.client.post(reverse('login'), {'username': 'ana@exemplo.com', 'password': SENHA})
-        self.assertRedirects(resp, reverse('processos:avisos'))
+        self.assertRedirects(resp, reverse('painel:index'))

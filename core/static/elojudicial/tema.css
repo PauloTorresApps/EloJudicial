@@ -162,6 +162,18 @@ html.dark:root {
     box-shadow: inset 0 -2px 0 rgb(255 255 255 / 0.85);
 }
 
+/* Sistema e ambiente selecionados, ao lado da marca (o menu pertence a eles). */
+.elo-topo-ambiente {
+    border-left: 1px solid rgb(255 255 255 / 0.2);
+    color: var(--color-base-300);
+    line-height: 1.2;
+    max-width: 16rem;
+}
+
+.elo-topo-ambiente:hover {
+    color: #fff;
+}
+
 /* Campo de busca do cabeçalho: sem a borda clara sobre o fundo escuro. */
 .elo-topo input[type="search"] {
     border-color: transparent;

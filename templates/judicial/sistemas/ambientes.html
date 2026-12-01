@@ -1,6 +1,7 @@
 {% extends "layouts/app.html" %}
 {% load unfold %}
 {% block titulo %}{{ sistema.nome }}{% endblock %}
+{% block menu_do_ambiente %}{% endblock %}
 {% block trilha %}
     {% url 'sistemas:lista' as url_sistemas %}{% include "layouts/_trilha_item.html" with rotulo="Sistemas" url=url_sistemas %}
     {% include "layouts/_trilha_item.html" with rotulo=sistema.nome %}
@@ -50,10 +51,10 @@
     {% if ambientes %}
         <div class="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {% for ambiente in ambientes %}
-                {% url 'sistemas:servicos' sistema.pk ambiente.pk as url_ambiente %}
+                {% url 'sistemas:selecionar_ambiente' sistema.pk ambiente.pk as url_ambiente %}
                 {% component "unfold/components/card.html" with href=url_ambiente title=ambiente.descricao title_icon="dns" %}
                     <div class="flex flex-col gap-3">
-                        <p class="text-subtle">Avisos pendentes e serviços do {{ ambiente.descricao }}.</p>
+                        <p class="text-subtle">Painel, processos e análises do {{ ambiente.descricao }}.</p>
                         {% if ambiente.homologacao or ambiente.pk == ambiente_atual_id or ambiente.pk == padrao.pk %}
                             <div class="flex gap-2">
                                 {% if ambiente.homologacao %}{% include "unfold/helpers/label.html" with text="homologação" type="warning" href="" %}{% endif %}

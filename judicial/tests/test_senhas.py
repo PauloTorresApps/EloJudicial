@@ -61,7 +61,7 @@ class InformarSenhaTests(Base):
         self.assertIsNone(self.hash_em_cache())
 
     def test_volta_para_a_pagina_de_origem_e_ignora_externa(self):
-        origem = reverse('sistemas:servicos', args=[self.eproc.pk, self.eproc.ambientes.first().pk])
+        origem = reverse('sistemas:selecionar_ambiente', args=[self.eproc.pk, self.eproc.ambientes.first().pk])
         self.assertRedirects(self.informar(next=origem), origem, fetch_redirect_response=False)
         resp = self.informar(next='https://malicioso.com/')
         self.assertRedirects(resp, reverse('sistemas:ambientes', args=[self.eproc.pk]), fetch_redirect_response=False)

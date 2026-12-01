@@ -309,12 +309,24 @@ class IdentidadeVisualTests(TestCase):
         self.assertContains(self.client.get(reverse('login')), self.TEMA)
 
     def test_area_logada_usa_o_tema_e_marca_o_item_ativo(self):
+        from judicial.models import SistemaJudicial
+
         get_user_model().objects.create_user('ana', email='ana@exemplo.com', password='x')
         self.client.login(username='ana', password='x')
         resp = self.client.get(reverse('inicio'))
         self.assertContains(resp, self.TEMA)
         self.assertContains(resp, 'class="elo-topo')
-        self.assertContains(resp, f'href="{reverse("inicio")}" class="elo-topo-link', count=1)
+        # Fora de um ambiente, o menu tem só "Sistemas" (a relação completa).
+        self.assertContains(resp, 'class="elo-topo-link', count=1)
+        self.assertNotContains(resp, f'href="{reverse("painel:index")}" class="elo-topo-link')
+        resp = self.client.get(reverse('sistemas:lista'))
+        self.assertContains(resp, f'href="{reverse("sistemas:lista")}" class="elo-topo-link', count=1)
+        self.assertContains(resp, 'aria-current="page"', count=2)
+
+        eproc = SistemaJudicial.objects.get(nome='EPROC TJTO')
+        amb = eproc.ambientes.order_by('ordem').first()
+        resp = self.client.get(reverse('sistemas:selecionar_ambiente', args=[eproc.pk, amb.pk]), follow=True)
+        self.assertContains(resp, f'href="{reverse("painel:index")}" class="elo-topo-link', count=1)
         self.assertContains(resp, 'aria-current="page"', count=2)  # item ativo do menu + página atual da trilha
 
     def test_admin_continua_com_o_tema_padrao(self):
@@ -364,15 +376,22 @@ class TrilhaDeNavegacaoTests(TestCase):
         amb = eproc.ambientes.order_by('ordem').first()
         sistemas = ('Sistemas', reverse('sistemas:lista'))
         sistema = ('EPROC TJTO', reverse('sistemas:ambientes', args=[eproc.pk]))
-        ambiente = (amb.descricao, reverse('sistemas:servicos', args=[eproc.pk, amb.pk]))
+        ambiente = (amb.descricao, reverse('painel:index'))
         inicio = ('Início', '/')
         casos = {
+            reverse('inicio'): [('Início', None)],
             reverse('sistemas:lista'): [inicio, ('Sistemas', None)],
             reverse('sistemas:ambientes', args=[eproc.pk]): [inicio, sistemas, ('EPROC TJTO', None)],
             reverse('sistemas:credencial', args=[eproc.pk]): [inicio, sistemas, sistema, ('Cadastrar usuário', None)],
-            reverse('sistemas:servicos', args=[eproc.pk, amb.pk]): [inicio, sistemas, sistema, (amb.descricao, None)],
+            # Dentro do ambiente, a trilha segue com o sistema e o ambiente (que leva ao Painel).
             reverse('sistemas:processo', args=[eproc.pk, amb.pk, '00012341420248272729']):
-                [inicio, sistemas, sistema, ambiente, ('Processo 0001234-14.2024.8.27.2729', None)],
+                [inicio, sistema, ambiente, ('Processos', reverse('processos:lista')),
+                 ('Processo 0001234-14.2024.8.27.2729', None)],
+            reverse('painel:index'): [inicio, sistema, ambiente, ('Painel', None)],
+            reverse('processos:lista'): [inicio, sistema, ambiente, ('Processos', None)],
+            reverse('ingestao:lotes'): [inicio, sistema, ambiente, ('Análises', None)],
+            # As páginas de escolha não têm o menu do ambiente, mesmo com um ambiente em uso.
+            reverse('sistemas:ambientes', args=[eproc.pk]) + '?depois': [inicio, sistemas, ('EPROC TJTO', None)],
         }
         for url, esperado in casos.items():
             with self.subTest(url=url):

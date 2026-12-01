@@ -28,6 +28,7 @@ CACHE_TABELAS = 24 * 60 * 60  # tabelas de apoio (ex.: competências) mudam rara
 
 class ClienteMNI300(ClienteMNI):
     VERSAO = '3.0'
+    FILTRA_TIPOS_AVISO = True
     NAMESPACE_WSDL = NS_MNI
     PREFIXO_ACAO = NS_MNI
     OPERACAO_DOCUMENTO = 'consultarDocumentosProcesso'
@@ -35,10 +36,18 @@ class ClienteMNI300(ClienteMNI):
     # --- envelopes ---------------------------------------------------------------------------
 
     @staticmethod
-    def envelope_avisos_pendentes(login, senha):
+    def envelope_avisos_pendentes(login, senha, todos_prazos=False, tipos=()):
         env, req = _requisicao('requisicaoConsultarAvisosPendentes', login, senha)
+        # tiposAviso filtra pelo tipo real do aviso (o tipoComunicacao da resposta pode ser outro).
+        # Na <sequence> do XSD, vem antes de outroParametro.
+        for tipo in tipos:
+            SubElement(req, f'{{{NS_SERVICO}}}tiposAviso').text = tipo
         # Pede o movimento que gerou cada aviso, a situação dele e a audiência (outroParametro na resposta).
         SubElement(req, f'{{{NS_SERVICO}}}outroParametro', {'nome': 'informacoesDetalhadas', 'valor': 'true'})
+        # todosPrazos=true traz também os avisos com o prazo já em curso; false, só os que aguardam a ciência.
+        # Vai sempre explícito: ausente, o eproc usa a configuração do usuário de serviço.
+        SubElement(req, f'{{{NS_SERVICO}}}outroParametro',
+                   {'nome': 'todosPrazos', 'valor': 'true' if todos_prazos else 'false'})
         return serializar(env)
 
     @staticmethod

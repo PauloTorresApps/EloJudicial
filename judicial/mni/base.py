@@ -32,6 +32,7 @@ class ClienteMNI(ABC):
     """Cliente de um ambiente (serviço MNI de um tribunal)."""
 
     VERSAO = ''  # ex.: '3.0'
+    FILTRA_TIPOS_AVISO = False  # a requisição de avisos aceita tiposAviso (MNI 3.0)
     NAMESPACE_WSDL = ''  # targetNamespace do WSDL que identifica a versão
     PREFIXO_ACAO = ''  # SOAPAction = PREFIXO_ACAO + nome da operação
     OPERACAO_AVISOS = 'consultarAvisosPendentes'
@@ -47,7 +48,7 @@ class ClienteMNI(ABC):
 
     @staticmethod
     @abstractmethod
-    def envelope_avisos_pendentes(login, senha) -> bytes: ...
+    def envelope_avisos_pendentes(login, senha, todos_prazos=False, tipos=()) -> bytes: ...
 
     @staticmethod
     @abstractmethod
@@ -79,12 +80,15 @@ class ClienteMNI(ABC):
 
     # --- consultas ---------------------------------------------------------------------------
 
-    def consultar_avisos_pendentes(self, login, senha, ao_receber=None) -> ResultadoAvisos:
+    def consultar_avisos_pendentes(self, login, senha, ao_receber=None, todos_prazos=False, tipos=()) -> ResultadoAvisos:
         """ATENÇÃO: o tribunal entrega cada aviso pendente uma única vez — depois desta consulta
         ele não volta mais. Por isso ao_receber(conteudo) recebe a resposta bruta ANTES de ela
         ser interpretada, para que seja guardada mesmo que a interpretação falhe.
         """
-        corpo = self.envelope_avisos_pendentes(login, senha)
+        if tipos and not self.FILTRA_TIPOS_AVISO:
+            # Sem o filtro, o tribunal devolveria todos os avisos como se fossem só daqueles tipos.
+            raise ValueError(f'O MNI {self.VERSAO} não filtra os avisos por tipo.')
+        corpo = self.envelope_avisos_pendentes(login, senha, todos_prazos, tipos)
         try:
             conteudo, _ = self._enviar_bruto(self.OPERACAO_AVISOS, corpo, limite=TAMANHO_MAXIMO_AVISOS)
         except RespostaGrandeDemais as exc:

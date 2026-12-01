@@ -9,6 +9,8 @@ from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
 
+from judicial.tests import sem_consulta_de_urgentes
+
 from judicial import mni, wsdl
 from judicial.models import AvisoPendente, ConsultaAvisos, Credencial, SistemaJudicial
 
@@ -44,9 +46,9 @@ class ClienteMNITests(TestCase):
         p.start()
         self.addCleanup(p.stop)
 
-    def _consultar(self, **kw):
+    def _consultar(self, todos_prazos=False, **kw):
         with mock.patch('urllib.request.urlopen', **kw) as urlopen:
-            resultado = mni.consultar_avisos_pendentes(self.ambiente, '123', 'S3nh@<&>')
+            resultado = mni.consultar_avisos_pendentes(self.ambiente, '123', 'S3nh@<&>', todos_prazos=todos_prazos)
         return resultado, urlopen
 
     def test_requisicao_enviada(self):
@@ -60,6 +62,14 @@ class ClienteMNITests(TestCase):
         self.assertIn('S3nh@&lt;&amp;&gt;', corpo)  # caracteres especiais escapados
         # Pede os detalhes de cada aviso (movimento, situação, audiência), depois do consultante.
         self.assertRegex(corpo, r'</ns\d:consultante><ns\d:outroParametro nome="informacoesDetalhadas" valor="true" />')
+        # Filtro todosPrazos sempre explícito (ausente, o eproc usaria a configuração do usuário de serviço).
+        self.assertRegex(corpo, r'<ns\d:outroParametro nome="todosPrazos" valor="false" />')
+
+    def test_todos_os_prazos(self):
+        _, urlopen = self._consultar(todos_prazos=True, return_value=_Resposta(RESPOSTA_OK))
+        corpo = urlopen.call_args.args[0].data.decode()
+        self.assertRegex(corpo, r'<ns\d:outroParametro nome="todosPrazos" valor="true" />')
+        self.assertNotIn('valor="false"', corpo)
 
     def test_detalhes_de_cada_aviso(self):
         resultado, _ = self._consultar(return_value=_Resposta(RESPOSTA_DETALHADA))
@@ -74,7 +84,7 @@ class ClienteMNITests(TestCase):
         self.assertEqual(audiencia.data_audiencia.isoformat(), '2027-03-29T16:00:00-03:00')
         self.assertEqual(audiencia.audiencia_descricao, 'Audiência designada')
         self.assertEqual(audiencia.situacao_tribunal, '')
-        self.assertEqual(audiencia.prazo_descricao, 'Data certa')
+        self.assertEqual(audiencia.prazo_descricao, '')  # "data certa" não é exibido
 
     def test_interpreta_avisos(self):
         r, _ = self._consultar(return_value=_Resposta(RESPOSTA_OK))
@@ -89,6 +99,25 @@ class ClienteMNITests(TestCase):
         self.assertEqual(antigo.orgao_julgador, '1ª Vara Cível de Palmas')
         self.assertEqual(antigo.prazo_descricao, '15 dias')
         self.assertEqual(antigo.data_disponibilizacao.isoformat(), '2026-11-05T10:30:00-03:00')
+
+    def test_data_final_do_prazo_vem_do_tribunal(self):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+
+        aviso = mni.Aviso(id='1', tipo_codigo='INT', numero_processo='1', tipo_prazo='DATA_CERTA', prazo=60,
+                          data_disponibilizacao=datetime(2026, 11, 26, 20, 50, 55, tzinfo=ZoneInfo('UTC')),
+                          situacao_tribunal='Aberto',
+                          parametros=[('prazo', '60'), ('status', 'Aberto'), ('inicioPrazo', '20261007000000'),
+                                      ('finalPrazo', '20261207235959')])
+        self.assertTrue(aviso.prazo_aberto)
+        brasilia = ZoneInfo('America/Sao_Paulo')
+        self.assertEqual(aviso.inicio_prazo, datetime(2026, 10, 7, 0, 0, 0, tzinfo=brasilia))
+        # A data do tribunal, não a disponibilização + 60 dias (25/01/2027).
+        self.assertEqual(aviso.data_final_prazo, datetime(2026, 12, 7, 23, 59, 59, tzinfo=brasilia))
+        aviso.parametros = [('status', 'Aguardando Abertura')]
+        aviso.situacao_tribunal = 'Aguardando Abertura'
+        self.assertFalse(aviso.prazo_aberto)
+        self.assertIsNone(aviso.data_final_prazo)
 
     def test_falha_de_autenticacao(self):
         r, _ = self._consultar(return_value=_Resposta(RESPOSTA_FALHA_AUTH))
@@ -122,6 +151,7 @@ class TelaAvisosTests(TestCase):
 
     def setUp(self):
         cache.clear()
+        sem_consulta_de_urgentes(self)
         p = mock.patch.object(wsdl, '_baixar', return_value=WSDL)
         p.start()
         self.addCleanup(p.stop)
@@ -129,7 +159,8 @@ class TelaAvisosTests(TestCase):
         self.client.force_login(self.user)
         self.eproc = SistemaJudicial.objects.get(nome='EPROC TJTO')
         self.amb = self.eproc.ambientes.order_by('ordem').first()
-        self.url = reverse('sistemas:avisos', args=[self.eproc.pk, self.amb.pk])
+        self.client.get(reverse('sistemas:selecionar_ambiente', args=[self.eproc.pk, self.amb.pk]))
+        self.url = reverse('painel:avisos')
 
     def _informar_senha(self, senha=SENHA):
         self.client.post(reverse('sistemas:informar_senha', args=[self.eproc.pk]), {'login': '12345678900', 'senha': senha})
@@ -166,7 +197,6 @@ class TelaAvisosTests(TestCase):
         self._informar_senha()
         resp, _ = self._get(RESPOSTA_DETALHADA)
         self.assertContains(resp, '2 avisos pendentes')
-        self.assertContains(resp, 'Intimação de audiência', count=2)
         self.assertContains(resp, 'Evento 52</span> · Intimação Eletrônica - Expedida/Certificada - Audiência')
         self.assertContains(resp, 'Evento 43</span> · Audiência - de Instrução e Julgamento - designada')
         self.assertContains(resp, '20/10/2026 12:00')  # data do movimento
@@ -200,14 +230,15 @@ class TelaAvisosTests(TestCase):
 
     def test_ambiente_de_outro_sistema(self):
         pje = SistemaJudicial.objects.get(nome='PJe')
-        self.assertEqual(self.client.get(reverse('sistemas:avisos', args=[pje.pk, self.amb.pk])).status_code, 404)
+        url = reverse('sistemas:selecionar_ambiente', args=[pje.pk, self.amb.pk])
+        self.assertEqual(self.client.get(url).status_code, 404)
 
     def test_exige_login(self):
         self.client.logout()
         self.assertEqual(self.client.get(self.url).status_code, 302)
 
-    def test_pagina_do_ambiente_dispara_consulta_automatica_quando_ha_senha(self):
-        pagina = reverse('sistemas:servicos', args=[self.eproc.pk, self.amb.pk])
+    def test_painel_dispara_consulta_automatica_quando_ha_senha(self):
+        pagina = reverse('painel:index')
         resp = self.client.get(pagina)
         self.assertNotContains(resp, 'hx-trigger="load"')
         self.assertContains(resp, 'x-data="{ aberto: true }"')
@@ -215,8 +246,8 @@ class TelaAvisosTests(TestCase):
         resp = self.client.get(pagina)
         self.assertContains(resp, f'hx-get="{self.url}"')
         self.assertContains(resp, 'hx-trigger="load"')
-        self.assertContains(resp, 'Consultando avisos pendentes')
-        self.assertContains(resp, 'Conectado como')
+        self.assertContains(resp, 'consultando novos avisos no tribunal')
+        self.assertContains(resp, 'conectado como')
 
 
 class RegistroAvisosTests(TestCase):
@@ -228,6 +259,7 @@ class RegistroAvisosTests(TestCase):
 
     def setUp(self):
         cache.clear()
+        sem_consulta_de_urgentes(self)
         p = mock.patch.object(wsdl, '_baixar', return_value=WSDL)
         p.start()
         self.addCleanup(p.stop)
@@ -235,7 +267,8 @@ class RegistroAvisosTests(TestCase):
         self.client.force_login(self.user)
         self.eproc = SistemaJudicial.objects.get(nome='EPROC TJTO')
         self.amb = self.eproc.ambientes.order_by('ordem').first()
-        self.url = reverse('sistemas:avisos', args=[self.eproc.pk, self.amb.pk])
+        self.client.get(reverse('sistemas:selecionar_ambiente', args=[self.eproc.pk, self.amb.pk]))
+        self.url = reverse('painel:avisos')
         self.client.post(
             reverse('sistemas:informar_senha', args=[self.eproc.pk]), {'login': '12345678900', 'senha': self.SENHA}
         )
@@ -318,7 +351,7 @@ class RegistroAvisosTests(TestCase):
     def test_sem_senha_a_pagina_mostra_os_avisos_guardados(self):
         self.consultar(RESPOSTA_OK)
         self.client.post(reverse('sistemas:esquecer_senha', args=[self.eproc.pk]))
-        resp = self.client.get(reverse('sistemas:servicos', args=[self.eproc.pk, self.amb.pk]))
+        resp = self.client.get(reverse('painel:index'))
         self.assertContains(resp, 'Informe sua senha do EPROC TJTO')
         self.assertContains(resp, '2 avisos pendentes')
         self.assertContains(resp, self.NUMERO_1)
@@ -345,6 +378,7 @@ class ConsultaAutomaticaUmaVezPorSessaoTests(TestCase):
 
     def setUp(self):
         cache.clear()
+        sem_consulta_de_urgentes(self)
         p = mock.patch.object(wsdl, '_baixar', return_value=WSDL)
         p.start()
         self.addCleanup(p.stop)
@@ -359,12 +393,17 @@ class ConsultaAutomaticaUmaVezPorSessaoTests(TestCase):
             reverse('sistemas:informar_senha', args=[self.eproc.pk]), {'login': '12345678900', 'senha': self.SENHA}
         )
 
+    def selecionar(self, ambiente):
+        self.client.get(reverse('sistemas:selecionar_ambiente', args=[self.eproc.pk, ambiente.pk]))
+
     def pagina(self, ambiente):
-        return self.client.get(reverse('sistemas:servicos', args=[self.eproc.pk, ambiente.pk]))
+        self.selecionar(ambiente)
+        return self.client.get(reverse('painel:index'))
 
     def consultar(self, ambiente, resposta=RESPOSTA_OK):
+        self.selecionar(ambiente)
         with mock.patch('urllib.request.urlopen', return_value=_Resposta(resposta)):
-            return self.client.get(reverse('sistemas:avisos', args=[self.eproc.pk, ambiente.pk]))
+            return self.client.get(reverse('painel:avisos'))
 
     def test_primeira_abertura_consulta_automaticamente(self):
         self.assertContains(self.pagina(self.amb1), 'hx-trigger="load"')
@@ -376,12 +415,12 @@ class ConsultaAutomaticaUmaVezPorSessaoTests(TestCase):
         self.assertNotContains(resp, 'hx-trigger="load"')
         self.assertContains(resp, '2 avisos pendentes')
         self.assertContains(resp, 'última consulta em')
-        self.assertContains(resp, 'Consultar novos avisos')
+        self.assertContains(resp, 'Consultar avisos pendentes')
 
     def test_botao_continua_consultando_o_tribunal(self):
         self.consultar(self.amb1)
         with mock.patch('urllib.request.urlopen', return_value=_Resposta(RESPOSTA_SEM_AVISOS)) as urlopen:
-            self.client.get(reverse('sistemas:avisos', args=[self.eproc.pk, self.amb1.pk]))
+            self.client.get(reverse('painel:avisos'))
         urlopen.assert_called_once()
 
     def test_cada_ambiente_tem_a_sua_primeira_consulta(self):
@@ -397,8 +436,9 @@ class ConsultaAutomaticaUmaVezPorSessaoTests(TestCase):
 
     def test_sem_senha_nao_conta_como_consultado(self):
         self.client.post(reverse('sistemas:esquecer_senha', args=[self.eproc.pk]))
+        self.selecionar(self.amb1)
         with mock.patch('urllib.request.urlopen') as urlopen:
-            self.client.get(reverse('sistemas:avisos', args=[self.eproc.pk, self.amb1.pk]))
+            self.client.get(reverse('painel:avisos'))
         urlopen.assert_not_called()
         self.informar_senha()
         self.assertContains(self.pagina(self.amb1), 'hx-trigger="load"')

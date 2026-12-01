@@ -1,0 +1,57 @@
+{% extends "layouts/app.html" %}
+{% load unfold %}
+{% comment %}Painel: página principal do ambiente selecionado, com os processos que têm avisos pendentes.{% endcomment %}
+{% block titulo %}Painel · {{ sistema.nome }} · {{ ambiente.descricao }}{% endblock %}
+{% block trilha %}
+    {% include "layouts/_trilha_item.html" with rotulo="Painel" %}
+{% endblock %}
+{% block content %}
+    <div class="flex flex-col gap-4 mb-6 md:flex-row md:items-center md:justify-between">
+        <div>
+            <h1 class="flex flex-wrap font-semibold gap-2 items-center text-2xl text-important tracking-tight">
+                Painel
+                {% if padrao and padrao.pk == ambiente.pk %}{% include "unfold/helpers/label.html" with text="ambiente padrão" type="primary" href="" %}{% endif %}
+            </h1>
+            <p class="mt-1 text-subtle">
+                {{ sistema.nome }} · {{ ambiente.descricao }}
+                · {% if senha_ok %}conectado como <strong class="text-important">{{ credencial.login }}</strong>{% else %}acesso não iniciado{% endif %}
+            </p>
+        </div>
+        <div class="flex flex-wrap gap-3">
+            {% if padrao and padrao.pk == ambiente.pk %}
+                <form method="post" action="{% url 'sistemas:remover_padrao' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.path }}">
+                    {% component "unfold/components/button.html" with submit=1 variant="default" icon="star" title="Este é o seu ambiente padrão. Clique para remover." %}Padrão · remover{% endcomponent %}
+                </form>
+            {% else %}
+                <form method="post" action="{% url 'sistemas:definir_padrao' sistema.pk ambiente.pk %}">
+                    {% csrf_token %}
+                    {% component "unfold/components/button.html" with submit=1 variant="default" icon="star" title="Abrir o Painel deste ambiente automaticamente ao entrar no EloJudicial" %}Definir como padrão{% endcomponent %}
+                </form>
+            {% endif %}
+            {% if senha_ok %}
+                <form method="post" action="{% url 'sistemas:esquecer_senha' sistema.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{% url 'inicio' %}">
+                    {% component "unfold/components/button.html" with submit=1 variant="default" icon="lock" title="Descarta a senha deste sistema; ela será pedida no próximo acesso." %}Encerrar acesso{% endcomponent %}
+                </form>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="flex flex-col gap-2 mb-3 sm:flex-row sm:items-center sm:justify-between">
+        <h2 class="font-semibold text-important text-lg">Processos com avisos pendentes</h2>
+        {# Filtro da consulta ao tribunal (outroParametro todosPrazos, MNI 3.0): vai junto com as consultas abaixo. #}
+        <label class="flex gap-2 items-center text-important text-sm whitespace-nowrap"
+               title="Ligado: consulta também os avisos com o prazo já em curso (todosPrazos=true). Desligado: só os que aguardam a ciência (todosPrazos=false). Vale para o MNI 3.0 (eproc).">
+            <input type="checkbox" id="todos-prazos" name="todos_prazos" value="true" class="elo-switch" {% if todos_prazos %}checked{% endif %}>
+            Todos os prazos
+        </label>
+    </div>
+    {% url 'painel:avisos' as url_dados %}
+    <div id="avisos-processos" {% if consultar_agora %}hx-get="{{ url_dados }}" hx-trigger="load" hx-swap="innerHTML" hx-include="#todos-prazos"{% endif %}>
+        {# Os avisos guardados aparecem na hora; na 1ª abertura da sessão, a consulta ao tribunal os atualiza em seguida. #}
+        {% include "judicial/processos/_avisos_por_tipo.html" with consultando=consultar_agora %}
+    </div>
+{% endblock %}

@@ -310,5 +310,5 @@ erDiagram
 
 O **texto do arquivo inteiro** não é guardado à parte: é montado na hora, juntando o texto das
 páginas em ordem, separadas por uma linha em branco (`ArquivoIngerido.texto`). A tela do lote
-entrega o original (`/ingestao/arquivos/<id>/`) e o texto (`/ingestao/arquivos/<id>/texto/`),
+entrega o original (`/analises/arquivos/<id>/`) e o texto (`/analises/arquivos/<id>/texto/`),
 sempre só para o dono do lote ([0009](0009-arquivos-pertencem-ao-usuario.md)).

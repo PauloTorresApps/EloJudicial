@@ -21,10 +21,28 @@ from .v222 import ClienteMNI222
 from .v300 import ClienteMNI300
 from .versoes import cliente
 
+URGENTE = 'URG'  # tipo de comunicação "Urgente"
 
-def consultar_avisos_pendentes(ambiente, login, senha, ao_receber=None) -> ResultadoAvisos:
-    """O tribunal entrega cada aviso uma única vez: veja ClienteMNI.consultar_avisos_pendentes."""
-    return cliente(ambiente).consultar_avisos_pendentes(login, senha, ao_receber=ao_receber)
+
+def consultar_avisos_pendentes(ambiente, login, senha, ao_receber=None, todos_prazos=False) -> ResultadoAvisos:
+    """O tribunal entrega cada aviso uma única vez: veja ClienteMNI.consultar_avisos_pendentes.
+
+    todos_prazos (só MNI 3.0): inclui os avisos cujo prazo já começou a correr.
+    """
+    return cliente(ambiente).consultar_avisos_pendentes(login, senha, ao_receber=ao_receber, todos_prazos=todos_prazos)
+
+
+def consultar_avisos_urgentes(ambiente, login, senha, ao_receber=None, todos_prazos=False) -> ResultadoAvisos | None:
+    """Só os avisos urgentes (tiposAviso=URG), a única forma segura de reconhecê-los: no MNI 3.0 o
+    tipoComunicacao da resposta vem do evento (ex.: IDC) e não do tipo real do aviso.
+
+    None quando a versão do MNI do ambiente não tem o filtro (2.2.2).
+    """
+    c = cliente(ambiente)
+    if not c.FILTRA_TIPOS_AVISO:
+        return None
+    return c.consultar_avisos_pendentes(login, senha, ao_receber=ao_receber, todos_prazos=todos_prazos,
+                                        tipos=(URGENTE,))
 
 
 def consultar_processo(ambiente, login, senha, numero, conjuntos=TODOS_OS_CONJUNTOS) -> ResultadoProcesso:

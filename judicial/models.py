@@ -177,6 +177,11 @@ class Preferencia(models.Model):
         verbose_name='ambiente padrão',
         help_text='Ambiente aberto automaticamente quando o usuário entra no EloJudicial.',
     )
+    avisos_todos_prazos = models.BooleanField(
+        'avisos de todos os prazos', default=False,
+        help_text='Na consulta de avisos pendentes (MNI 3.0), traz também os avisos com o prazo já em curso '
+                  '(parâmetro todosPrazos). Desligado, só os que aguardam a ciência.',
+    )
     atualizado_em = models.DateTimeField('atualizado em', auto_now=True)
 
     class Meta:
@@ -202,6 +207,10 @@ class ConsultaAvisos(models.Model):
     login = models.CharField('usuário no sistema', max_length=150)
     realizada_em = models.DateTimeField('realizada em', auto_now_add=True)
     resposta = models.BinaryField('resposta do tribunal (XML)')
+    tipos_aviso = models.CharField(
+        'tipos de aviso pedidos', max_length=50, blank=True,
+        help_text='Filtro tiposAviso da consulta (ex.: URG, só os urgentes). Vazio: todos os avisos.',
+    )
     sucesso = models.BooleanField('sucesso', null=True, help_text='Vazio: a resposta não pôde ser interpretada.')
     mensagens = models.TextField('mensagens do tribunal', blank=True)
     total_avisos = models.PositiveIntegerField('avisos recebidos', default=0)
@@ -263,6 +272,11 @@ class AvisoPendente(DescricaoAviso, models.Model):
     pendente = models.BooleanField(
         'pendente', default=True, db_index=True,
         help_text='Ainda não tratado (o teor da comunicação não foi consultado).',
+    )
+    urgente = models.BooleanField(
+        'urgente', default=False,
+        help_text='Veio na consulta só de urgentes (tiposAviso=URG) ou com o tipo URG. O tipo do aviso '
+                  'não basta: no MNI 3.0 ele vem do evento e pode ser outro (ex.: IDC).',
     )
     recebido_em = models.DateTimeField('recebido em', auto_now_add=True)
     atualizado_em = models.DateTimeField('atualizado em', auto_now=True)

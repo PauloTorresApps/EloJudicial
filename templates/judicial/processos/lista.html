@@ -7,7 +7,7 @@
 {% block content %}
     <div class="mb-6">
         <h1 class="font-semibold text-2xl text-important tracking-tight">Processos</h1>
-        <p class="mt-1 text-subtle">Processos que você consultou ou que chegaram pelos seus avisos pendentes. Só você vê os seus processos.</p>
+        <p class="mt-1 text-subtle">Processos deste ambiente que você consultou ou que chegaram pelos seus avisos pendentes. Só você vê os seus processos.</p>
     </div>
 
     {% if pagina.paginator.count or filtrando %}
@@ -17,15 +17,6 @@
                 <input type="search" name="q" value="{{ busca }}" placeholder="Número do processo, nome da parte ou classe" aria-label="Pesquisar processos"
                        class="bg-white border border-base-200 font-medium min-w-20 pl-9 placeholder-base-400 pr-3 py-2 rounded-default shadow-xs text-font-default-light text-sm w-full focus:-outline-offset-2 focus:outline-2 focus:outline-primary-600 dark:bg-base-900 dark:border-base-700 dark:scheme-dark dark:text-font-default-dark">
             </div>
-            {% if ambientes|length > 1 %}
-                <select name="ambiente" aria-label="Ambiente"
-                        class="bg-white border border-base-200 font-medium px-3 py-2 rounded-default shadow-xs text-font-default-light text-sm focus:-outline-offset-2 focus:outline-2 focus:outline-primary-600 dark:bg-base-900 dark:border-base-700 dark:scheme-dark dark:text-font-default-dark">
-                    <option value="">Todos os ambientes</option>
-                    {% for amb in ambientes %}
-                        <option value="{{ amb.pk }}" {% if ambiente_pk == amb.pk|stringformat:"d" %}selected{% endif %}>{{ amb.sistema.nome }} · {{ amb.descricao }}</option>
-                    {% endfor %}
-                </select>
-            {% endif %}
             <label class="flex gap-2 items-center text-important text-sm whitespace-nowrap">
                 <input type="checkbox" name="origem" value="avisos" {% if so_avisos %}checked{% endif %} class="elo-switch">
                 Só os que ainda não foram abertos
@@ -48,7 +39,6 @@
                             <th class="border-b border-base-200 font-semibold px-4 py-2 text-left whitespace-nowrap dark:border-base-800">Processo</th>
                             <th class="border-b border-base-200 font-semibold px-3 py-2 text-left dark:border-base-800">Partes</th>
                             <th class="border-b border-base-200 font-semibold px-3 py-2 text-left dark:border-base-800">Órgão julgador</th>
-                            <th class="border-b border-base-200 font-semibold px-3 py-2 text-left whitespace-nowrap dark:border-base-800">Sistema</th>
                             <th class="border-b border-base-200 font-semibold px-4 py-2 text-left whitespace-nowrap dark:border-base-800">Atualizado em</th>
                         </tr>
                     </thead>
@@ -59,6 +49,7 @@
                                     <a href="{% url 'sistemas:processo' p.ambiente.sistema_id p.ambiente_id p.numero %}" class="font-semibold tabular-nums text-primary-600 whitespace-nowrap hover:text-primary-700 dark:text-primary-500">{{ p.numero_formatado }}</a>
                                     <div class="text-subtle text-xs" {% if p.classe_codigo %}title="Código {{ p.classe_codigo }}"{% endif %}>{{ p.classe_descricao|default:p.classe_codigo|default:"" }}</div>
                                     <div class="flex flex-wrap gap-1 mt-1">
+                                        {% if p.avisos_urgentes %}{% include "unfold/helpers/label.html" with text="urgente" type="danger" icon="priority_high" href="" %}{% endif %}
                                         {% if not p.cabecalho_sincronizado_em %}{% include "unfold/helpers/label.html" with text="ainda não aberto" type="warning" href="" %}{% endif %}
                                         {% if p.rotulo_avisos %}{% include "unfold/helpers/label.html" with text=p.rotulo_avisos type="info" href="" %}{% endif %}
                                         {% if p.nivel_sigilo %}{% include "unfold/helpers/label.html" with text="sigilo" type="warning" href="" %}{% endif %}
@@ -76,7 +67,6 @@
                                     {{ p.orgao_julgador_nome|default:"—" }}
                                     {% if p.situacao %}<div class="text-subtle text-xs">{{ p.situacao }}</div>{% endif %}
                                 </td>
-                                <td class="align-top border-b border-base-200 px-3 py-2 dark:border-base-800">{{ p.ambiente.sistema.nome }} · {{ p.ambiente.descricao }}</td>
                                 <td class="align-top border-b border-base-200 px-4 py-2 tabular-nums whitespace-nowrap dark:border-base-800">{{ p.atualizado_em|date:"d/m/Y H:i" }}</td>
                             </tr>
                         {% endfor %}

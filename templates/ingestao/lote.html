@@ -1,14 +1,14 @@
 {% extends "layouts/app.html" %}
 {% load unfold %}
-{% block titulo %}Ingestão #{{ lote.pk }} · Processo {{ lote.numero_formatado }}{% endblock %}
+{% block titulo %}Análise #{{ lote.pk }} · Processo {{ lote.numero_formatado }}{% endblock %}
 {% block trilha %}
-    {% url 'ingestao:lotes' as url_lotes %}{% include "layouts/_trilha_item.html" with rotulo="Ingestões" url=url_lotes %}
+    {% url 'ingestao:lotes' as url_lotes %}{% include "layouts/_trilha_item.html" with rotulo="Análises" url=url_lotes %}
     {% with pk_texto=lote.pk|stringformat:"s" %}{% include "layouts/_trilha_item.html" with rotulo="Lote #"|add:pk_texto %}{% endwith %}
 {% endblock %}
 {% block content %}
     <div class="flex flex-col gap-4 mb-6 md:flex-row md:items-center justify-between">
         <div>
-            <h1 class="font-semibold text-2xl text-important tracking-tight">Ingestão · Processo {{ lote.numero_formatado }}</h1>
+            <h1 class="font-semibold text-2xl text-important tracking-tight">Análise · Processo {{ lote.numero_formatado }}</h1>
             <p class="mt-1 text-subtle">
                 {{ sistema.nome }} · {{ lote.ambiente.descricao }} · como <strong class="text-important">{{ lote.login }}</strong> · {{ lote.criado_em|date:"d/m/Y H:i" }}
             </p>

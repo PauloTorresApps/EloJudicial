@@ -1,8 +1,10 @@
 from django.contrib import admin
+from django.utils.functional import SimpleLazyObject
 
 from unfold.widgets import BASE_CLASSES
 
 from judicial.views_processos import SESSAO_BUSCA
+from judicial.views_sistemas import ambiente_de_trabalho
 
 from .forms import INPUT_CLASSES
 
@@ -24,4 +26,6 @@ def unfold(request):
         'classes_input': INPUT_CLASSES,
         'classes_input_base': CLASSES_INPUT_BASE,
         'numero_busca': numero_busca,  # número inválido digitado na barra (para correção)
+        # Ambiente selecionado: o menu do topo pertence a ele. Só consulta o banco se a página o usar.
+        'ambiente_atual': SimpleLazyObject(lambda: ambiente_de_trabalho(request) if request.user.is_authenticated else None),
     }

@@ -1,5 +1,8 @@
 {% load unfold %}
-{% comment %}Processos de um grupo de avisos, com os avisos daquele tipo. Parâmetros: grupo, ambiente, sistema, novos.{% endcomment %}
+{% comment %}
+Processos de um grupo de avisos. Parâmetros: grupo, ambiente, sistema, novos e mostrar_tipo (no bloco dos
+urgentes, que junta tipos diferentes: mostra o tipo de cada aviso em vez da etiqueta "urgente").
+{% endcomment %}
 <div class="overflow-x-auto">
     <table class="border-separate border-spacing-none w-full">
         <thead class="text-important">
@@ -37,14 +40,23 @@
                         {% endif %}
                         <td class="align-top border-b border-base-200 px-3 py-2 dark:border-base-800">
                             <div class="flex flex-wrap gap-1 items-center">
+                                {% if mostrar_tipo %}{% include "unfold/helpers/label.html" with text=aviso.tipo type="primary" href="" %}
+                                {% elif aviso.urgente %}{% include "unfold/helpers/label.html" with text="urgente" type="danger" icon="priority_high" href="" %}{% endif %}
                                 {% if aviso.pk in novos %}{% include "unfold/helpers/label.html" with text="novo" type="success" href="" %}{% endif %}
                                 <span class="font-medium text-important">{% if aviso.evento %}<span class="whitespace-nowrap">Evento {{ aviso.evento }}</span>{% if aviso.movimento %} · {% endif %}{% endif %}{{ aviso.movimento|default:aviso.tipo }}</span>
                             </div>
+                            {% if aviso.data_movimento %}<div class="text-subtle text-xs" title="Data do movimento">{{ aviso.data_movimento|date:"d/m/Y H:i" }}</div>{% endif %}
+                            {% if aviso.rito %}<div class="text-subtle text-xs">Rito {{ aviso.rito|lower }}</div>{% endif %}
                             {% if aviso.situacao_tribunal %}<div class="text-subtle text-xs" title="Situação do aviso no tribunal">{{ aviso.situacao_tribunal }}</div>{% endif %}
                         </td>
                         <td class="align-top border-b border-base-200 px-4 py-2 whitespace-nowrap dark:border-base-800">
                             <div class="font-medium text-important">{{ aviso.data_disponibilizacao|date:"d/m/Y H:i"|default:"—" }}</div>
-                            <div class="text-subtle text-xs">Prazo: {{ aviso.prazo_descricao }}</div>
+                            {% if aviso.prazo_aberto and aviso.data_final_prazo %}
+                                {# Prazo em curso: a data final calculada pelo tribunal (finalPrazo), no lugar da quantidade. #}
+                                <div class="font-medium text-important text-xs" title="Prazo final informado pelo tribunal{% if aviso.inicio_prazo %} · início em {{ aviso.inicio_prazo|date:'d/m/Y' }}{% endif %}">Prazo: {{ aviso.data_final_prazo|date:"d/m/Y" }}</div>
+                            {% elif aviso.prazo_descricao %}
+                                <div class="text-subtle text-xs">Prazo: {{ aviso.prazo_descricao }}</div>
+                            {% endif %}
                             {% if aviso.data_audiencia %}
                                 <div class="flex font-semibold gap-1 items-center mt-1 text-orange-700 text-xs dark:text-orange-400">
                                     <span class="material-symbols-outlined text-sm">event</span>{{ aviso.audiencia_descricao }}: {{ aviso.data_audiencia|date:"d/m/Y H:i" }}

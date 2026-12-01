@@ -46,8 +46,11 @@ class IsolamentoTests(TestCase):
             reverse('sistemas:lista'),
             reverse('sistemas:ambientes', args=[self.eproc.pk]),
             reverse('sistemas:credencial', args=[self.eproc.pk]),
-            reverse('sistemas:servicos', args=args),
-            reverse('sistemas:avisos', args=args),
+            reverse('sistemas:selecionar_ambiente', args=args),  # daqui em diante, com o ambiente escolhido
+            reverse('painel:index'),
+            reverse('painel:avisos'),
+            reverse('processos:lista'),
+            reverse('ingestao:lotes'),
             reverse('sistemas:processo', args=[*args, '00012341420248272729']),
             reverse('sistemas:processo_dados', args=[*args, '00012341420248272729']),
         ]
@@ -55,7 +58,7 @@ class IsolamentoTests(TestCase):
     def test_nenhuma_pagina_mostra_o_login_de_outro_usuario(self):
         for url in self.urls_do_eproc():
             with self.subTest(url=url):
-                self.assertNotContains(self.client.get(url), LOGIN_BETO)
+                self.assertNotContains(self.client.get(url, follow=True), LOGIN_BETO)
 
     def test_inicio_mostra_somente_os_sistemas_do_proprio_usuario(self):
         resp = self.client.get(reverse('inicio'))
@@ -76,23 +79,25 @@ class IsolamentoTests(TestCase):
 
     def test_consultas_ao_tribunal_nunca_usam_dados_de_outro_usuario(self):
         args = [self.eproc.pk, self.amb.pk]
-        with mock.patch.object(mni, 'consultar_avisos_pendentes', side_effect=mni.ErroMNI('x')) as avisos, \
+        with mock.patch.object(mni, 'consultar_avisos_urgentes', return_value=None) as urgentes, \
+                mock.patch.object(mni, 'consultar_avisos_pendentes', side_effect=mni.ErroMNI('x')) as avisos, \
                 mock.patch.object(mni, 'consultar_processo', side_effect=mni.ErroMNI('x')) as processo, \
                 mock.patch.object(mni, 'consultar_documento', side_effect=mni.ErroMNI('x')) as documento:
             # Sem credencial própria: nada é enviado ao tribunal.
-            self.client.get(reverse('sistemas:avisos', args=args))
+            self.client.get(reverse('sistemas:selecionar_ambiente', args=args))
+            self.client.get(reverse('painel:avisos'))
             self.client.get(reverse('sistemas:processo_dados', args=[*args, '00012341420248272729']))
             self.client.get(reverse('sistemas:documento', args=[*args, '00012341420248272729', '1']))
-            self.assertFalse(avisos.called or processo.called or documento.called)
+            self.assertFalse(urgentes.called or avisos.called or processo.called or documento.called)
 
             # Com credencial e senha próprias: vão só os dados da Ana.
             self.client.post(
                 reverse('sistemas:informar_senha', args=[self.eproc.pk]), {'login': 'ana', 'senha': SENHA_ANA}
             )
-            self.client.get(reverse('sistemas:avisos', args=args))
+            self.client.get(reverse('painel:avisos'))
             self.client.get(reverse('sistemas:processo_dados', args=[*args, '00012341420248272729']))
             self.client.get(reverse('sistemas:documento', args=[*args, '00012341420248272729', '1']))
-        for chamada in (avisos, processo, documento):
+        for chamada in (urgentes, avisos, processo, documento):
             _, login, senha_hash, *_ = chamada.call_args.args
             self.assertEqual((login, senha_hash), ('ana', senhas.gerar_hash(SENHA_ANA)))
 
@@ -124,13 +129,14 @@ class IsolamentoTests(TestCase):
             id_aviso='1', tipo_codigo='CIT', numero_processo='00099993720258272729', destinatario='DESTINATARIO DO BETO',
         )
         args = [self.eproc.pk, self.amb.pk]
-        for url in (reverse('sistemas:servicos', args=args), reverse('sistemas:avisos', args=args)):
+        self.client.get(reverse('sistemas:selecionar_ambiente', args=args))
+        for url in (reverse('painel:index'), reverse('painel:avisos')):
             with self.subTest(url=url):
                 resp = self.client.get(url)
                 self.assertNotContains(resp, 'DESTINATARIO DO BETO')
                 self.assertNotContains(resp, '0009999-37.2025.8.27.2729')
         with mock.patch.object(mni, 'consultar_avisos_pendentes', side_effect=mni.ErroMNI('x')):
-            self.assertContains(self.cliente_beto.get(reverse('sistemas:avisos', args=args)), 'DESTINATARIO DO BETO')
+            self.assertContains(self.cliente_beto.get(reverse('painel:avisos')), 'DESTINATARIO DO BETO')
 
     def test_paginas_de_usuario_logado_nao_ficam_em_cache(self):
         for url in self.urls_do_eproc():

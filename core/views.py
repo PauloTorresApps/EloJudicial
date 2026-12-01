@@ -16,7 +16,8 @@ from .tokens import ativacao_token
 
 def inicio(request):
     # Acesso restrito a usuários logados via LoginRequiredMiddleware.
-    # Somente os sistemas em que o próprio usuário já cadastrou o seu login.
+    # Página inicial: somente os sistemas em que o próprio usuário já cadastrou o seu login.
+    # A relação completa fica no item "Sistemas" do menu.
     return render(request, 'core/inicio.html', contexto_sistemas(request, somente_com_credencial=True))
 
 

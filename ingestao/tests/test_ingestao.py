@@ -319,7 +319,21 @@ class IngestaoTests(ArmazenamentoTemporario, Base):
         for nome, pk in (('lote', arquivo.lote_id), ('andamento', arquivo.lote_id), ('original', arquivo.pk), ('texto', arquivo.pk)):
             self.assertEqual(self.client.get(reverse(f'ingestao:{nome}', args=[pk])).status_code, 404, nome)
         self.assertEqual(self.client.post(reverse('ingestao:retomar', args=[arquivo.lote_id])).status_code, 404)
+        self.client.get(reverse('sistemas:selecionar_ambiente', args=[self.eproc.pk, self.amb1.pk]))
         self.assertNotContains(self.client.get(reverse('ingestao:lotes')), f'#{arquivo.lote_id}')
+
+    def test_analises_mostram_so_os_lotes_do_ambiente_escolhido(self):
+        self.exibir_processo()
+        self.ingerir(['d1'])
+        lote = ArquivoIngerido.objects.get().lote
+        self.assertRedirects(self.client.get(reverse('ingestao:lotes')), reverse('inicio'))  # nenhum ambiente escolhido
+        self.client.get(reverse('sistemas:selecionar_ambiente', args=[self.eproc.pk, self.amb1.pk]))
+        self.assertContains(self.client.get(reverse('ingestao:lotes')), f'#{lote.pk}')
+        self.client.get(reverse('sistemas:selecionar_ambiente', args=[self.eproc.pk, self.amb2.pk]))
+        self.assertNotContains(self.client.get(reverse('ingestao:lotes')), f'#{lote.pk}')
+        # Abrir o lote leva o menu para o ambiente dele.
+        self.client.get(reverse('ingestao:lote', args=[lote.pk]))
+        self.assertEqual(self.client.session['ambiente_id'], self.amb1.pk)
 
     def test_apagar_o_lote_apaga_os_arquivos(self):
         self.exibir_processo()
@@ -575,6 +589,7 @@ class OcrTests(ArmazenamentoTemporario, Base):
         self.assertContains(andamento, '1 reconhecendo texto')
         self.assertNotContains(andamento, 'na fila</span>')  # não está mais na fila de download
         self.assertNotIn('HX-Refresh', andamento)
+        self.client.get(reverse('sistemas:selecionar_ambiente', args=[self.eproc.pk, self.amb1.pk]))
         self.assertContains(self.client.get(reverse('ingestao:lotes')), 'reconhecendo texto')
 
         with mock.patch('ingestao.tasks.mni.consultar_documentos') as consultar:  # mensagem repetida do download

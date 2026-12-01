@@ -98,7 +98,7 @@ class TelasSistemasTests(TestCase):
         self.amb1, self.amb2 = self.eproc.ambientes.order_by('ordem')[:2]
 
     def _servicos(self, ambiente, **kwargs):
-        return reverse('sistemas:servicos', args=[ambiente.sistema_id, ambiente.pk])
+        return reverse('sistemas:selecionar_ambiente', args=[ambiente.sistema_id, ambiente.pk])
 
     def test_exige_login(self):
         self.client.logout()
@@ -135,8 +135,9 @@ class TelasSistemasTests(TestCase):
         self.assertContains(resp, 'Informe sua senha para acessar os serviços')
         self.assertEqual(self.client.get(self._servicos(self.amb2)).status_code, 404)
 
-    def test_pagina_do_ambiente_guarda_sessao_e_nao_mostra_urls(self):
-        resp = self.client.get(self._servicos(self.amb1))
+    def test_escolher_o_ambiente_guarda_sessao_abre_o_painel_e_nao_mostra_urls(self):
+        resp = self.client.get(self._servicos(self.amb1), follow=True)
+        self.assertRedirects(resp, reverse('painel:index'))
         self.assertContains(resp, 'EPROC TJTO · 1º Grau')
         for texto in ('http://', 'https://', 'wsdl', 'eproc1g-ws'):
             self.assertNotContains(resp, texto)
@@ -146,9 +147,9 @@ class TelasSistemasTests(TestCase):
         for texto in ('http://', 'https://', 'wsdl', 'eproc1g-ws', 'eproc2g-ws'):
             self.assertNotContains(resp, texto)
 
-    def test_pagina_do_ambiente_nao_lista_operacoes_nem_chama_o_tribunal(self):
+    def test_painel_nao_lista_operacoes_nem_chama_o_tribunal(self):
         with mock.patch.object(wsdl, '_baixar') as baixar:
-            resp = self.client.get(self._servicos(self.amb1))
+            resp = self.client.get(self._servicos(self.amb1), follow=True)
         baixar.assert_not_called()
         self.assertNotContains(resp, 'consultarDocumentosProcesso')
         self.assertNotContains(resp, 'Entregar petição')
@@ -159,7 +160,7 @@ class TelasSistemasTests(TestCase):
         resp = self.client.get(reverse('sistemas:ambientes', args=[self.eproc.pk]))
         self.assertContains(resp, self._servicos(hmlg))
         self.assertContains(resp, 'homologação')
-        self.assertEqual(self.client.get(self._servicos(hmlg)).status_code, 200)
+        self.assertRedirects(self.client.get(self._servicos(hmlg)), reverse('painel:index'))
 
     @override_settings(PRODUCAO=True)
     def test_em_producao_oculta_homologacao(self):
@@ -173,7 +174,7 @@ class TelasSistemasTests(TestCase):
 
     def test_ambiente_de_outro_sistema_da_404(self):
         pje = SistemaJudicial.objects.get(nome='PJe')
-        url = reverse('sistemas:servicos', args=[pje.pk, self.amb1.pk])
+        url = reverse('sistemas:selecionar_ambiente', args=[pje.pk, self.amb1.pk])
         self.assertEqual(self.client.get(url).status_code, 404)
 
 

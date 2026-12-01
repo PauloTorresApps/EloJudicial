@@ -6,9 +6,7 @@
     <script src="{% static 'judicial/eventos.js' %}"></script>
 {% endblock %}
 {% block trilha %}
-    {% url 'sistemas:lista' as url_sistemas %}{% include "layouts/_trilha_item.html" with rotulo="Sistemas" url=url_sistemas %}
-    {% url 'sistemas:ambientes' sistema.pk as url_sistema %}{% include "layouts/_trilha_item.html" with rotulo=sistema.nome url=url_sistema %}
-    {% url 'sistemas:servicos' sistema.pk ambiente.pk as url_ambiente %}{% include "layouts/_trilha_item.html" with rotulo=ambiente.descricao url=url_ambiente %}
+    {% url 'processos:lista' as url_processos %}{% include "layouts/_trilha_item.html" with rotulo="Processos" url=url_processos %}
     {% include "layouts/_trilha_item.html" with rotulo="Processo "|add:numero_formatado %}
 {% endblock %}
 {% block content %}
@@ -28,8 +26,8 @@
                     class="bg-white border border-base-200 cursor-pointer flex font-medium gap-1 items-center px-3 py-2 rounded-default shadow-xs text-important hover:bg-base-100/80 dark:bg-transparent dark:border-base-700 dark:hover:bg-base-800/80">
                 <span class="material-symbols-outlined">print</span> Imprimir
             </button>
-            {% url 'sistemas:servicos' sistema.pk ambiente.pk as url_ambiente %}
-            {% component "unfold/components/button.html" with href=url_ambiente variant="default" icon="arrow_back" %}Voltar{% endcomponent %}
+            {% url 'painel:index' as url_painel %}
+            {% component "unfold/components/button.html" with href=url_painel variant="default" icon="arrow_back" %}Painel{% endcomponent %}
         </div>
     </div>
 

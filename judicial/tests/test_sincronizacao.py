@@ -14,6 +14,7 @@ from judicial import models_processos as m
 from judicial.models import SistemaJudicial
 from judicial.tasks import capturar_hashes
 
+from . import sem_consulta_de_urgentes
 from .test_avisos import RESPOSTA_FALHA_AUTH, WSDL, _Resposta
 
 DADOS = Path(__file__).parent / 'dados'
@@ -394,6 +395,10 @@ AVISOS_2_2_2 = (DADOS / 'avisos_222.xml').read_bytes()
 class EntradaPelosAvisosTests(Base):
     """Os processos dos avisos pendentes entram com um registro leve, sem requisição a mais."""
 
+    def setUp(self):
+        super().setUp()
+        sem_consulta_de_urgentes(self)
+
     def receber_avisos(self, tribunal):
         from judicial import avisos
 
@@ -464,8 +469,13 @@ class EntradaPelosAvisosTests(Base):
 
 
 class ListaDeProcessosTests(Base):
-    def lista(self, **params):
+    def lista(self, ambiente=None, **params):
+        ambiente = ambiente or self.amb
+        self.client.get(reverse('sistemas:selecionar_ambiente', args=[ambiente.sistema_id, ambiente.pk]))
         return self.client.get(reverse('processos:lista'), params)
+
+    def test_sem_ambiente_escolhido_leva_aos_sistemas(self):
+        self.assertRedirects(self.client.get(reverse('processos:lista')), reverse('inicio'))
 
     def test_sem_processos(self):
         resp = self.lista()
@@ -507,11 +517,11 @@ class ListaDeProcessosTests(Base):
         self.sincronizado()
         self.assertContains(self.lista(origem='avisos'), 'Nenhum processo encontrado')
 
-    def test_filtro_por_ambiente(self):
+    def test_so_os_processos_do_ambiente_escolhido(self):
         self.sincronizado()
         outro_ambiente = self.eproc.ambientes.order_by('ordem')[1]
-        self.assertContains(self.lista(ambiente=self.amb.pk), '0001234-14.2024.8.27.2729')
-        self.assertContains(self.lista(ambiente=outro_ambiente.pk), 'Nenhum processo encontrado')
+        self.assertContains(self.lista(), '0001234-14.2024.8.27.2729')
+        self.assertContains(self.lista(ambiente=outro_ambiente), 'Nenhum processo ainda')
 
     def test_paginacao(self):
         self.sincronizado()

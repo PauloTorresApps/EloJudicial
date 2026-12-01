@@ -1,6 +1,7 @@
 {% extends "layouts/app.html" %}
 {% load unfold %}
 {% block titulo %}Remover usuário · {{ sistema.nome }}{% endblock %}
+{% block menu_do_ambiente %}{% endblock %}
 {% block trilha %}
     {% url 'sistemas:lista' as url_sistemas %}{% include "layouts/_trilha_item.html" with rotulo="Sistemas" url=url_sistemas %}
     {% url 'sistemas:ambientes' sistema.pk as url_sistema %}{% include "layouts/_trilha_item.html" with rotulo=sistema.nome url=url_sistema %}

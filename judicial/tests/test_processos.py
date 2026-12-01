@@ -203,13 +203,15 @@ class BuscaNaBarraTests(Base):
     def buscar(self, numero, **extra):
         return self.client.get(reverse('sistemas:buscar_processo'), {'numero': numero}, **extra)
 
-    def test_campo_aparece_na_barra_do_topo(self):
-        resp = self.client.get(reverse('inicio'))
+    def test_campo_aparece_na_barra_do_topo_so_dentro_do_ambiente(self):
+        self.assertNotContains(self.client.get(reverse('inicio')), 'name="numero"')
+        self.client.get(reverse('sistemas:selecionar_ambiente', args=[self.eproc.pk, self.amb1.pk]))
+        resp = self.client.get(reverse('painel:index'))
         self.assertContains(resp, f'action="{reverse("sistemas:buscar_processo")}"')
         self.assertContains(resp, 'name="numero"')
 
     def test_usa_o_ambiente_em_uso(self):
-        self.client.get(reverse('sistemas:servicos', args=[self.eproc.pk, self.amb2.pk]))
+        self.client.get(reverse('sistemas:selecionar_ambiente', args=[self.eproc.pk, self.amb2.pk]))
         self.assertRedirects(self.buscar(NUMERO_FORMATADO), self.url_processo(self.amb2), fetch_redirect_response=False)
 
     def test_sem_ambiente_em_uso_usa_o_padrao(self):
@@ -218,20 +220,21 @@ class BuscaNaBarraTests(Base):
 
     def test_sem_ambiente_pede_para_escolher(self):
         resp = self.buscar(NUMERO, follow=True)
-        self.assertRedirects(resp, reverse('sistemas:lista'))
+        self.assertRedirects(resp, reverse('inicio'))
         self.assertContains(resp, 'Escolha o sistema e o ambiente de trabalho')
 
     def test_numero_invalido_volta_com_mensagem(self):
         definir_ambiente_padrao(self.user, self.amb1)
-        resp = self.buscar('0001234-15.2024.8.27.2729', HTTP_REFERER='http://testserver' + reverse('sistemas:lista'), follow=True)
-        self.assertRedirects(resp, reverse('sistemas:lista'))
+        painel = reverse('painel:index')
+        resp = self.buscar('0001234-15.2024.8.27.2729', HTTP_REFERER='http://testserver' + painel, follow=True)
+        self.assertRedirects(resp, painel)
         self.assertContains(resp, 'dígito verificador não confere')
         self.assertContains(resp, 'value="0001234-15.2024.8.27.2729"')  # mantém o que foi digitado
-        self.assertNotContains(self.client.get(reverse('inicio')), 'value="0001234-15')  # só uma vez
+        self.assertNotContains(self.client.get(painel), 'value="0001234-15')  # só uma vez
 
     def test_referer_externo_e_ignorado(self):
         resp = self.buscar('123', HTTP_REFERER='https://malicioso.com/')
-        self.assertRedirects(resp, reverse('inicio'), fetch_redirect_response=False)
+        self.assertRedirects(resp, reverse('painel:index'), fetch_redirect_response=False)
 
     def test_exige_login(self):
         self.client.logout()
@@ -307,8 +310,9 @@ class PaginaProcessoTests(Base):
         from .test_avisos import RESPOSTA_OK
 
         self.informar_senha()
+        self.client.get(reverse('sistemas:selecionar_ambiente', args=[self.eproc.pk, self.amb1.pk]))
         with mock.patch('urllib.request.urlopen', return_value=_Resposta(RESPOSTA_OK)):
-            resp = self.client.get(reverse('sistemas:avisos', args=[self.eproc.pk, self.amb1.pk]))
+            resp = self.client.get(reverse('painel:avisos'))
         self.assertContains(resp, f'href="{self.url_processo(self.amb1)}"')
 
 

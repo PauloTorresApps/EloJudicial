@@ -12,3 +12,12 @@ def ambiente_padrao(usuario):
 
 def definir_ambiente_padrao(usuario, ambiente):
     Preferencia.objects.update_or_create(usuario=usuario, defaults={'ambiente_padrao': ambiente})
+
+
+def avisos_todos_prazos(usuario):
+    """Posição do toggle "todos os prazos" do Painel (padrão: desligado)."""
+    return Preferencia.objects.filter(usuario=usuario, avisos_todos_prazos=True).exists()
+
+
+def definir_avisos_todos_prazos(usuario, valor):
+    Preferencia.objects.update_or_create(usuario=usuario, defaults={'avisos_todos_prazos': bool(valor)})

@@ -132,7 +132,8 @@ def rotulo(nome):
 class DescricaoAviso:
     """Descrições de um aviso (usadas pelo resultado da consulta e pelo aviso guardado no banco).
 
-    Requer os atributos: tipo_codigo, numero_processo, tipo_prazo, prazo, data_audiencia, situacao_audiencia.
+    Requer os atributos: tipo_codigo, numero_processo, tipo_prazo, prazo, data_audiencia, situacao_audiencia,
+    situacao_tribunal e parametros.
     """
 
     @property
@@ -148,11 +149,33 @@ class DescricaoAviso:
         if self.tipo_prazo == 'SEMPRAZO':
             return 'Sem prazo'
         if self.tipo_prazo == 'DATA_CERTA':
-            return 'Data certa'
+            return ''  # "data certa" não informa nada ao usuário: a data que importa vem em outro campo (ex.: audiência)
         if self.tipo_prazo in UNIDADES_PRAZO and self.prazo is not None:
             singular, plural = UNIDADES_PRAZO[self.tipo_prazo]
             return f'{self.prazo} {singular if self.prazo == 1 else plural}'
         return '—'
+
+    @property
+    def prazo_aberto(self):
+        """O eproc informa "Aberto" (outroParametro status) quando o prazo já começou a correr."""
+        return (self.situacao_tribunal or '').strip().lower() == 'aberto'
+
+    def _parametro(self, nome):
+        return next((valor for chave, valor in self.parametros or () if chave == nome), '')
+
+    @property
+    def inicio_prazo(self):
+        """Início do prazo calculado pelo tribunal (outroParametro inicioPrazo do eproc, prazo aberto)."""
+        return data_local(self._parametro('inicioPrazo'))
+
+    @property
+    def data_final_prazo(self):
+        """Fim do prazo calculado pelo tribunal (outroParametro finalPrazo do eproc, prazo aberto).
+
+        Não é a disponibilização somada ao prazo: o prazo começa na ciência e o tribunal
+        considera dias úteis, feriados e suspensões. Sem finalPrazo no aviso, None.
+        """
+        return data_local(self._parametro('finalPrazo'))
 
     @property
     def audiencia_descricao(self):

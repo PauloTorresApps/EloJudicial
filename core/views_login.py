@@ -7,7 +7,7 @@ from judicial.preferencias import ambiente_padrao
 
 
 class LoginView(auth_views.LoginView):
-    """Login que leva o usuário direto aos processos com avisos pendentes do seu ambiente padrão.
+    """Login que leva o usuário ao Painel do seu ambiente padrão; sem padrão, à lista de sistemas.
 
     Se o usuário estava indo para uma página específica (parâmetro "next"),
     ela tem prioridade. "next" apontando para a página inicial não conta como
@@ -23,5 +23,5 @@ class LoginView(auth_views.LoginView):
         if self.request.user.is_superuser:
             return reverse('admin:index')
         if ambiente_padrao(self.request.user) is not None:
-            return reverse('processos:avisos')
+            return reverse('painel:index')
         return self.get_default_redirect_url()

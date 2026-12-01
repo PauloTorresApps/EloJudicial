@@ -10,7 +10,8 @@ from django.views.decorators.http import require_POST
 from judicial import senhas
 from judicial.selecao_documentos import documentos_lembrados
 from judicial.views_processos import numero_valido, resposta_documento
-from judicial.views_sistemas import ambiente_ativo, credencial_do_usuario
+from judicial.models import Ambiente
+from judicial.views_sistemas import SESSAO_AMBIENTE, ambiente_ativo, ambiente_de_trabalho, credencial_do_usuario
 
 from . import acesso
 from .models import ArquivoIngerido, LoteIngestao, PaginaExtraida
@@ -81,19 +82,27 @@ def ingerir(request, sistema_pk, pk, numero):
         ])
     acesso.guardar(lote, senha_hash)
     enfileirar(lote, [a.pk for a in arquivos])
-    messages.success(request, f'{_arquivos(len(ids))} na fila de ingestão.')
+    messages.success(request, f'{_arquivos(len(ids))} na fila de análise.')
     return redirect('ingestao:lote', pk=lote.pk)
 
 
 def lotes(request):
+    """Análises: os lotes do usuário no ambiente de trabalho."""
+    ambiente = ambiente_de_trabalho(request)
+    if ambiente is None:
+        messages.warning(request, 'Escolha o sistema e o ambiente de trabalho para ver as análises.')
+        return redirect('inicio')
+    request.session[SESSAO_AMBIENTE] = ambiente.pk
     return render(request, 'ingestao/lotes.html', {
-        'lotes': _lotes_do_usuario(request),
+        'lotes': _lotes_do_usuario(request).filter(ambiente=ambiente),
     })
 
 
 def lote(request, pk):
     lote = _lote_do_usuario(request, pk)
     sistema = lote.ambiente.sistema
+    if Ambiente.objects.ativos().filter(pk=lote.ambiente_id).exists():
+        request.session[SESSAO_AMBIENTE] = lote.ambiente_id  # o menu passa a ser o do ambiente do lote
     return render(request, 'ingestao/lote.html', {
         'lote': lote,
         'sistema': sistema,

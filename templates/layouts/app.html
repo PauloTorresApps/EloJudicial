@@ -21,6 +21,12 @@
 {% endblock %}
 
 {% block base %}
+    {% comment %}
+    O menu do topo (Painel, Processos, Análises) e a busca por número pertencem ao ambiente selecionado.
+    Aparecem só com um ambiente selecionado e fora das páginas de escolha de sistema e ambiente, que
+    esvaziam o bloco "menu_do_ambiente".
+    {% endcomment %}
+    {% capture as menu_do_ambiente silent %}{% if ambiente_atual %}{% block menu_do_ambiente %}sim{% endblock %}{% endif %}{% endcapture %}
     <div id="page" class="flex flex-col min-h-screen">
         <div class="elo-topo border-b px-4 z-40">
             <div class="container flex items-center h-16 mx-auto">
@@ -29,19 +35,29 @@
                     {{ site_header }}
                 </a>
 
-                {% with nome_url=request.resolver_match.view_name %}
-                <nav class="gap-1 hidden items-center ml-6 shrink-0 lg:flex">
-                    <a href="{% url 'inicio' %}" class="elo-topo-link flex font-medium gap-2 items-center px-3 py-2 rounded-default" {% if nome_url == 'inicio' %}aria-current="page"{% endif %}>
-                        Início
-                    </a>
-                    <a href="{% url 'sistemas:lista' %}" class="elo-topo-link flex font-medium gap-2 items-center px-3 py-2 rounded-default" {% if request.resolver_match.namespace == 'sistemas' %}aria-current="page"{% endif %}>
+                {% if not menu_do_ambiente %}
+                <nav class="gap-1 hidden items-center ml-6 shrink-0 lg:flex" aria-label="Menu">
+                    <a href="{% url 'sistemas:lista' %}" class="elo-topo-link flex font-medium gap-2 items-center px-3 py-2 rounded-default" {% if request.resolver_match.view_name == 'sistemas:lista' %}aria-current="page"{% endif %}>
                         Sistemas
                     </a>
-                    <a href="{% url 'processos:lista' %}" class="elo-topo-link flex font-medium gap-2 items-center px-3 py-2 rounded-default" {% if request.resolver_match.namespace == 'processos' %}aria-current="page"{% endif %}>
+                </nav>
+                {% endif %}
+
+                {% if menu_do_ambiente %}
+                {% with nome_url=request.resolver_match.view_name namespace=request.resolver_match.namespace %}
+                <a href="{% url 'painel:index' %}" class="elo-topo-ambiente hidden min-w-0 ml-4 pl-4 xl:flex xl:flex-col" title="{{ ambiente_atual.sistema.nome }} · {{ ambiente_atual.descricao }}">
+                    <span class="font-semibold truncate">{{ ambiente_atual.sistema.nome }}</span>
+                    <span class="text-xs truncate">{{ ambiente_atual.descricao }}</span>
+                </a>
+                <nav class="gap-1 hidden items-center ml-4 shrink-0 lg:flex" aria-label="Menu do ambiente">
+                    <a href="{% url 'painel:index' %}" class="elo-topo-link flex font-medium gap-2 items-center px-3 py-2 rounded-default" {% if namespace == 'painel' %}aria-current="page"{% endif %}>
+                        Painel
+                    </a>
+                    <a href="{% url 'processos:lista' %}" class="elo-topo-link flex font-medium gap-2 items-center px-3 py-2 rounded-default" {% if namespace == 'processos' or nome_url == 'sistemas:processo' %}aria-current="page"{% endif %}>
                         Processos
                     </a>
-                    <a href="{% url 'ingestao:lotes' %}" class="elo-topo-link flex font-medium gap-2 items-center px-3 py-2 rounded-default" {% if request.resolver_match.namespace == 'ingestao' %}aria-current="page"{% endif %}>
-                        Ingestões
+                    <a href="{% url 'ingestao:lotes' %}" class="elo-topo-link flex font-medium gap-2 items-center px-3 py-2 rounded-default" {% if namespace == 'ingestao' %}aria-current="page"{% endif %}>
+                        Análises
                     </a>
                 </nav>
                 {% endwith %}
@@ -56,6 +72,7 @@
                            class="{{ classes_input_base }} pl-9 pr-3 py-2 w-full"
                            x-data x-on:input="$el.value = formatarNumeroProcesso($el.value)">
                 </form>
+                {% endif %}
 
                 <div class="flex flex-row gap-4 items-center ml-auto shrink-0">
                     <div class="elo-topo-tema">{% include "unfold/helpers/theme_switch_dropdown.html" %}</div>
@@ -78,20 +95,41 @@
                                 {% if request.user.email %}<span class="text-subtle text-xs truncate">{{ request.user.email }}</span>{% endif %}
                             </div>
 
-                            <div class="border-b border-base-200 flex flex-col mb-1 pb-1 lg:hidden dark:border-base-700">
-                                <a href="{% url 'inicio' %}" class="flex items-center mx-1 px-3 py-2 rounded-default hover:bg-base-100 hover:text-base-700 dark:hover:bg-base-700 dark:hover:text-base-200">
-                                    Início <span class="material-symbols-outlined ml-auto">home</span>
-                                </a>
-                                <a href="{% url 'sistemas:lista' %}" class="flex items-center mx-1 px-3 py-2 rounded-default hover:bg-base-100 hover:text-base-700 dark:hover:bg-base-700 dark:hover:text-base-200">
-                                    Sistemas <span class="material-symbols-outlined ml-auto">account_balance</span>
-                                </a>
-                                <a href="{% url 'processos:lista' %}" class="flex items-center mx-1 px-3 py-2 rounded-default hover:bg-base-100 hover:text-base-700 dark:hover:bg-base-700 dark:hover:text-base-200">
-                                    Processos <span class="material-symbols-outlined ml-auto">gavel</span>
-                                </a>
-                                <a href="{% url 'ingestao:lotes' %}" class="flex items-center mx-1 px-3 py-2 rounded-default hover:bg-base-100 hover:text-base-700 dark:hover:bg-base-700 dark:hover:text-base-200">
-                                    Ingestões <span class="material-symbols-outlined ml-auto">inventory_2</span>
-                                </a>
-                            </div>
+                            {% if menu_do_ambiente %}
+                                <div class="border-b border-base-200 flex flex-col mb-1 pb-1 lg:hidden dark:border-base-700">
+                                    <a href="{% url 'painel:index' %}" class="flex items-center mx-1 px-3 py-2 rounded-default hover:bg-base-100 hover:text-base-700 dark:hover:bg-base-700 dark:hover:text-base-200">
+                                        Painel <span class="material-symbols-outlined ml-auto">dashboard</span>
+                                    </a>
+                                    <a href="{% url 'processos:lista' %}" class="flex items-center mx-1 px-3 py-2 rounded-default hover:bg-base-100 hover:text-base-700 dark:hover:bg-base-700 dark:hover:text-base-200">
+                                        Processos <span class="material-symbols-outlined ml-auto">gavel</span>
+                                    </a>
+                                    <a href="{% url 'ingestao:lotes' %}" class="flex items-center mx-1 px-3 py-2 rounded-default hover:bg-base-100 hover:text-base-700 dark:hover:bg-base-700 dark:hover:text-base-200">
+                                        Análises <span class="material-symbols-outlined ml-auto">inventory_2</span>
+                                    </a>
+                                </div>
+                            {% endif %}
+
+                            {% if not menu_do_ambiente %}
+                                <div class="border-b border-base-200 flex flex-col mb-1 pb-1 lg:hidden dark:border-base-700">
+                                    <a href="{% url 'sistemas:lista' %}" class="flex items-center mx-1 px-3 py-2 rounded-default hover:bg-base-100 hover:text-base-700 dark:hover:bg-base-700 dark:hover:text-base-200">
+                                        Sistemas <span class="material-symbols-outlined ml-auto">account_balance</span>
+                                    </a>
+                                </div>
+                            {% endif %}
+
+                            {% if ambiente_atual %}
+                                <div class="border-b border-base-200 flex flex-col mb-1 pb-1 dark:border-base-700">
+                                    <div class="px-4 pb-1 pt-1 text-subtle text-xs truncate" title="{{ ambiente_atual.sistema.nome }} · {{ ambiente_atual.descricao }}">
+                                        {{ ambiente_atual.sistema.nome }} · {{ ambiente_atual.descricao }}
+                                    </div>
+                                    <a href="{% url 'sistemas:ambientes' ambiente_atual.sistema_id %}" class="flex items-center mx-1 px-3 py-2 rounded-default hover:bg-base-100 hover:text-base-700 dark:hover:bg-base-700 dark:hover:text-base-200">
+                                        Mudar de ambiente <span class="material-symbols-outlined ml-auto">swap_horiz</span>
+                                    </a>
+                                    <a href="{% url 'inicio' %}" class="flex items-center mx-1 px-3 py-2 rounded-default hover:bg-base-100 hover:text-base-700 dark:hover:bg-base-700 dark:hover:text-base-200">
+                                        Mudar de sistema <span class="material-symbols-outlined ml-auto">account_balance</span>
+                                    </a>
+                                </div>
+                            {% endif %}
 
                             {% if request.user.is_staff %}
                                 <a href="{% url 'admin:index' %}" class="flex items-center mx-1 px-3 py-2 rounded-default hover:bg-base-100 hover:text-base-700 dark:hover:bg-base-700 dark:hover:text-base-200">
@@ -123,12 +161,18 @@
                 <ol class="flex flex-wrap gap-1 items-center">
                     <li class="flex gap-1 items-center shrink-0">
                         <span class="material-symbols-outlined text-base" aria-hidden="true">home</span>
-                        {% if itens_trilha.strip %}
+                        {% if itens_trilha.strip or menu_do_ambiente %}
                             <a href="{% url 'inicio' %}" class="hover:text-primary-600 dark:hover:text-primary-500">Início</a>
                         {% else %}
                             <span class="font-medium text-important" aria-current="page">Início</span>
                         {% endif %}
                     </li>
+                    {% if menu_do_ambiente %}
+                        {% url 'sistemas:ambientes' ambiente_atual.sistema_id as url_sistema_atual %}
+                        {% include "layouts/_trilha_item.html" with rotulo=ambiente_atual.sistema.nome url=url_sistema_atual %}
+                        {% url 'painel:index' as url_painel %}
+                        {% include "layouts/_trilha_item.html" with rotulo=ambiente_atual.descricao url=url_painel %}
+                    {% endif %}
                     {{ itens_trilha }}
                 </ol>
             </nav>

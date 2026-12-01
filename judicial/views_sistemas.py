@@ -7,7 +7,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_http_methods, require_POST
 
 from . import mni, senhas
-from .avisos import avisos_guardados, consultar_e_registrar, ultima_consulta
+from .avisos import consultar_e_registrar
 from .forms import CredencialForm
 from .models import Ambiente, Credencial, SistemaJudicial, ambiente_disponivel
 from .preferencias import ambiente_padrao, definir_ambiente_padrao
@@ -57,6 +57,7 @@ def contexto_sistemas(request, somente_com_credencial=False):
 
 
 def lista(request):
+    """Relação de todos os sistemas judiciais ativos (item "Sistemas" do menu)."""
     return render(request, 'judicial/sistemas/lista.html', contexto_sistemas(request))
 
 
@@ -76,25 +77,20 @@ def ambiente_ativo(sistema_pk, pk):
     return get_object_or_404(Ambiente.objects.ativos(), pk=pk, sistema_id=sistema_pk)
 
 
-def servicos(request, sistema_pk, pk):
-    """Área de trabalho do ambiente. Os avisos pendentes são carregados em seguida (htmx)."""
+def ambiente_de_trabalho(request):
+    """Ambiente selecionado na sessão; se não houver, o ambiente padrão do usuário."""
+    ambiente = Ambiente.objects.ativos().filter(pk=request.session.get(SESSAO_AMBIENTE)).first()
+    return ambiente or ambiente_padrao(request.user)
+
+
+def selecionar_ambiente(request, sistema_pk, pk):
+    """Entra no ambiente: ele fica guardado na sessão (é o que o menu e os serviços usam) e abre o Painel."""
     ambiente = ambiente_ativo(sistema_pk, pk)
-    # O ambiente escolhido fica guardado na sessão: é ele que o EloJudicial usa nos serviços.
     request.session[SESSAO_AMBIENTE] = ambiente.pk
-    return render(request, 'judicial/sistemas/servicos.html', {
-        'ambiente': ambiente,
-        'sistema': ambiente.sistema,
-        'credencial': credencial_do_usuario(request, ambiente.sistema),
-        'senha_ok': senhas.obter(request, ambiente.sistema) is not None,
-        'padrao': ambiente_padrao(request.user),
-        'avisos': avisos_guardados(request.user, ambiente),
-        'ultima_consulta': ultima_consulta(request.user, ambiente),
-        'consultar_avisos_agora': not _avisos_ja_consultados(request, ambiente),
-        'novos': set(),
-    })
+    return redirect('painel:index')
 
 
-def consultar_avisos(request, ambiente, credencial):
+def consultar_avisos(request, ambiente, credencial, todos_prazos=False):
     """Consulta os avisos no tribunal e grava o que chegar. Devolve o contexto da consulta para a tela:
     novos, resultado, erro, pedir_senha, erro_senha, falha e consultado_em."""
     sistema = ambiente.sistema
@@ -104,7 +100,8 @@ def consultar_avisos(request, ambiente, credencial):
     contexto = {'novos': set()}
     _marcar_avisos_consultados(request, ambiente)
     try:
-        resultado, contexto['novos'] = consultar_e_registrar(request.user, ambiente, credencial.login, senha_hash)
+        resultado, contexto['novos'] = consultar_e_registrar(request.user, ambiente, credencial.login, senha_hash,
+                                                             todos_prazos=todos_prazos)
     except mni.ErroMNI as exc:
         contexto['erro'] = str(exc)
     else:
@@ -117,23 +114,6 @@ def consultar_avisos(request, ambiente, credencial):
     contexto['falha'] = 'erro' in contexto or not contexto['resultado'].sucesso
     contexto['consultado_em'] = timezone.localtime()
     return contexto
-
-
-def avisos_pendentes(request, sistema_pk, pk):
-    """Fragmento HTML com os avisos pendentes: consulta o tribunal (MNI), grava o que chegou
-    e mostra todos os avisos ainda pendentes guardados para o usuário."""
-    ambiente = ambiente_ativo(sistema_pk, pk)
-    sistema = ambiente.sistema
-    credencial = credencial_do_usuario(request, sistema)
-    contexto = {
-        'ambiente': ambiente, 'sistema': sistema, 'credencial': credencial,
-        'voltar_para': reverse('sistemas:servicos', args=[sistema.pk, ambiente.pk]),
-        'novos': set(),
-    }
-    contexto.update(consultar_avisos(request, ambiente, credencial))
-    contexto['avisos'] = avisos_guardados(request.user, ambiente)
-    contexto['ultima_consulta'] = ultima_consulta(request.user, ambiente)
-    return render(request, 'judicial/sistemas/_avisos.html', contexto)
 
 
 @require_http_methods(['GET', 'POST'])
@@ -189,22 +169,23 @@ def esquecer_senha(request, pk):
     sistema = get_object_or_404(SistemaJudicial, pk=pk)
     senhas.esquecer(request, sistema)
     messages.success(request, f'Acesso ao {sistema.nome} encerrado. A senha será pedida novamente.')
-    return redirect(_destino_seguro(request, request.POST.get('next')) or 'sistemas:lista')
+    return redirect(_destino_seguro(request, request.POST.get('next')) or 'inicio')
 
 
 @require_POST
 def definir_padrao(request, sistema_pk, pk):
     ambiente = ambiente_ativo(sistema_pk, pk)
     definir_ambiente_padrao(request.user, ambiente)
+    request.session[SESSAO_AMBIENTE] = ambiente.pk
     messages.success(
         request, f'{ambiente.sistema.nome} · {ambiente.descricao} agora é o seu ambiente padrão. '
-        'Ele será aberto automaticamente quando você entrar no EloJudicial.'
+        'O Painel dele será aberto automaticamente quando você entrar no EloJudicial.'
     )
-    return redirect('sistemas:servicos', sistema_pk=ambiente.sistema_id, pk=ambiente.pk)
+    return redirect('painel:index')
 
 
 @require_POST
 def remover_padrao(request):
     definir_ambiente_padrao(request.user, None)
-    messages.success(request, 'Ambiente padrão removido. Ao entrar, você irá para a página inicial.')
-    return redirect(_destino_seguro(request, request.POST.get('next')) or 'sistemas:lista')
+    messages.success(request, 'Ambiente padrão removido. Ao entrar, você irá para a lista de sistemas.')
+    return redirect(_destino_seguro(request, request.POST.get('next')) or 'inicio')

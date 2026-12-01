@@ -107,6 +107,14 @@ class AvisosTests(Base):
         with mock.patch('urllib.request.urlopen', return_value=_Resposta(resposta)) as urlopen:
             return mni.consultar_avisos_pendentes(self.ambiente, '123', 'S3nh@<&>'), urlopen.call_args.args[0]
 
+    def test_todos_os_prazos_nao_existe_no_2_2_2(self):
+        # tipoConsultarAvisosPendentes do 2.2.2 não tem outroParametro: o filtro não vai na requisição.
+        with mock.patch('urllib.request.urlopen', return_value=_Resposta(RESPOSTA_AVISOS)) as urlopen:
+            mni.consultar_avisos_pendentes(self.ambiente, '123', 's', todos_prazos=True)
+        corpo = urlopen.call_args.args[0].data.decode()
+        self.assertNotIn('outroParametro', corpo)
+        self.assertNotIn('todosPrazos', corpo)
+
     def test_requisicao_segue_o_xsd(self):
         _, req = self.consultar()
         self.assertEqual(req.full_url, 'https://pje.exemplo.jus.br/pje/intercomunicacao')
@@ -137,9 +145,12 @@ class AvisosTests(Base):
 
     def test_avisos_sao_gravados(self):
         usuario = get_user_model().objects.create_user('ana', email='ana@exemplo.com', password='x')
-        with mock.patch('urllib.request.urlopen', return_value=_Resposta(RESPOSTA_AVISOS)):
+        with mock.patch('urllib.request.urlopen', return_value=_Resposta(RESPOSTA_AVISOS)) as urlopen:
             _, novos = consultar_e_registrar(usuario, self.ambiente, '123', 'h')
         self.assertEqual(len(novos), 2)
+        # O 2.2.2 não tem tiposAviso: só a consulta geral, sem a de urgentes.
+        self.assertEqual(urlopen.call_count, 1)
+        self.assertNotIn(b'tiposAviso', urlopen.call_args.args[0].data)
         aviso = AvisoPendente.objects.get(id_aviso='9001')
         self.assertEqual(aviso.data_disponibilizacao, datetime(2026, 11, 5, 10, 30, tzinfo=BRASILIA))
 
@@ -282,9 +293,9 @@ class TelasTests(Base):
         self.assertIn(sha256(self.SENHA.encode()).hexdigest().encode(), urlopen.call_args.args[0].data)
 
     def test_avisos_pendentes(self):
-        url = reverse('sistemas:avisos', args=[self.sistema.pk, self.ambiente.pk])
+        self.client.get(reverse('sistemas:selecionar_ambiente', args=[self.sistema.pk, self.ambiente.pk]))
         with mock.patch('urllib.request.urlopen', return_value=_Resposta(RESPOSTA_AVISOS)):
-            resposta = self.client.get(url)
+            resposta = self.client.get(reverse('painel:avisos'))
         self.assertContains(resposta, 'Citação')
         self.assertContains(resposta, '0001234-14.2024.8.27.2729')
 

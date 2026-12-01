@@ -15,6 +15,8 @@ from .models import AvisoPendente, ConsultaAvisos
 
 logger = logging.getLogger(__name__)
 
+URGENTE = mni.URGENTE  # tipo de comunicação "Urgente"
+
 # Campos de texto do aviso que o tribunal pode mandar maiores que a coluna: cortados no max_length do modelo.
 CAMPOS_TEXTO = ('tipo_codigo', 'numero_processo', 'destinatario', 'orgao_julgador', 'tipo_prazo',
                 'movimento', 'situacao_tribunal', 'rito', 'situacao_audiencia', 'destinatario_documento',
@@ -28,18 +30,47 @@ def _cortar(campo, valor):
     return valor[:AvisoPendente._meta.get_field(campo).max_length]
 
 
-def consultar_e_registrar(usuario, ambiente, login, senha_hash):
-    """Consulta os avisos pendentes e grava resposta e avisos. Retorna (resultado, pks dos avisos novos)."""
+def consultar_e_registrar(usuario, ambiente, login, senha_hash, todos_prazos=False):
+    """Consulta os avisos pendentes e grava respostas e avisos. Retorna (resultado, pks dos avisos novos).
+
+    Duas requisições em sequência (o limitador espaça as duas): primeiro só os urgentes (tiposAviso=URG,
+    MNI 3.0) — a única forma segura de reconhecê-los, pois o tipoComunicacao da resposta vem do evento —
+    e depois todos. Os urgentes vêm antes para ficarem gravados mesmo que a consulta geral falhe.
+    Se a consulta de urgentes não der certo (ex.: senha recusada), a geral não é feita.
+    """
+    novos = set()
+    consulta_urgentes = _consultar_e_registrar(
+        usuario, ambiente, login, URGENTE,
+        lambda ao_receber: mni.consultar_avisos_urgentes(ambiente, login, senha_hash, ao_receber=ao_receber,
+                                                         todos_prazos=todos_prazos),
+    )
+    if consulta_urgentes is not None:
+        resultado, novos = consulta_urgentes
+        if not resultado.sucesso:
+            return resultado, novos
+    resultado, novos_gerais = _consultar_e_registrar(
+        usuario, ambiente, login, '',
+        lambda ao_receber: mni.consultar_avisos_pendentes(ambiente, login, senha_hash, ao_receber=ao_receber,
+                                                          todos_prazos=todos_prazos),
+    )
+    return resultado, novos | novos_gerais
+
+
+def _consultar_e_registrar(usuario, ambiente, login, tipos_aviso, consultar):
+    """Faz uma consulta (consultar(ao_receber)) e grava a resposta e os avisos. None se a consulta não se aplica.
+
+    tipos_aviso: o filtro pedido ('URG': todos os avisos que chegarem são urgentes; vazio: todos os avisos).
+    """
     consulta = None
 
     def guardar_resposta(conteudo):
         nonlocal consulta
         consulta = ConsultaAvisos.objects.create(
-            usuario=usuario, ambiente=ambiente, login=login, resposta=bytes(conteudo),
+            usuario=usuario, ambiente=ambiente, login=login, resposta=bytes(conteudo), tipos_aviso=tipos_aviso,
         )
 
     try:
-        resultado = mni.consultar_avisos_pendentes(ambiente, login, senha_hash, ao_receber=guardar_resposta)
+        resultado = consultar(guardar_resposta)
     except mni.RespostaGrandeDemais:
         if consulta is not None:  # a parte que chegou ficou gravada: não se perde tudo
             consulta.mensagens = ('Resposta acima do tamanho máximo: gravada só até o limite, '
@@ -47,6 +78,8 @@ def consultar_e_registrar(usuario, ambiente, login, senha_hash):
             consulta.save(update_fields=['mensagens'])
             logger.error('Avisos pendentes: resposta acima do limite gravada cortada (consulta #%s).', consulta.pk)
         raise
+    if resultado is None:  # a versão do MNI não tem o filtro pedido
+        return None
     novos = set()
     if consulta is None:  # nada chegou do tribunal
         return resultado, novos
@@ -58,8 +91,9 @@ def consultar_e_registrar(usuario, ambiente, login, senha_hash):
         consulta.total_avisos = len(resultado.avisos)
         consulta.save(update_fields=['sucesso', 'mensagens', 'total_avisos'])
         for aviso in resultado.avisos:
+            urgente = tipos_aviso == URGENTE or aviso.tipo_codigo == URGENTE
             dados = {
-                'consulta': consulta, 'login': login,
+                'consulta': consulta, 'login': login, 'urgente': urgente,
                 **{campo: getattr(aviso, campo) for campo in CAMPOS},
                 **{campo: _cortar(campo, getattr(aviso, campo)) for campo in CAMPOS_TEXTO},
                 'parametros': [list(par) for par in aviso.parametros],
@@ -71,6 +105,9 @@ def consultar_e_registrar(usuario, ambiente, login, senha_hash):
                 obj, criado = AvisoPendente.objects.get_or_create(
                     usuario=usuario, ambiente=ambiente, id_aviso=_cortar('id_aviso', aviso.id), defaults=dados,
                 )
+            if urgente and not obj.urgente:  # já guardado, mas só agora reconhecido como urgente
+                obj.urgente = True
+                obj.save(update_fields=['urgente'])
             if criado:
                 novos.add(obj.pk)
             registros.append((aviso, obj))
@@ -116,14 +153,13 @@ def avisos_guardados(usuario, ambiente):
 
 # --- avisos agrupados por tipo de comunicação (tela inicial: processos com avisos pendentes) --------
 
-# Na ordem de exibição. URG fica à parte: sempre no topo e sempre aberto.
+# Na ordem de exibição. Os urgentes também aparecem juntos, num bloco no topo do Painel (agrupar_urgentes).
 GRUPOS = (
     ('CIT', 'Citações'), ('INT', 'Intimações'), ('IDP', 'Intimações de despacho'), ('IDC', 'Intimações de decisão'),
     ('IAD', 'Intimações de audiência'), ('IST', 'Intimações de sentença'), ('IAC', 'Intimações de acórdão'),
     ('NOT', 'Notificações'), ('VIS', 'Vistas para manifestação'), ('URG', 'Urgentes'),
     ('PTA', 'Pautas de julgamento/audiência'),
 )
-URGENTE = 'URG'
 
 
 @dataclass
@@ -148,8 +184,23 @@ class GrupoDeAvisos:
         return sum(len(p.avisos) for p in self.processos)
 
 
+def _por_data(avisos):
+    """Do aviso disponibilizado mais recentemente ao mais antigo."""
+    return sorted(avisos, key=lambda a: mni.comum.ordem_data(a.data_disponibilizacao), reverse=True)
+
+
+def _adicionar(grupo, aviso):
+    """Põe o aviso no item do seu processo dentro do grupo (cria o item se for o primeiro aviso do processo)."""
+    chave = aviso.numero_processo or f'aviso-{aviso.pk}'
+    item = next((p for p in grupo.processos if p.numero == chave), None)
+    if item is None:
+        item = ProcessoComAvisos(numero=aviso.numero_processo, registro=aviso.processo)
+        grupo.processos.append(item)
+    item.avisos.append(aviso)
+
+
 def agrupar_por_tipo(avisos):
-    """(grupo dos urgentes ou None, demais grupos na ordem de GRUPOS, só os que têm avisos).
+    """Grupos por tipo de comunicação, na ordem de GRUPOS, só os que têm avisos.
 
     Dentro de cada grupo, um item por processo, com os avisos daquele tipo; o processo com o aviso
     mais recente vem primeiro. Um processo com avisos de tipos diferentes aparece em cada grupo.
@@ -157,16 +208,74 @@ def agrupar_por_tipo(avisos):
     """
     titulos = dict(GRUPOS)
     por_tipo = {}
-    for aviso in sorted(avisos, key=lambda a: mni.comum.ordem_data(a.data_disponibilizacao), reverse=True):
+    for aviso in _por_data(avisos):
         codigo = aviso.tipo_codigo or ''
         grupo = por_tipo.setdefault(codigo, GrupoDeAvisos(codigo, titulos.get(codigo) or f'Outras comunicações ({codigo or "sem tipo"})'))
-        chave = aviso.numero_processo or f'aviso-{aviso.pk}'
-        item = next((p for p in grupo.processos if p.numero == chave), None)
-        if item is None:
-            item = ProcessoComAvisos(numero=aviso.numero_processo, registro=aviso.processo)
-            grupo.processos.append(item)
-        item.avisos.append(aviso)
-    urgentes = por_tipo.pop(URGENTE, None)
+        _adicionar(grupo, aviso)
     ordem = [codigo for codigo, _ in GRUPOS]
-    demais = sorted(por_tipo.values(), key=lambda g: (ordem.index(g.codigo) if g.codigo in ordem else len(ordem), g.codigo))
-    return urgentes, demais
+    return sorted(por_tipo.values(), key=lambda g: (ordem.index(g.codigo) if g.codigo in ordem else len(ordem), g.codigo))
+
+
+def agrupar_urgentes(avisos):
+    """Grupo único com os avisos urgentes (de qualquer tipo e situação), por processo; None se não houver."""
+    urgentes = [a for a in avisos if a.urgente]
+    if not urgentes:
+        return None
+    grupo = GrupoDeAvisos(URGENTE, 'Urgentes')
+    for aviso in _por_data(urgentes):
+        _adicionar(grupo, aviso)
+    return grupo
+
+
+# --- seções do Painel pela situação do aviso no tribunal ---------------------------------------------
+
+# O eproc informa a situação do prazo de cada aviso (outroParametro "status", MNI 3.0 com
+# informacoesDetalhadas): "Aberto" quando o prazo já começou; "Aguardando Abertura" antes da ciência.
+# Os avisos de audiência designada não têm prazo nem essa situação: só aguardam a audiência.
+ABERTAS, AGUARDANDO_ABERTURA, AGUARDANDO_AUDIENCIA, OUTROS = 'abertas', 'aguardando', 'audiencia', 'outros'
+SECOES = (  # (código, título, descrição, aparece mesmo vazia)
+    (ABERTAS, 'Intimações com prazo aberto', 'Prazo já em curso.', True),
+    (AGUARDANDO_ABERTURA, 'Aguardando abertura', 'Ainda sem ciência: o prazo não começou.', True),
+    (AGUARDANDO_AUDIENCIA, 'Aguardando audiência', '', False),
+    (OUTROS, 'Outros avisos', '', False),  # sem situação nem audiência (ex.: MNI 2.2.2)
+)
+
+
+def situacao_de_abertura(aviso):
+    situacao = (aviso.situacao_tribunal or '').strip().lower()
+    if situacao == 'aberto':
+        return ABERTAS
+    if situacao == 'aguardando abertura':
+        return AGUARDANDO_ABERTURA
+    if aviso.data_audiencia:
+        return AGUARDANDO_AUDIENCIA
+    return OUTROS
+
+
+@dataclass
+class SecaoDeAvisos:
+    codigo: str
+    titulo: str
+    descricao: str
+    grupos: list[GrupoDeAvisos]
+    total_avisos: int
+    total_processos: int
+
+
+def separar_por_situacao(avisos):
+    """Seções do Painel, cada uma agrupada por tipo: abertas, aguardando abertura e, se houver,
+    aguardando audiência e outros avisos. As duas primeiras aparecem sempre; as demais, só quando há aviso.
+    """
+    por_situacao = {}
+    for aviso in avisos:
+        por_situacao.setdefault(situacao_de_abertura(aviso), []).append(aviso)
+    secoes = []
+    for codigo, titulo, descricao, sempre in SECOES:
+        lista = por_situacao.get(codigo, [])
+        if not lista and not sempre:
+            continue
+        secoes.append(SecaoDeAvisos(
+            codigo, titulo, descricao, agrupar_por_tipo(lista),
+            total_avisos=len(lista), total_processos=len({a.numero_processo or a.pk for a in lista}),
+        ))
+    return secoes

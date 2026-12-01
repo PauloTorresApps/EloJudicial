@@ -1,17 +1,19 @@
 {% load unfold %}
 {% comment %}
-Processos com avisos pendentes, agrupados por tipo de comunicação. Os urgentes ficam no topo, sempre
-abertos; os demais grupos vêm recolhidos. Redesenhado inteiro pelo botão (processos:avisos_dados).
-Contexto: urgentes, grupos, total_avisos, total_processos, novos, consultando, pedir_senha, erro_senha,
+Processos com avisos pendentes, em seções pela situação (abertas, aguardando abertura, aguardando audiência) e,
+em cada seção, agrupados por tipo de comunicação (recolhidos). Os urgentes (consulta com tiposAviso=URG)
+aparecem também juntos, num bloco no topo, sempre aberto. Redesenhado inteiro pelo botão (painel:avisos).
+Contexto: secoes, urgentes, total_urgentes, total_avisos, total_processos, novos, consultando, pedir_senha, erro_senha,
 erro, resultado, falha, consultado_em, ultima_consulta.
 {% endcomment %}
-{% url 'processos:avisos_dados' as url_dados %}
+{% url 'painel:avisos' as url_dados %}
 <div class="flex flex-col gap-4">
     <div class="bg-white border border-base-200 flex flex-col gap-3 px-4 py-3 rounded-default shadow-xs sm:flex-row sm:items-center sm:justify-between dark:bg-base-900 dark:border-base-800">
         <p class="text-important">
             {% if total_avisos %}
                 <span class="font-semibold">{{ total_avisos }} aviso{{ total_avisos|pluralize }} pendente{{ total_avisos|pluralize }}</span>
                 em {{ total_processos }} processo{{ total_processos|pluralize }}
+                {% if total_urgentes %}· <span class="font-semibold text-red-700 dark:text-red-400">{{ total_urgentes }} urgente{{ total_urgentes|pluralize }}</span>{% endif %}
             {% else %}
                 <span class="font-semibold">Nenhum aviso pendente</span>
             {% endif %}
@@ -25,6 +27,7 @@ erro, resultado, falha, consultado_em, ultima_consulta.
         {% if not pedir_senha %}
             <button type="button" class="border border-base-200 cursor-pointer flex font-medium gap-1 items-center px-3 py-2 rounded-default shadow-xs text-important whitespace-nowrap hover:bg-base-100/80 disabled:cursor-wait disabled:opacity-60 dark:border-base-700 dark:hover:bg-base-800/80"
                     hx-get="{{ url_dados }}" hx-target="#avisos-processos" hx-swap="innerHTML" hx-disabled-elt="this"
+                    hx-include="#todos-prazos"
                     x-data="{ carregando: {{ consultando|yesno:'true,false' }} }" x-on:htmx:before-request="carregando = true"
                     {% if consultando %}disabled{% endif %}>
                 <span class="material-symbols-outlined" x-bind:class="{ 'animate-spin': carregando }">refresh</span> Consultar avisos pendentes
@@ -46,27 +49,41 @@ erro, resultado, falha, consultado_em, ultima_consulta.
     {% endif %}
 
     {% if urgentes %}
-        {# Urgentes: sempre abertos, no topo. #}
-        <section class="bg-white border-2 border-red-600 overflow-hidden rounded-default shadow-xs dark:bg-base-900 dark:border-red-500" aria-label="Avisos urgentes">
-            <div class="bg-red-50 flex font-semibold gap-2 items-center px-4 py-3 text-red-700 dark:bg-red-500/10 dark:text-red-400">
+        {# Urgentes: os mais sensíveis. De qualquer tipo e situação, sempre abertos, antes de tudo. #}
+        <section class="bg-white border-2 border-red-600 overflow-hidden rounded-default shadow-md dark:bg-base-900 dark:border-red-500" aria-label="Avisos urgentes">
+            <div class="bg-red-600 flex font-semibold gap-2 items-center px-4 py-3 text-white dark:bg-red-500/90">
                 <span class="material-symbols-outlined">priority_high</span>
-                {{ urgentes.titulo }}
+                Urgentes
                 <span class="font-normal">({{ urgentes.processos|length }} processo{{ urgentes.processos|length|pluralize }} · {{ urgentes.total_avisos }} aviso{{ urgentes.total_avisos|pluralize }})</span>
             </div>
-            <div class="border-t border-red-200 dark:border-red-500/30">
-                {% include "judicial/processos/_grupo_avisos.html" with grupo=urgentes %}
-            </div>
+            {% include "judicial/processos/_grupo_avisos.html" with grupo=urgentes mostrar_tipo=True %}
         </section>
     {% endif %}
 
-    {% for grupo in grupos %}
-        {% capture as conteudo_grupo silent %}{% include "judicial/processos/_grupo_avisos.html" %}{% endcapture %}
-        {% capture as titulo_grupo silent %}{{ grupo.titulo }}{% endcapture %}
-        {% capture as contador_grupo silent %}{{ grupo.processos|length }} processo{{ grupo.processos|length|pluralize }} · {{ grupo.total_avisos }} aviso{{ grupo.total_avisos|pluralize }}{% endcapture %}
-        {% include "judicial/processos/_secao.html" with titulo=titulo_grupo contador=contador_grupo aberta=False conteudo=conteudo_grupo %}
-    {% endfor %}
+    {% if total_avisos %}
+        {# Uma seção por situação do aviso (abertas, aguardando abertura, aguardando audiência); dentro dela, os grupos por tipo. #}
+        {% for secao in secoes %}
+            <section class="flex flex-col gap-3 {% if not forloop.first %}mt-4{% endif %}" aria-labelledby="secao-{{ secao.codigo }}">
+                <div class="border-b border-base-200 flex flex-wrap gap-x-3 gap-y-1 items-baseline pb-2 dark:border-base-800">
+                    <h3 id="secao-{{ secao.codigo }}" class="font-semibold text-base text-important">{{ secao.titulo }}</h3>
+                    {# Sem contadores aqui: eles ficam nas caixas de cada tipo. #}
+                    {% if secao.descricao or not secao.total_avisos %}
+                        <span class="text-subtle text-sm">
+                            {% if not secao.total_avisos %}Nenhum aviso{% if secao.descricao %} · {% endif %}{% endif %}{{ secao.descricao }}
+                        </span>
+                    {% endif %}
+                </div>
+                {% for grupo in secao.grupos %}
+                    {% capture as conteudo_grupo silent %}{% include "judicial/processos/_grupo_avisos.html" %}{% endcapture %}
+                    {% capture as titulo_grupo silent %}{{ grupo.titulo }}{% endcapture %}
+                    {% capture as contador_grupo silent %}{{ grupo.processos|length }} processo{{ grupo.processos|length|pluralize }} · {{ grupo.total_avisos }} aviso{{ grupo.total_avisos|pluralize }}{% endcapture %}
+                    {% include "judicial/processos/_secao.html" with titulo=titulo_grupo contador=contador_grupo aberta=False conteudo=conteudo_grupo %}
+                {% endfor %}
+            </section>
+        {% endfor %}
+    {% endif %}
 
-    {% if not urgentes and not grupos and not pedir_senha and not falha and not consultando %}
+    {% if not total_avisos and not pedir_senha and not falha and not consultando %}
         {% component "unfold/components/card.html" %}
             <div class="flex flex-col gap-2 items-center py-8 text-center">
                 <span class="material-symbols-outlined text-green-700 text-6xl! dark:text-green-400">task_alt</span>
