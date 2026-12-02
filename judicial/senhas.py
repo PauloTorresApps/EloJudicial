@@ -55,6 +55,10 @@ def sistemas_desbloqueados(request):
 
 def esquecer(request, sistema):
     cache.delete(_chave(request, sistema.pk))
+    if request.user.is_authenticated:  # a fila de sincronização em segundo plano também perde o acesso
+        from .sincronizacao import esquecer_acesso_da_fila
+
+        esquecer_acesso_da_fila(request.user.pk, list(sistema.ambientes.values_list('pk', flat=True)))
 
 
 def esquecer_todas(request):
@@ -70,3 +74,6 @@ def _ao_sair(sender, request, user, **kwargs):
     if request is not None and user is not None:
         request.user = user
         esquecer_todas(request)
+        from .sincronizacao import esquecer_acesso_da_fila
+
+        esquecer_acesso_da_fila(user.pk)

@@ -9,6 +9,11 @@ servidor web e os do worker. O intervalo (MNI_INTERVALO, em segundos) conta do f
 requisição ao início da próxima ao mesmo tribunal.
 
 Não aninhe vez_do_tribunal para o mesmo tribunal: a trava não é reentrante.
+
+PRIORIDADE DA TELA (judicial/docs/0004): o que roda em segundo plano (bloco segundo_plano(), ex.: a fila
+de sincronização) não pega a vez enquanto houver uma tela esperando pelo mesmo tribunal. A tela que
+espera deixa uma marca no cache, renovada a cada tentativa; o segundo plano só disputa a trava sem ela.
+Uma requisição de segundo plano já em andamento não é interrompida: a tela espera, no máximo, por ela.
 """
 
 import contextvars
@@ -26,8 +31,11 @@ logger = logging.getLogger('judicial.mni')
 TRAVA_TTL = 5 * 60  # segundos: se o processo morrer no meio da requisição, a trava expira sozinha
 PASSO = 0.2  # segundos entre as tentativas de pegar a trava
 ESPERA_TELA = 20  # telas: o gunicorn encerra a requisição em 30 s
+ESPERA_SEGUNDO_PLANO = 30 * 60  # segundo plano: cede a vez às telas pelo tempo que for preciso, até este limite
+MARCA_TELA_TTL = 2  # segundos: a marca some logo depois que a última tela deixa de esperar
 
 _espera_maxima = contextvars.ContextVar('espera_maxima', default=ESPERA_TELA)
+_em_segundo_plano = contextvars.ContextVar('em_segundo_plano', default=False)
 
 
 class TribunalOcupado(Exception):
@@ -51,14 +59,35 @@ def paciencia(segundos):
 
 
 @contextmanager
+def segundo_plano(segundos=ESPERA_SEGUNDO_PLANO):
+    """Requisições de segundo plano dentro do bloco: cedem a vez às telas e podem esperar mais."""
+    marca_plano = _em_segundo_plano.set(True)
+    marca_espera = _espera_maxima.set(segundos)
+    try:
+        yield
+    finally:
+        _espera_maxima.reset(marca_espera)
+        _em_segundo_plano.reset(marca_plano)
+
+
+@contextmanager
 def vez_do_tribunal(url):
     """Executa o bloco com exclusividade sobre o tribunal da URL, respeitando o intervalo mínimo."""
     tribunal = chave_tribunal(url)
     trava, ultima = f'mni:trava:{tribunal}', f'mni:ultima:{tribunal}'
+    tela_esperando = f'mni:tela_esperando:{tribunal}'
     token = secrets.token_hex(8)
     espera_maxima = _espera_maxima.get()
+    em_segundo_plano = _em_segundo_plano.get()
     limite = monotonic() + espera_maxima
-    while not cache.add(trava, token, TRAVA_TTL):
+    while True:
+        if em_segundo_plano:
+            if cache.get(tela_esperando) is None and cache.add(trava, token, TRAVA_TTL):
+                break  # sem tela esperando: o segundo plano disputa a vez normalmente
+        elif cache.add(trava, token, TRAVA_TTL):
+            break
+        else:
+            cache.set(tela_esperando, True, MARCA_TELA_TTL)  # tela na espera: o segundo plano cede
         if monotonic() >= limite:
             logger.warning('Tribunal %s ocupado: vez não chegou em %s s', tribunal, espera_maxima)
             raise TribunalOcupado('O tribunal está atendendo outras consultas do EloJudicial. Tente novamente em instantes.')

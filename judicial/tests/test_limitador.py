@@ -8,7 +8,7 @@ from django.core.cache import cache
 from django.test import SimpleTestCase, override_settings
 
 from judicial import limitador, mni, wsdl
-from judicial.limitador import TribunalOcupado, chave_tribunal, paciencia, vez_do_tribunal
+from judicial.limitador import TribunalOcupado, chave_tribunal, paciencia, segundo_plano, vez_do_tribunal
 
 URL_1G = 'https://eproc1g-ws.tjto.jus.br/eprocV2_prod_1grau/ws/controlador_ws.php'
 URL_HMLG = 'https://eproc2g.hmlg.tjto.jus.br/eproc2g-homolog/ws/controlador_ws.php'
@@ -49,6 +49,36 @@ class LimitadorTests(SimpleTestCase):
         with paciencia(0), self.assertRaises(TribunalOcupado), vez_do_tribunal(URL_1G):
             self.fail('não deveria executar a requisição')
         self.assertEqual(cache.get('mni:trava:tjto.jus.br'), 'outro-processo')  # a trava alheia fica
+
+    def test_tela_esperando_deixa_a_marca_para_o_segundo_plano(self):
+        cache.add('mni:trava:tjto.jus.br', 'fila', 60)
+        with paciencia(0), self.assertRaises(TribunalOcupado), vez_do_tribunal(URL_1G):
+            pass
+        self.assertTrue(cache.get('mni:tela_esperando:tjto.jus.br'))
+
+    def test_segundo_plano_cede_a_vez_a_tela_esperando(self):
+        cache.set('mni:tela_esperando:tjto.jus.br', True, 60)  # trava livre, mas uma tela está na espera
+        with segundo_plano(0), self.assertRaises(TribunalOcupado), vez_do_tribunal(URL_1G):
+            self.fail('o segundo plano não deveria passar na frente da tela')
+        self.assertIsNone(cache.get('mni:trava:tjto.jus.br'))
+
+    def test_segundo_plano_sem_tela_esperando_segue_normalmente(self):
+        with segundo_plano(0), vez_do_tribunal(URL_1G):
+            self.assertIsNotNone(cache.get('mni:trava:tjto.jus.br'))
+
+    def test_tela_nao_cede_a_vez(self):
+        cache.set('mni:tela_esperando:tjto.jus.br', True, 60)  # outra tela esperando: tela não é segundo plano
+        with paciencia(0), vez_do_tribunal(URL_1G):
+            pass
+
+    def test_segundo_plano_espera_mais_pela_vez(self):
+        cache.add('mni:trava:tjto.jus.br', 'outro', 60)
+        relogio = iter([0, 25, 1799, 1801])
+        with mock.patch.object(limitador, 'monotonic', side_effect=lambda: next(relogio)), \
+                mock.patch.object(limitador, 'sleep') as dormir, \
+                segundo_plano(), self.assertRaises(TribunalOcupado), vez_do_tribunal(URL_1G):
+            pass
+        self.assertEqual(dormir.call_count, 2)  # passou dos 20 s da tela; desistiu só depois de 30 min
 
     def test_libera_a_trava_mesmo_com_erro_na_requisicao(self):
         with self.assertRaises(ValueError), vez_do_tribunal(URL_1G):

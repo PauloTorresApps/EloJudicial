@@ -581,6 +581,9 @@ não basta para sincronizar: no MNI 3.0 é um `tipoCabecalhoProcessoSimples` (n�
 julgador e `outroParametro`: rito, situação, autuação), sem partes, movimentos nem documentos. No
 2.2.2 é o `tipoCabecalhoProcesso` completo.
 
+> **Substituída** pela [0004](0004-validade-e-fila-de-sincronizacao.md): os processos dos avisos agora
+> entram numa fila de sincronização em segundo plano. O registro leve continua.
+
 Decisão (escolha do responsável pelo projeto): **registro leve, sem nenhuma requisição a mais.**
 - Ao gravar os avisos (`judicial/avisos.py`), cada processo é registrado com o que o aviso traz, e
   o aviso passa a apontar para ele (`AvisoPendente.processo`). Vários avisos do mesmo processo geram

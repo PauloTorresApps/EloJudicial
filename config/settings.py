@@ -226,6 +226,12 @@ MNI_SENHA_TTL = int(os.environ.get('MNI_SENHA_TTL', 2 * 60 * 60))
 MNI_INTERVALO = float(os.environ.get('MNI_INTERVALO', 2))
 if sys.argv[1:2] == ['test']:
     MNI_INTERVALO = 0  # os testes não falam com tribunais; os do limitador ligam o intervalo
+# Sincronização dos processos (judicial/docs/0004): dentro da validade, o acesso não verifica alterações
+# sozinho; a fila dos processos dos avisos sincroniza um processo por vez, com este intervalo entre eles.
+MNI_SINCRONIZACAO_VALIDADE = int(os.environ.get('MNI_SINCRONIZACAO_VALIDADE', 60 * 60))
+MNI_FILA_INTERVALO = float(os.environ.get('MNI_FILA_INTERVALO', 10))
+if sys.argv[1:2] == ['test']:
+    MNI_FILA_INTERVALO = 0
 
 # Celery (tarefas em segundo plano; ver config/celery.py). A fila fica num Redis próprio, com
 # persistência (REDIS_FILA_URL), separado do Redis de cache, que guarda dados sensíveis só em memória.

@@ -9,6 +9,10 @@ cabeçalho (com as partes), movimentos e documentos.
 - Processo já gravado: ao ser acessado, um consultarAlteracao. Os hashes recebidos são comparados
   com os gravados, e só os conjuntos que mudaram são pedidos de novo, com true apenas nos campos
   incluir* correspondentes.
+- Validade de uma hora (judicial/docs/0004): sincronizado há menos de MNI_SINCRONIZACAO_VALIDADE
+  (sincronizado_em), o acesso não fala com o tribunal; só o botão "Atualizar" (forcar=True) verifica.
+- Fila (judicial/docs/0004): os processos dos avisos consultados entram na fila do tribunal, processada
+  em segundo plano um processo por vez, com intervalo entre eles e rodízio entre os usuários.
 
 REGRA: a gravação substitui somente os conjuntos pedidos ao tribunal. Um conjunto não pedido nunca é
 tocado, mesmo ausente da resposta. Cada hash é gravado na mesma transação do seu conjunto.
@@ -18,7 +22,10 @@ A tela sempre é montada a partir do banco (carregar), com os mesmos dataclasses
 
 import logging
 import re
+from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import timedelta
+from time import monotonic, sleep
 from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
@@ -33,11 +40,17 @@ from .mni import CABECALHO, DOCUMENTOS, MOVIMENTOS, TODOS_OS_CONJUNTOS
 logger = logging.getLogger('judicial.sincronizacao')
 
 ESPERA_CAPTURA = 5  # segundos entre a primeira sincronização e o consultarAlteracao que captura os hashes
+TRAVA_PROCESSO_TTL = 5 * 60  # segundos: a sincronização de um processo nunca passa disso (expira sozinha)
+ESPERA_TRAVA_TELA = 15  # segundos que a tela espera a fila terminar o mesmo processo (gunicorn: 30 s)
 CAMPO_HASH = {CABECALHO: 'hash_cabecalho', MOVIMENTOS: 'hash_movimentos', DOCUMENTOS: 'hash_documentos'}
 CAMPO_SINCRONIZADO = {
     CABECALHO: 'cabecalho_sincronizado_em', MOVIMENTOS: 'movimentos_sincronizados_em',
     DOCUMENTOS: 'documentos_sincronizados_em',
 }
+
+
+class EmSincronizacao(mni.ErroMNI):
+    """O processo, ainda sem dados guardados, está sendo sincronizado pela fila: a tela tenta de novo em instantes."""
 
 
 @dataclass
@@ -47,13 +60,62 @@ class Acesso:
     aviso: str = ''
     registro: m.Processo | None = None
     conjuntos_atualizados: frozenset = frozenset()
+    em_sincronizacao: bool = False  # a fila está atualizando o processo: a tela recarrega quando ela terminar
 
 
 # --- fluxo do acesso ----------------------------------------------------------------------------
 
-def acessar(usuario, ambiente, login, senha_hash, numero) -> Acesso:
-    """Processo pronto para exibir, consultando o tribunal só no necessário (ver o docstring do módulo)."""
-    registro = m.Processo.objects.filter(usuario=usuario, ambiente=ambiente, numero=numero).first()
+def recente(registro) -> bool:
+    """Sincronizado com o tribunal há menos de MNI_SINCRONIZACAO_VALIDADE: dispensa a verificação automática."""
+    return (registro is not None and registro.cabecalho_sincronizado_em is not None
+            and registro.sincronizado_em is not None
+            and timezone.now() - registro.sincronizado_em < timedelta(seconds=settings.MNI_SINCRONIZACAO_VALIDADE))
+
+
+def _buscar(usuario, ambiente, numero):
+    return m.Processo.objects.filter(usuario=usuario, ambiente=ambiente, numero=numero).first()
+
+
+@contextmanager
+def _trava_processo(usuario, ambiente, numero, espera):
+    """Um processo é sincronizado por uma só tela ou fila de cada vez. Rende True se conseguiu a trava."""
+    chave = f'mni:sincronizando:{usuario.pk}:{ambiente.pk}:{numero}'
+    limite = monotonic() + espera
+    obtida = cache.add(chave, True, TRAVA_PROCESSO_TTL)
+    while not obtida and monotonic() < limite:
+        sleep(0.5)
+        obtida = cache.add(chave, True, TRAVA_PROCESSO_TTL)
+    try:
+        yield obtida
+    finally:
+        if obtida:
+            cache.delete(chave)
+
+
+def acessar(usuario, ambiente, login, senha_hash, numero, forcar=False, espera=ESPERA_TRAVA_TELA) -> Acesso:
+    """Processo pronto para exibir, consultando o tribunal só no necessário (ver o docstring do módulo).
+
+    forcar=True (botão "Atualizar"): verifica no tribunal mesmo dentro da validade de uma hora.
+    espera: quanto aguardar se o processo estiver sendo sincronizado por outra tela ou pela fila.
+    """
+    registro = _buscar(usuario, ambiente, numero)
+    if not forcar and recente(registro):
+        return _local(registro)
+    with _trava_processo(usuario, ambiente, numero, espera) as obtida:
+        registro = _buscar(usuario, ambiente, numero)  # pode ter sido sincronizado enquanto esperava
+        if not obtida:
+            # A fila está com o processo: a tela não dá erro, mostra o que houver e recarrega sozinha.
+            if registro is not None and registro.cabecalho_sincronizado_em is not None:
+                acesso = _local(registro, aviso='O processo está sendo atualizado em segundo plano.')
+                acesso.em_sincronizacao = True
+                return acesso
+            raise EmSincronizacao('O processo está sendo sincronizado. Ele será exibido assim que terminar.')
+        if not forcar and recente(registro):
+            return _local(registro)
+        return _acessar(usuario, ambiente, login, senha_hash, numero, registro)
+
+
+def _acessar(usuario, ambiente, login, senha_hash, numero, registro) -> Acesso:
     if registro is None or not all(registro.hashes.values()):
         return _sincronizar_completo(usuario, ambiente, login, senha_hash, numero, registro)
 
@@ -71,7 +133,8 @@ def acessar(usuario, ambiente, login, senha_hash, numero) -> Acesso:
 
     mudaram = frozenset(c for c in TODOS_OS_CONJUNTOS if alteracao.hashes.get(c) != registro.hashes[c])
     if not mudaram:
-        m.Processo.objects.filter(pk=registro.pk).update(verificado_em=timezone.now())
+        agora = timezone.now()
+        m.Processo.objects.filter(pk=registro.pk).update(verificado_em=agora, sincronizado_em=agora)
         return _local(registro)
 
     try:
@@ -181,6 +244,163 @@ def acesso_da_captura(processo_id):
     return acesso
 
 
+# --- fila de sincronização dos processos dos avisos (judicial/docs/0004) ----------------------------
+# Uma fila por tribunal, em rodízio entre os usuários: um processo por vez, com MNI_FILA_INTERVALO entre
+# eles (além do intervalo do limitador entre requisições). A fila é a coluna Processo.na_fila_desde; uma
+# tarefa por tribunal a percorre (trava no cache).
+# O acesso do usuário (login e hash da senha) fica no cache sem persistência, como na captura dos hashes,
+# e é apagado ao sair do EloJudicial ou ao encerrar o acesso ao sistema.
+
+# Segundos; renovada a cada processo: uma tarefa morta libera a fila sozinha. Acima da espera máxima do
+# segundo plano pela vez do tribunal (limitador.ESPERA_SEGUNDO_PLANO), que cede a vez às telas.
+TRAVA_FILA_TTL = 40 * 60
+
+
+def _chave_acesso_fila(usuario_id):
+    return f'mni:fila:acesso:{usuario_id}'
+
+
+def guardar_acesso_da_fila(usuario, ambiente, login, senha_hash):
+    chave = _chave_acesso_fila(usuario.pk)
+    acessos = cache.get(chave) or {}
+    acessos[ambiente.pk] = (login, senha_hash)
+    cache.set(chave, acessos, settings.MNI_SENHA_TTL)
+
+
+def acesso_da_fila(usuario_id, ambiente_id):
+    return (cache.get(_chave_acesso_fila(usuario_id)) or {}).get(ambiente_id)
+
+
+def esquecer_acesso_da_fila(usuario_id, ambientes=None):
+    """Sem ambientes, apaga o acesso de todos: a fila para no próximo processo e os pendentes ficam na fila."""
+    chave = _chave_acesso_fila(usuario_id)
+    if ambientes is None:
+        cache.delete(chave)
+        return
+    acessos = cache.get(chave) or {}
+    for pk in ambientes:
+        acessos.pop(pk, None)
+    cache.set(chave, acessos, settings.MNI_SENHA_TTL) if acessos else cache.delete(chave)
+
+
+def tribunal_do_ambiente(ambiente):
+    """Chave do tribunal (a mesma do limitador): a fila e a vez das requisições são por tribunal."""
+    from .limitador import chave_tribunal
+
+    return chave_tribunal(ambiente.url_servico)
+
+
+def _ambientes_do_tribunal(tribunal):
+    from .models import Ambiente
+
+    return [a.pk for a in Ambiente.objects.only('pk', 'url_servico') if tribunal_do_ambiente(a) == tribunal]
+
+
+def enfileirar(usuario, ambiente, numeros, login, senha_hash) -> int:
+    """Põe na fila os processos dos avisos consultados e dispara a fila do tribunal. Retorna quantos entraram.
+
+    Ficam de fora os já na fila e os sincronizados há menos de MNI_SINCRONIZACAO_VALIDADE. Processos ainda
+    não sincronizados (registro leve do aviso) entram para a sincronização completa.
+    """
+    numeros = {re.sub(r'\D', '', n or '') for n in numeros} - {''}
+    agora = timezone.now()
+    limite = agora - timedelta(seconds=settings.MNI_SINCRONIZACAO_VALIDADE)
+    entraram = 0
+    if numeros:
+        entraram = (m.Processo.objects
+                    .filter(usuario=usuario, ambiente=ambiente, numero__in=numeros, na_fila_desde__isnull=True)
+                    .exclude(cabecalho_sincronizado_em__isnull=False, sincronizado_em__gte=limite)
+                    .update(na_fila_desde=agora))
+    if m.Processo.objects.filter(usuario=usuario, ambiente=ambiente, na_fila_desde__isnull=False).exists():
+        guardar_acesso_da_fila(usuario, ambiente, login, senha_hash)
+        disparar_fila(tribunal_do_ambiente(ambiente))
+    if entraram:
+        logger.info('%s processo(s) na fila de sincronização (usuário #%s, ambiente #%s).', entraram, usuario.pk, ambiente.pk)
+    return entraram
+
+
+def disparar_fila(tribunal, espera=0):
+    from .tasks import sincronizar_fila
+
+    transaction.on_commit(lambda: sincronizar_fila.apply_async((tribunal,), countdown=espera))
+
+
+def _proximo(pendentes, atendidos, excluidos):
+    """Rodízio entre os usuários (pares usuário/ambiente): o atendido há mais tempo vem primeiro; entre os
+    nunca atendidos nesta execução, o que tem o processo mais antigo na fila. Devolve o processo ou None."""
+    pares = {}
+    for pk, usuario_id, ambiente_id, desde in pendentes.order_by('na_fila_desde', 'pk').values_list(
+            'pk', 'usuario_id', 'ambiente_id', 'na_fila_desde'):
+        par = (usuario_id, ambiente_id)
+        if par not in excluidos and par not in pares:
+            pares[par] = (atendidos.get(par, -1), desde, pk)
+    if not pares:
+        return None
+    par = min(pares, key=lambda p: pares[p][:2])
+    return m.Processo.objects.select_related('usuario', 'ambiente__sistema').get(pk=pares[par][2])
+
+
+def processar_fila(tribunal):
+    """Sincroniza, um por vez, os processos na fila do tribunal (tarefa judicial.sincronizar_fila).
+
+    Uma execução por tribunal: tribunais diferentes andam em paralelo, porque a vez das requisições
+    também é por tribunal (judicial.limitador). Os usuários são atendidos em rodízio, e o intervalo
+    MNI_FILA_INTERVALO vale para o tribunal inteiro. Outra execução disparada no meio sai na hora, e os
+    processos que ela traria são vistos por esta, que relê a fila a cada volta.
+    """
+    from . import limitador
+
+    trava = f'mni:fila:trava:{tribunal}'
+    if not cache.add(trava, True, TRAVA_FILA_TTL):
+        return
+    pendentes = m.Processo.objects.filter(ambiente_id__in=_ambientes_do_tribunal(tribunal), na_fila_desde__isnull=False)
+    atendidos, excluidos = {}, set()  # par -> ordem do último atendimento; pares sem acesso nesta execução
+    sincronizados = vez = 0
+    try:
+        while True:
+            cache.touch(trava, TRAVA_FILA_TTL)
+            registro = _proximo(pendentes, atendidos, excluidos)
+            if registro is None:
+                return
+            par = (registro.usuario_id, registro.ambiente_id)
+            acesso = acesso_da_fila(*par)
+            if acesso is None:  # sem o acesso do usuário: os processos dele esperam a próxima consulta de avisos
+                logger.info('Fila %s: sem o acesso do usuário #%s (ambiente #%s); os processos dele ficam na fila.',
+                            tribunal, *par)
+                excluidos.add(par)
+                continue
+            vez += 1
+            atendidos[par] = vez
+            m.Processo.objects.filter(pk=registro.pk).update(na_fila_desde=None)
+            if recente(registro):  # sincronizado por uma tela depois de entrar na fila
+                continue
+            login, senha_hash = acesso
+            try:
+                with limitador.segundo_plano():  # a tela tem prioridade sobre a fila
+                    resultado = acessar(registro.usuario, registro.ambiente, login, senha_hash, registro.numero,
+                                        espera=0).resultado
+            except mni.ErroMNI as exc:
+                logger.warning('Fila %s: processo #%s não sincronizado: %s', tribunal, registro.pk, exc)
+            except Exception:
+                logger.exception('Fila %s: falha ao sincronizar o processo #%s', tribunal, registro.pk)
+            else:
+                if mni.falha_de_autenticacao(resultado):
+                    logger.warning('Fila %s: senha recusada (usuário #%s); os processos dele ficam na fila.',
+                                   tribunal, par[0])
+                    esquecer_acesso_da_fila(par[0], [par[1]])
+                    excluidos.add(par)
+                    continue
+                sincronizados += 1
+            sleep(settings.MNI_FILA_INTERVALO)  # nunca um processo logo atrás do outro no mesmo tribunal
+    finally:
+        cache.delete(trava)
+        if sincronizados:
+            logger.info('Fila %s: %s processo(s) sincronizado(s).', tribunal, sincronizados)
+        # Processo posto na fila entre a última leitura e a liberação da trava: outra volta, se houver acesso.
+        if any(acesso_da_fila(u, a) is not None for u, a in set(pendentes.values_list('usuario_id', 'ambiente_id'))):
+            disparar_fila(tribunal, espera=settings.MNI_FILA_INTERVALO)
+
+
 def gravar_hashes(registro, alteracao):
     """Hashes capturados depois da primeira sincronização: só dos conjuntos já gravados."""
     campos = {'verificado_em': timezone.now(), 'algoritmo_hash': alteracao.algoritmo}
@@ -221,6 +441,7 @@ def gravar(usuario, ambiente, numero, resultado, alteracao=None) -> m.Processo:
         if alteracao is not None:
             registro.algoritmo_hash = alteracao.algoritmo or registro.algoritmo_hash
             registro.verificado_em = agora
+        registro.sincronizado_em = agora
         registro.save()
     return registro
 

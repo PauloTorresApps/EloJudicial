@@ -60,7 +60,7 @@
                                         <div class="text-important">{{ p.polo_ativo|default:"—" }}</div>
                                         <div class="text-subtle text-xs">× {{ p.polo_passivo|default:"—" }}</div>
                                     {% else %}
-                                        <span class="text-subtle">{% if p.cabecalho_sincronizado_em %}—{% else %}Abra o processo para ver as partes{% endif %}</span>
+                                        <span class="text-subtle">{% if p.cabecalho_sincronizado_em %}—{% elif p.na_fila_desde %}<span class="inline-flex gap-1 items-center" title="Os processos dos avisos são sincronizados em segundo plano, um por vez"><span class="material-symbols-outlined text-sm">schedule</span>Na fila de sincronização</span>{% else %}Abra o processo para ver as partes{% endif %}</span>
                                     {% endif %}
                                 </td>
                                 <td class="align-top border-b border-base-200 px-3 py-2 dark:border-base-800">

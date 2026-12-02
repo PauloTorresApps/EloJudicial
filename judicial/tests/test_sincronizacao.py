@@ -1,6 +1,6 @@
 """Sincronização dos processos (judicial/docs/0001): leitura completa, consultarAlteracao, gravação por conjunto."""
 
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -8,6 +8,7 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from judicial import mni, sincronizacao, wsdl
 from judicial import models_processos as m
@@ -195,11 +196,15 @@ class Base(TestCase):
     def registro(self):
         return m.Processo.objects.get(usuario=self.user, ambiente=self.amb, numero=NUMERO)
 
-    def sincronizado(self, hashes=('c1', 'm1', 'd1')):
-        """Processo já gravado e com os hashes capturados."""
+    def sincronizado(self, hashes=('c1', 'm1', 'd1'), ha=timedelta(hours=2)):
+        """Processo já gravado e com os hashes capturados, sincronizado há `ha` (padrão: fora da validade)."""
         self.acessar(Tribunal(consultarProcesso=RESPOSTA_COMPLETA))
         m.Processo.objects.filter(pk=self.registro().pk).update(
-            hash_cabecalho=hashes[0], hash_movimentos=hashes[1], hash_documentos=hashes[2], algoritmo_hash='SHA-1')
+            hash_cabecalho=hashes[0], hash_movimentos=hashes[1], hash_documentos=hashes[2], algoritmo_hash='SHA-1',
+            sincronizado_em=timezone.now() - ha)
+
+    def vencer_validade(self):
+        m.Processo.objects.filter(pk=self.registro().pk).update(sincronizado_em=timezone.now() - timedelta(hours=2))
 
 
 class PrimeiraSincronizacaoTests(Base):
@@ -263,6 +268,7 @@ class PrimeiraSincronizacaoTests(Base):
 
     def test_sem_hashes_o_proximo_acesso_sincroniza_por_completo_de_novo(self):
         self.acessar(Tribunal(consultarProcesso=RESPOSTA_COMPLETA))
+        self.vencer_validade()
         tribunal = Tribunal(consultarProcesso=RESPOSTA_COMPLETA)
         _, agendar = self.acessar(tribunal)
         self.assertEqual(tribunal.operacoes, ['consultarProcesso'])

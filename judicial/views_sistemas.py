@@ -1,3 +1,5 @@
+import logging
+
 from django.contrib import messages
 from django.db.models import Count
 from django.shortcuts import get_object_or_404, redirect, render
@@ -6,11 +8,13 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_http_methods, require_POST
 
-from . import mni, senhas
+from . import mni, senhas, sincronizacao
 from .avisos import consultar_e_registrar
 from .forms import CredencialForm
 from .models import Ambiente, Credencial, SistemaJudicial, ambiente_disponivel
 from .preferencias import ambiente_padrao, definir_ambiente_padrao
+
+logger = logging.getLogger(__name__)
 
 SESSAO_AMBIENTE = 'ambiente_id'
 # Ambientes cujos avisos pendentes já foram consultados nesta sessão de login. A consulta
@@ -111,6 +115,13 @@ def consultar_avisos(request, ambiente, credencial, todos_prazos=False):
             contexto['pedir_senha'] = True
             contexto['erro_senha'] = ' '.join(resultado.mensagens)
         contexto['resultado'] = resultado
+        if resultado.sucesso:
+            # Os processos dos avisos entram na fila de sincronização em segundo plano (judicial/docs/0004).
+            try:
+                sincronizacao.enfileirar(request.user, ambiente, [a.numero_processo for a in resultado.avisos],
+                                         credencial.login, senha_hash)
+            except Exception:  # a fila não pode atrapalhar a tela dos avisos
+                logger.exception('Falha ao pôr na fila os processos dos avisos (ambiente %s)', ambiente.pk)
     contexto['falha'] = 'erro' in contexto or not contexto['resultado'].sucesso
     contexto['consultado_em'] = timezone.localtime()
     return contexto

@@ -13,7 +13,6 @@ from .models import Processo
 
 logger = logging.getLogger('judicial.sincronizacao')
 
-ESPERA_TRIBUNAL = 60  # segundos pela vez do tribunal (judicial.limitador)
 
 
 @shared_task(name='judicial.capturar_hashes')
@@ -28,7 +27,7 @@ def capturar_hashes(processo_id):
         return
     login, senha_hash = acesso
     try:
-        with limitador.paciencia(ESPERA_TRIBUNAL):
+        with limitador.segundo_plano():  # cede a vez às telas (docs/0004)
             alteracao = mni.consultar_alteracao(registro.ambiente, login, senha_hash, registro.numero)
     except mni.ErroMNI as exc:
         logger.warning('Hashes do processo #%s não capturados: %s', processo_id, exc)
@@ -37,3 +36,9 @@ def capturar_hashes(processo_id):
         logger.warning('Hashes do processo #%s não capturados: %s', processo_id, ' '.join(alteracao.mensagens))
         return
     sincronizacao.gravar_hashes(registro, alteracao)
+
+
+@shared_task(name='judicial.sincronizar_fila')
+def sincronizar_fila(tribunal):
+    """Fila de sincronização do tribunal (docs/0004): um processo por vez, espaçados, em rodízio entre os usuários."""
+    sincronizacao.processar_fila(tribunal)

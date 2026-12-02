@@ -2,12 +2,25 @@
 {% url 'sistemas:processo_dados' sistema.pk ambiente.pk numero as url_dados %}
 {% capture as botao_atualizar silent %}
     <button type="button" class="bg-white border border-base-200 cursor-pointer flex font-medium gap-1 items-center px-3 py-2 rounded-default shadow-xs text-important hover:bg-base-100/80 dark:bg-transparent dark:border-base-700 dark:hover:bg-base-800/80"
-            hx-get="{{ url_dados }}" hx-target="#processo" hx-swap="innerHTML" hx-disabled-elt="this" x-data="{ carregando: false }" x-on:htmx:before-request="carregando = true">
+            hx-get="{{ url_dados }}?atualizar=1" hx-target="#processo" hx-swap="innerHTML" hx-disabled-elt="this" x-data="{ carregando: false }" x-on:htmx:before-request="carregando = true"
+            title="Verifica agora se o processo mudou no tribunal">
         <span class="material-symbols-outlined" x-bind:class="{ 'animate-spin': carregando }">refresh</span> Atualizar
     </button>
 {% endcapture %}
 
-{% if pedir_senha %}
+{% if em_sincronizacao %}
+    {# A fila está sincronizando este processo: a tela recarrega sozinha (sem forçar) até ele estar pronto. #}
+    <div hx-get="{{ url_dados }}" hx-trigger="load delay:3s" hx-target="#processo" hx-swap="innerHTML" aria-hidden="true"></div>
+{% endif %}
+
+{% if carregando %}
+    {% component "unfold/components/card.html" with title="Processo" title_icon="gavel" %}
+        <p class="flex gap-2 items-center text-important" role="status">
+            <span class="animate-spin material-symbols-outlined">progress_activity</span>{{ carregando }}
+        </p>
+    {% endcomponent %}
+
+{% elif pedir_senha %}
     {% include "judicial/sistemas/_senha_necessaria.html" with titulo="Processo" icone="gavel" texto="A consulta do processo começa assim que você informar a senha." login_inicial=credencial.login %}
     {% if erro_senha %}<p id="estado-acesso" hx-swap-oob="true" class="mt-1 text-subtle">{{ sistema.nome }} · {{ ambiente.descricao }} · senha recusada pelo tribunal</p>{% endif %}
 
@@ -44,7 +57,12 @@
         <div class="flex flex-wrap gap-1 min-w-0">
             {% for pr in p.prioridades_descricao %}{% include "unfold/helpers/label.html" with text=pr type="info" href="" %}{% endfor %}
         </div>
-        {{ botao_atualizar }}
+        <div class="flex gap-3 items-center shrink-0">
+            {% if sincronizado_em %}
+                <span class="text-subtle text-xs" title="Até uma hora depois, o processo é exibido com os dados guardados; o botão Atualizar verifica as alterações no tribunal.">Sincronizado em {{ sincronizado_em|date:"d/m/Y H:i" }}</span>
+            {% endif %}
+            {{ botao_atualizar }}
+        </div>
     </div>
     <dl class="border-t border-base-200 gap-4 grid px-4 py-4 md:grid-cols-3 lg:grid-cols-5 dark:border-base-800">
         <div class="min-w-0"><dt class="text-subtle text-xs">Nº do processo</dt><dd class="font-semibold text-important">{{ p.numero_formatado }}</dd></div>

@@ -59,6 +59,16 @@ class Processo(models.Model):
     movimentos_sincronizados_em = models.DateTimeField('movimentos sincronizados em', null=True, blank=True)
     documentos_sincronizados_em = models.DateTimeField('documentos sincronizados em', null=True, blank=True)
     verificado_em = models.DateTimeField('última verificação de alterações', null=True, blank=True)
+    sincronizado_em = models.DateTimeField(
+        'sincronizado em', null=True, blank=True,
+        help_text='Última vez que os dados guardados foram confirmados com o tribunal (consulta completa, '
+                  'conjuntos atualizados ou consultarAlteracao sem mudanças). Com menos de uma hora, o '
+                  'acesso não verifica alterações sozinho (judicial/docs/0004).',
+    )
+    na_fila_desde = models.DateTimeField(
+        'na fila de sincronização desde', null=True, blank=True, db_index=True,
+        help_text='Processo de um aviso aguardando a fila de sincronização em segundo plano (judicial/docs/0004).',
+    )
     criado_em = models.DateTimeField('criado em', auto_now_add=True)
 
     class Meta:
