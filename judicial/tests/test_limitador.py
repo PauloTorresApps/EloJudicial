@@ -96,6 +96,107 @@ class LimitadorTests(SimpleTestCase):
         urlopen.assert_not_called()
 
 
+@override_settings(MNI_INTERVALO=2, MNI_RITMO_ADAPTATIVO=True, MNI_INTERVALO_MAXIMO=120)
+class RitmoAdaptativoTests(SimpleTestCase):
+    """judicial/docs/0006: sinais de sobrecarga dobram o intervalo; respostas normais o trazem de volta aos poucos."""
+
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+    def requisitar(self, efeito):
+        from judicial import http
+
+        with mock.patch('judicial.http.urllib.request.urlopen', side_effect=efeito), \
+                mock.patch.object(limitador, 'sleep'), segundo_plano():  # espera o intervalo (sleep simulado)
+            return http.requisitar(URL_1G, timeout=1, limite=100)
+
+    def erro_http(self, codigo, retry_after=None):
+        import urllib.error
+        from email.message import Message
+
+        cabecalhos = Message()
+        if retry_after is not None:
+            cabecalhos['Retry-After'] = str(retry_after)
+        return urllib.error.HTTPError(URL_1G, codigo, 'erro', cabecalhos, None)
+
+    def ok(self):
+        resposta = mock.MagicMock(status=200)
+        resposta.__enter__.return_value = resposta
+        resposta.read.return_value = b'<ok/>'
+        return resposta
+
+    def test_sem_sinais_o_intervalo_e_o_normal(self):
+        self.requisitar([self.ok()])
+        self.assertEqual(limitador.intervalo_atual('tjto.jus.br'), 2)
+
+    def test_timeout_e_falha_de_conexao_dobram_o_intervalo(self):
+        with self.assertRaises(TimeoutError):
+            self.requisitar(TimeoutError('lento'))
+        self.assertEqual(limitador.intervalo_atual('tjto.jus.br'), 4)
+        with self.assertRaises(OSError):
+            self.requisitar(ConnectionResetError('reset'))
+        self.assertEqual(limitador.intervalo_atual('tjto.jus.br'), 8)
+        self.assertEqual(limitador.intervalo_atual('tjma.jus.br'), 2)  # cada tribunal com o seu ritmo
+
+    def test_http_de_sobrecarga_dobra_e_respeita_o_retry_after(self):
+        resposta = self.requisitar(self.erro_http(503))
+        self.assertEqual(resposta.status, 503)
+        self.assertEqual(limitador.intervalo_atual('tjto.jus.br'), 4)
+        self.requisitar(self.erro_http(429, retry_after=300))
+        self.assertEqual(limitador.intervalo_atual('tjto.jus.br'), 300)
+
+    def test_soap_fault_nao_e_sobrecarga(self):
+        self.requisitar(self.erro_http(500))  # o SOAP Fault vem com HTTP 500
+        self.assertEqual(limitador.intervalo_atual('tjto.jus.br'), 2)
+
+    def test_teto_do_intervalo(self):
+        for _ in range(10):
+            self.requisitar(self.erro_http(503))
+        self.assertEqual(limitador.intervalo_atual('tjto.jus.br'), 120)
+
+    def test_respostas_normais_trazem_o_intervalo_de_volta_aos_poucos(self):
+        for _ in range(3):
+            self.requisitar(self.erro_http(503))
+        self.assertEqual(limitador.intervalo_atual('tjto.jus.br'), 16)
+        for _ in range(limitador.SUCESSOS_PARA_ACELERAR - 1):
+            self.requisitar([self.ok()])
+        self.assertEqual(limitador.intervalo_atual('tjto.jus.br'), 16)  # ainda não
+        self.requisitar([self.ok()])
+        self.assertEqual(limitador.intervalo_atual('tjto.jus.br'), 12)
+        self.requisitar(self.erro_http(503))  # novo sinal zera a contagem e dobra de novo
+        self.assertEqual(limitador.intervalo_atual('tjto.jus.br'), 24)
+        for _ in range(limitador.SUCESSOS_PARA_ACELERAR * 20):
+            self.requisitar([self.ok()])
+        self.assertEqual(limitador.intervalo_atual('tjto.jus.br'), 2)
+        self.assertIsNone(cache.get('mni:ritmo:tjto.jus.br'))
+
+    def test_vez_do_tribunal_usa_o_intervalo_reduzido(self):
+        cache.set('mni:ritmo:tjto.jus.br', 30, 60)
+        relogio = iter([100.0, 101.0, 140.0])
+        with mock.patch.object(limitador, 'agora', side_effect=lambda: next(relogio)), \
+                mock.patch.object(limitador, 'sleep') as dormir, segundo_plano():
+            with vez_do_tribunal(URL_1G):
+                pass
+            with vez_do_tribunal(URL_1G):
+                pass
+        dormir.assert_called_once_with(29.0)
+
+    def test_tela_nao_fica_presa_no_ritmo_reduzido(self):
+        cache.set('mni:ritmo:tjto.jus.br', 60, 60)
+        cache.set('mni:ultima:tjto.jus.br', limitador.agora(), 60)
+        with mock.patch.object(limitador, 'sleep') as dormir, \
+                self.assertRaisesMessage(TribunalOcupado, 'reduziu o ritmo'), vez_do_tribunal(URL_1G):
+            self.fail('a tela não deveria esperar 60 s')
+        dormir.assert_not_called()
+        self.assertIsNone(cache.get('mni:trava:tjto.jus.br'))  # a trava foi liberada
+
+    def test_desligado_nao_muda_o_ritmo(self):
+        with override_settings(MNI_RITMO_ADAPTATIVO=False):
+            self.requisitar(self.erro_http(503))
+            self.assertEqual(limitador.intervalo_atual('tjto.jus.br'), 2)
+
+
 class SaidaUnicaTests(SimpleTestCase):
     def test_so_judicial_http_chama_o_tribunal(self):
         """Toda requisição HTTP sai por judicial.http.requisitar, que aplica o limitador."""

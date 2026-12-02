@@ -42,3 +42,9 @@ def capturar_hashes(processo_id):
 def sincronizar_fila(tribunal):
     """Fila de sincronização do tribunal (docs/0004): um processo por vez, espaçados, em rodízio entre os usuários."""
     sincronizacao.processar_fila(tribunal)
+
+
+@shared_task(name='judicial.verificar_processo')
+def verificar_processo(processo_id):
+    """Verificação do processo aberto na tela, exibido do banco enquanto isso (docs/0005): prioridade de tela."""
+    sincronizacao.verificar(processo_id)

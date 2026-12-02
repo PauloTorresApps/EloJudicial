@@ -14,6 +14,12 @@ PRIORIDADE DA TELA (judicial/docs/0004): o que roda em segundo plano (bloco segu
 de sincronização) não pega a vez enquanto houver uma tela esperando pelo mesmo tribunal. A tela que
 espera deixa uma marca no cache, renovada a cada tentativa; o segundo plano só disputa a trava sem ela.
 Uma requisição de segundo plano já em andamento não é interrompida: a tela espera, no máximo, por ela.
+
+RITMO ADAPTATIVO (judicial/docs/0006): o TJTO bloqueia por IP quem abusa, e pelo mesmo IP podem sair consultas
+que este limitador não vê. Cada sinal de sobrecarga do tribunal (timeout, falha de conexão, HTTP 429/502/503/504)
+dobra o intervalo entre as requisições a ele, até MNI_INTERVALO_MAXIMO (ou o Retry-After, se maior). A cada
+SUCESSOS_PARA_ACELERAR respostas normais seguidas, o intervalo cai 25%, até voltar a MNI_INTERVALO. Com o ritmo
+reduzido, a tela que teria de esperar além da sua paciência recebe TribunalOcupado em vez de ficar presa.
 """
 
 import contextvars
@@ -33,6 +39,11 @@ PASSO = 0.2  # segundos entre as tentativas de pegar a trava
 ESPERA_TELA = 20  # telas: o gunicorn encerra a requisição em 30 s
 ESPERA_SEGUNDO_PLANO = 30 * 60  # segundo plano: cede a vez às telas pelo tempo que for preciso, até este limite
 MARCA_TELA_TTL = 2  # segundos: a marca some logo depois que a última tela deixa de esperar
+SUCESSOS_PARA_ACELERAR = 5  # respostas normais seguidas para reduzir o intervalo reduzido em 25%
+FATOR_RECUPERACAO = 0.75
+INTERVALO_APOS_SINAL = 4  # segundos: intervalo mínimo depois de um sinal de sobrecarga
+RETRY_AFTER_MAXIMO = 60 * 60  # segundos: teto para o Retry-After pedido pelo tribunal
+RITMO_TTL = 6 * 60 * 60  # segundos: sem requisições nesse tempo, o ritmo volta ao normal
 
 _espera_maxima = contextvars.ContextVar('espera_maxima', default=ESPERA_TELA)
 _em_segundo_plano = contextvars.ContextVar('em_segundo_plano', default=False)
@@ -92,13 +103,75 @@ def vez_do_tribunal(url):
             logger.warning('Tribunal %s ocupado: vez não chegou em %s s', tribunal, espera_maxima)
             raise TribunalOcupado('O tribunal está atendendo outras consultas do EloJudicial. Tente novamente em instantes.')
         sleep(PASSO)
-    intervalo = settings.MNI_INTERVALO
+    intervalo = intervalo_atual(tribunal)
+    requisitou = False
     try:
         anterior = cache.get(ultima)
         if anterior is not None and (espera := anterior + intervalo - agora()) > 0:
+            if espera > settings.MNI_INTERVALO and monotonic() + espera > limite:
+                # Ritmo reduzido (docs/0006): quem não pode esperar tanto (a tela) não fica presa na trava.
+                logger.warning('Tribunal %s em ritmo reduzido: próxima requisição só em %.0f s', tribunal, espera)
+                raise TribunalOcupado('O tribunal deu sinais de sobrecarga, e o EloJudicial reduziu o ritmo das '
+                                      'consultas a ele. Tente novamente em instantes.')
             sleep(espera)
+        requisitou = True
         yield
     finally:
-        cache.set(ultima, agora(), max(intervalo, 1) * 10)
+        if requisitou:
+            cache.set(ultima, agora(), max(intervalo, 1) * 10)
         if cache.get(trava) == token:  # não apaga a trava de outro processo se a nossa expirou
             cache.delete(trava)
+
+
+# --- ritmo adaptativo (judicial/docs/0006) --------------------------------------------------------------
+# Chamados por judicial.http dentro da vez do tribunal: uma requisição por vez, então sem disputa no ajuste.
+
+def _chaves_ritmo(tribunal):
+    return f'mni:ritmo:{tribunal}', f'mni:ritmo:sucessos:{tribunal}'
+
+
+def intervalo_atual(tribunal):
+    """Intervalo (segundos) entre as requisições ao tribunal: MNI_INTERVALO, ou mais se ele deu sinais de sobrecarga."""
+    base = settings.MNI_INTERVALO
+    if not settings.MNI_RITMO_ADAPTATIVO:
+        return base
+    reduzido = cache.get(_chaves_ritmo(tribunal)[0])
+    return max(base, reduzido) if reduzido is not None else base
+
+
+def registrar_sobrecarga(url, motivo, pedido=None):
+    """Sinal de sobrecarga do tribunal: dobra o intervalo (pedido: Retry-After, em segundos)."""
+    if not settings.MNI_RITMO_ADAPTATIVO:
+        return
+    tribunal = chave_tribunal(url)
+    ritmo, sucessos = _chaves_ritmo(tribunal)
+    atual = intervalo_atual(tribunal)
+    novo = min(max(atual * 2, settings.MNI_INTERVALO * 2, INTERVALO_APOS_SINAL), settings.MNI_INTERVALO_MAXIMO)
+    if pedido:
+        novo = max(novo, min(pedido, RETRY_AFTER_MAXIMO))
+    cache.set(ritmo, novo, RITMO_TTL)
+    cache.delete(sucessos)
+    logger.warning('Tribunal %s: %s; intervalo entre requisições de %.0f s para %.0f s.', tribunal, motivo, atual, novo)
+
+
+def registrar_sucesso(url):
+    """Resposta normal do tribunal: com o ritmo reduzido, conta para voltar aos poucos ao intervalo normal."""
+    if not settings.MNI_RITMO_ADAPTATIVO:
+        return
+    tribunal = chave_tribunal(url)
+    ritmo, sucessos = _chaves_ritmo(tribunal)
+    atual = cache.get(ritmo)
+    if atual is None:
+        return  # ritmo normal
+    seguidos = (cache.get(sucessos) or 0) + 1
+    if seguidos < SUCESSOS_PARA_ACELERAR:
+        cache.set(sucessos, seguidos, RITMO_TTL)
+        return
+    cache.delete(sucessos)
+    novo = atual * FATOR_RECUPERACAO
+    if novo <= settings.MNI_INTERVALO:
+        cache.delete(ritmo)
+        logger.info('Tribunal %s: ritmo normal de novo (%.0f s entre requisições).', tribunal, settings.MNI_INTERVALO)
+    else:
+        cache.set(ritmo, novo, RITMO_TTL)
+        logger.info('Tribunal %s: intervalo entre requisições de %.0f s para %.0f s.', tribunal, atual, novo)

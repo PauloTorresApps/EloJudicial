@@ -78,6 +78,7 @@ def processo(request, sistema_pk, pk, numero):
 def processo_dados(request, sistema_pk, pk, numero):
     """Fragmento HTML com o processo. Sincronizado há menos de uma hora, vem do banco sem falar com o
     tribunal; ?atualizar=1 (botão "Atualizar") verifica as alterações mesmo assim (judicial/docs/0004).
+    Fora da validade, vem do banco enquanto o worker verifica, e a tela recarrega sozinha (judicial/docs/0005).
     """
     ambiente = ambiente_ativo(sistema_pk, pk)
     numero = numero_valido(numero)
@@ -97,8 +98,9 @@ def processo_dados(request, sistema_pk, pk, numero):
 
     try:
         # Sincroniza com o tribunal só no necessário (consultarAlteracao) e monta o processo do banco.
-        acesso = sincronizacao.acessar(request.user, ambiente, credencial.login, senha_hash, numero,
-                                       forcar=request.GET.get('atualizar') == '1')
+        # Com dados guardados, a tela não espera o tribunal: o worker verifica e a tela recarrega (docs/0005).
+        acesso = sincronizacao.abrir(request.user, ambiente, credencial.login, senha_hash, numero,
+                                     forcar=request.GET.get('atualizar') == '1')
     except sincronizacao.EmSincronizacao as exc:
         contexto.update(em_sincronizacao=True, carregando=str(exc))  # a tela tenta de novo sozinha
     except mni.ErroMNI as exc:
@@ -107,6 +109,7 @@ def processo_dados(request, sistema_pk, pk, numero):
         resultado = acesso.resultado
         contexto['aviso'] = acesso.aviso
         contexto['em_sincronizacao'] = acesso.em_sincronizacao
+        contexto['verificando'] = acesso.verificando
         contexto['sincronizado_em'] = acesso.registro.sincronizado_em if acesso.registro else None
         if resultado.processo is not None:
             if not resultado.processo.numero:

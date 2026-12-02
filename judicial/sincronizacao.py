@@ -11,6 +11,8 @@ cabeçalho (com as partes), movimentos e documentos.
   incluir* correspondentes.
 - Validade de uma hora (judicial/docs/0004): sincronizado há menos de MNI_SINCRONIZACAO_VALIDADE
   (sincronizado_em), o acesso não fala com o tribunal; só o botão "Atualizar" (forcar=True) verifica.
+- A tela não espera o tribunal (judicial/docs/0005): processo com dados guardados e fora da validade é
+  exibido do banco na hora (abrir), e o worker verifica as alterações (verificar); a tela recarrega sozinha.
 - Fila (judicial/docs/0004): os processos dos avisos consultados entram na fila do tribunal, processada
   em segundo plano um processo por vez, com intervalo entre eles e rodízio entre os usuários.
 
@@ -61,6 +63,8 @@ class Acesso:
     registro: m.Processo | None = None
     conjuntos_atualizados: frozenset = frozenset()
     em_sincronizacao: bool = False  # a fila está atualizando o processo: a tela recarrega quando ela terminar
+    verificando: bool = False  # exibido do banco enquanto o worker verifica no tribunal (judicial/docs/0005)
+    motivo: str = ''  # o aviso sem o complemento "Exibindo os dados guardados em ..."
 
 
 # --- fluxo do acesso ----------------------------------------------------------------------------
@@ -76,10 +80,14 @@ def _buscar(usuario, ambiente, numero):
     return m.Processo.objects.filter(usuario=usuario, ambiente=ambiente, numero=numero).first()
 
 
+def _chave_trava_processo(usuario_id, ambiente_id, numero):
+    return f'mni:sincronizando:{usuario_id}:{ambiente_id}:{numero}'
+
+
 @contextmanager
 def _trava_processo(usuario, ambiente, numero, espera):
     """Um processo é sincronizado por uma só tela ou fila de cada vez. Rende True se conseguiu a trava."""
-    chave = f'mni:sincronizando:{usuario.pk}:{ambiente.pk}:{numero}'
+    chave = _chave_trava_processo(usuario.pk, ambiente.pk, numero)
     limite = monotonic() + espera
     obtida = cache.add(chave, True, TRAVA_PROCESSO_TTL)
     while not obtida and monotonic() < limite:
@@ -90,6 +98,96 @@ def _trava_processo(usuario, ambiente, numero, espera):
     finally:
         if obtida:
             cache.delete(chave)
+
+
+def abrir(usuario, ambiente, login, senha_hash, numero, forcar=False) -> Acesso:
+    """Tela do processo: a tela não espera o tribunal quando há dados guardados (judicial/docs/0005).
+
+    Processo com dados guardados e fora da validade de uma hora: exibido na hora do banco, enquanto o
+    worker verifica as alterações (tarefa judicial.verificar_processo). A tela recarrega sozinha até a
+    verificação terminar. Processo sem dados guardados (nunca aberto ou só o registro leve), dentro da
+    validade ou com o botão "Atualizar" (forcar): como antes, pelo acessar.
+    """
+    registro = _buscar(usuario, ambiente, numero)
+    if forcar or registro is None or registro.cabecalho_sincronizado_em is None or recente(registro):
+        return acessar(usuario, ambiente, login, senha_hash, numero, forcar=forcar)
+    if (falha := cache.get(_chave_falha_verificacao(registro.pk))) is not None:
+        tipo, conteudo = falha
+        if tipo == 'resultado':  # o tribunal recusou (senha, sem acesso): a tela trata como na consulta direta
+            if mni.falha_de_autenticacao(mni.ResultadoProcesso(sucesso=False, mensagens=conteudo)):
+                cache.delete(_chave_falha_verificacao(registro.pk))  # com a senha nova, verifica de novo
+            return Acesso(resultado=mni.ResultadoProcesso(sucesso=False, mensagens=conteudo))
+        return _local(registro, aviso=conteudo)  # não verifica de novo sozinha até a marca expirar
+    acesso = _local(registro)
+    acesso.em_sincronizacao = True  # a tela recarrega até a verificação (ou a fila) terminar
+    if cache.get(_chave_trava_processo(usuario.pk, ambiente.pk, numero)) is not None:
+        acesso.aviso = 'O processo está sendo atualizado em segundo plano.'  # pela fila
+        return acesso
+    agendar_verificacao(registro, login, senha_hash)
+    acesso.verificando = True
+    return acesso
+
+
+# --- verificação em segundo plano do processo aberto na tela (judicial/docs/0005) --------------------
+# Como na captura dos hashes, login e hash da senha ficam no cache sem persistência, nunca na mensagem.
+# A chave serve também de marca "verificação pendente": abas e recargas da tela não agendam outra.
+
+VERIFICACAO_TTL = 5 * 60  # segundos: se a tarefa morrer, a marca expira e a próxima abertura agenda de novo
+FALHA_VERIFICACAO_TTL = 5 * 60  # segundos sem nova verificação automática depois de uma falha
+ESPERA_VERIFICACAO = 2 * 60  # segundos que a verificação espera a vez do tribunal (no worker, não prende a tela)
+
+
+def _chave_verificacao(processo_id):
+    return f'mni:verificacao:{processo_id}'
+
+
+def _chave_falha_verificacao(processo_id):
+    return f'mni:verificacao:falha:{processo_id}'
+
+
+def agendar_verificacao(registro, login, senha_hash):
+    from .tasks import verificar_processo
+
+    if not cache.add(_chave_verificacao(registro.pk), (login, senha_hash), min(settings.MNI_SENHA_TTL, VERIFICACAO_TTL)):
+        return  # já há uma verificação pendente deste processo
+    processo_id = registro.pk
+    transaction.on_commit(lambda: verificar_processo.apply_async((processo_id,)))
+
+
+def verificar(processo_id):
+    """Verifica no tribunal o processo aberto na tela (tarefa judicial.verificar_processo).
+
+    Tem a prioridade de uma tela (não roda em limitador.segundo_plano): a fila cede a vez a ela. A falha
+    fica guardada por FALHA_VERIFICACAO_TTL para a tela exibir, e a tela não agenda outra verificação
+    nesse tempo; o botão "Atualizar" tenta na hora.
+    """
+    from . import limitador
+
+    chave = _chave_verificacao(processo_id)
+    falha = None
+    try:
+        acesso = cache.get(chave)
+        registro = m.Processo.objects.select_related('usuario', 'ambiente__sistema').filter(pk=processo_id).first()
+        if acesso is None or registro is None:
+            return
+        login, senha_hash = acesso
+        try:
+            with limitador.paciencia(ESPERA_VERIFICACAO):
+                resultado = acessar(registro.usuario, registro.ambiente, login, senha_hash, registro.numero, espera=0)
+        except mni.ErroMNI as exc:
+            falha = ('aviso', f'Não foi possível verificar atualizações no tribunal: {exc}')
+        except Exception:
+            logger.exception('Falha ao verificar o processo #%s', processo_id)
+            falha = ('aviso', 'Não foi possível verificar atualizações no tribunal.')
+        else:
+            if resultado.resultado.processo is None and not resultado.resultado.sucesso:
+                falha = ('resultado', list(resultado.resultado.mensagens))
+            elif resultado.motivo and not resultado.em_sincronizacao:
+                falha = ('aviso', resultado.motivo)
+    finally:
+        if falha is not None:
+            cache.set(_chave_falha_verificacao(processo_id), falha, FALHA_VERIFICACAO_TTL)
+        cache.delete(chave)
 
 
 def acessar(usuario, ambiente, login, senha_hash, numero, forcar=False, espera=ESPERA_TRAVA_TELA) -> Acesso:
@@ -178,10 +276,12 @@ def _local(registro, aviso='', conjuntos_atualizados=frozenset()) -> Acesso:
         # Documentos nunca gravados com movimentos gravados: o processo é grande demais para a lista deles.
         documentos_omitidos=registro.documentos_sincronizados_em is None and registro.movimentos_sincronizados_em is not None,
     )
+    motivo = aviso
     if aviso:
         quando = timezone.localtime(_ultima_sincronizacao(registro)).strftime('%d/%m/%Y %H:%M')
         aviso = f'{aviso} Exibindo os dados guardados em {quando}.'
-    return Acesso(resultado=resultado, aviso=aviso, registro=registro, conjuntos_atualizados=conjuntos_atualizados)
+    return Acesso(resultado=resultado, aviso=aviso, registro=registro, conjuntos_atualizados=conjuntos_atualizados,
+                  motivo=motivo)
 
 
 def _ultima_sincronizacao(registro):

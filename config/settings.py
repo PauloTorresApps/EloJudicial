@@ -224,8 +224,12 @@ MNI_SENHA_TTL = int(os.environ.get('MNI_SENHA_TTL', 2 * 60 * 60))
 # Intervalo mínimo (segundos) entre requisições ao mesmo tribunal, que também são feitas uma por
 # vez (judicial/limitador.py): rajadas de requisições podem levar ao bloqueio do IP do EloJudicial.
 MNI_INTERVALO = float(os.environ.get('MNI_INTERVALO', 2))
+# Ritmo adaptativo (judicial/docs/0006): sinais de sobrecarga do tribunal dobram o intervalo, até este teto.
+MNI_RITMO_ADAPTATIVO = os.environ.get('MNI_RITMO_ADAPTATIVO', '1') == '1'
+MNI_INTERVALO_MAXIMO = float(os.environ.get('MNI_INTERVALO_MAXIMO', 120))
 if sys.argv[1:2] == ['test']:
     MNI_INTERVALO = 0  # os testes não falam com tribunais; os do limitador ligam o intervalo
+    MNI_RITMO_ADAPTATIVO = False  # idem: os testes do limitador ligam o ritmo adaptativo
 # Sincronização dos processos (judicial/docs/0004): dentro da validade, o acesso não verifica alterações
 # sozinho; a fila dos processos dos avisos sincroniza um processo por vez, com este intervalo entre eles.
 MNI_SINCRONIZACAO_VALIDADE = int(os.environ.get('MNI_SINCRONIZACAO_VALIDADE', 60 * 60))

@@ -9,7 +9,7 @@
 {% endcapture %}
 
 {% if em_sincronizacao %}
-    {# A fila está sincronizando este processo: a tela recarrega sozinha (sem forçar) até ele estar pronto. #}
+    {# A fila ou o worker (verificação da tela, judicial/docs/0005) está com o processo: a tela recarrega sozinha (sem forçar) até ele estar pronto. #}
     <div hx-get="{{ url_dados }}" hx-trigger="load delay:3s" hx-target="#processo" hx-swap="innerHTML" aria-hidden="true"></div>
 {% endif %}
 
@@ -58,8 +58,11 @@
             {% for pr in p.prioridades_descricao %}{% include "unfold/helpers/label.html" with text=pr type="info" href="" %}{% endfor %}
         </div>
         <div class="flex gap-3 items-center shrink-0">
+            {% if verificando %}
+                <span class="flex gap-1 items-center text-subtle text-xs" role="status"><span class="animate-spin material-symbols-outlined text-sm">progress_activity</span>Verificando atualizações no tribunal…</span>
+            {% endif %}
             {% if sincronizado_em %}
-                <span class="text-subtle text-xs" title="Até uma hora depois, o processo é exibido com os dados guardados; o botão Atualizar verifica as alterações no tribunal.">Sincronizado em {{ sincronizado_em|date:"d/m/Y H:i" }}</span>
+                <span class="text-subtle text-xs" title="Até uma hora depois, o processo é exibido com os dados guardados. Passada a hora, ele aparece na hora com os dados guardados e é verificado no tribunal em segundo plano. O botão Atualizar verifica agora.">Sincronizado em {{ sincronizado_em|date:"d/m/Y H:i" }}</span>
             {% endif %}
             {{ botao_atualizar }}
         </div>

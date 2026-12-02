@@ -2,7 +2,8 @@
 
 - **Status:** Aceita (implementada em 2026-12-01: `judicial/sincronizacao.py`, `judicial/tasks.py`,
   migração `0022`). Substitui, na [0001](0001-sincronizacao-dos-processos.md), a decisão
-  "Entrada pelos avisos pendentes: registro leve, sem nenhuma requisição a mais"
+  "Entrada pelos avisos pendentes: registro leve, sem nenhuma requisição a mais". Complementada pela
+  [0005](0005-tela-nao-espera-o-tribunal.md): fora da validade, a tela vem do banco e o worker verifica
 - **Data:** 2026-12-01
 - **Origem:** pedido do responsável pelo projeto. A lista de processos ficava sem as partes da maioria
   dos processos (só o registro leve dos avisos), e cada abertura de um processo consultava o tribunal

@@ -124,6 +124,113 @@ class ValidadeTests(Base):
         self.assertTrue(all(planos))  # todas as requisições da fila e da captura em segundo plano
 
 
+class TelaNaoEsperaOTribunalTests(Base):
+    """Processo com dados guardados e fora da validade: a tela vem do banco e o worker verifica (docs/0005)."""
+
+    def url(self):
+        return reverse('sistemas:processo_dados', args=[self.eproc.pk, self.amb.pk, NUMERO])
+
+    def abrir_sem_executar(self, tribunal):
+        """Abre a tela sem rodar a tarefa agendada (devolve a resposta e o mock do agendamento)."""
+        with mock.patch.object(mni.ClienteMNI, '_enviar_bruto', autospec=True, side_effect=tribunal), \
+                mock.patch('judicial.tasks.verificar_processo.apply_async') as agendar, \
+                self.captureOnCommitCallbacks(execute=True):
+            return self.client.get(self.url()), agendar
+
+    def verificar(self, tribunal):
+        with mock.patch.object(mni.ClienteMNI, '_enviar_bruto', autospec=True, side_effect=tribunal), \
+                mock.patch('judicial.tasks.capturar_hashes.apply_async'):
+            sincronizacao.verificar(self.registro().pk)
+
+    def test_vencido_vem_do_banco_na_hora_e_agenda_a_verificacao(self):
+        self.sincronizado()
+        tribunal = Tribunal()
+        resp, agendar = self.abrir_sem_executar(tribunal)
+        self.assertEqual(tribunal.chamadas, [])  # a tela não falou com o tribunal
+        self.assertContains(resp, 'PESSOA AUTORA EXEMPLO')
+        self.assertContains(resp, 'Verificando atualizações no tribunal')
+        self.assertContains(resp, 'hx-trigger="load delay:3s"')
+        agendar.assert_called_once_with((self.registro().pk,))
+
+    def test_recargas_e_outras_abas_nao_agendam_outra_verificacao(self):
+        self.sincronizado()
+        _, agendar = self.abrir_sem_executar(Tribunal())
+        _, outra = self.abrir_sem_executar(Tribunal())
+        agendar.assert_called_once()
+        outra.assert_not_called()
+
+    def test_verificacao_atualiza_e_a_recarga_para(self):
+        self.sincronizado()
+        self.abrir_sem_executar(Tribunal())
+        tribunal = Tribunal(consultarAlteracao=alteracao(movimentos='m2'), consultarProcesso=RESPOSTA_COMPLETA)
+        self.verificar(tribunal)
+        self.assertEqual(tribunal.operacoes, ['consultarAlteracao', 'consultarProcesso'])
+        resp, agendar = self.abrir_sem_executar(Tribunal())
+        agendar.assert_not_called()
+        self.assertNotContains(resp, 'load delay:3s')
+        self.assertNotContains(resp, 'Verificando atualizações')
+
+    def test_falha_vira_aviso_sem_nova_tentativa_sozinha(self):
+        self.sincronizado()
+        self.abrir_sem_executar(Tribunal())
+        self.verificar(Tribunal(consultarAlteracao=mni.ErroMNI('Não foi possível conectar ao tribunal.')))
+        resp, agendar = self.abrir_sem_executar(Tribunal())
+        agendar.assert_not_called()
+        self.assertContains(resp, 'Não foi possível verificar atualizações no tribunal')
+        self.assertContains(resp, 'Exibindo os dados guardados em')
+        self.assertNotContains(resp, 'load delay:3s')
+
+    def test_senha_recusada_pede_a_senha_e_depois_verifica_de_novo(self):
+        from .test_avisos import RESPOSTA_FALHA_AUTH
+
+        self.sincronizado()
+        self.abrir_sem_executar(Tribunal())
+        self.verificar(Tribunal(consultarAlteracao=RESPOSTA_FALHA_AUTH.replace(
+            b'respostaConsultarAvisosPendentes', b'respostaConsultarAlteracao')))
+        resp, _ = self.abrir_sem_executar(Tribunal())
+        self.assertContains(resp, 'senha recusada pelo tribunal')
+        self.client.post(reverse('sistemas:informar_senha', args=[self.eproc.pk]), {'login': '123', 'senha': 's'})
+        _, agendar = self.abrir_sem_executar(Tribunal())
+        agendar.assert_called_once()
+
+    def test_com_a_fila_no_processo_nao_agenda(self):
+        self.sincronizado()
+        cache.add(f'mni:sincronizando:{self.user.pk}:{self.amb.pk}:{NUMERO}', True)
+        resp, agendar = self.abrir_sem_executar(Tribunal())
+        agendar.assert_not_called()
+        self.assertContains(resp, 'O processo está sendo atualizado em segundo plano.')
+        self.assertContains(resp, 'hx-trigger="load delay:3s"')
+
+    def test_botao_atualizar_e_registro_leve_continuam_esperando_o_tribunal(self):
+        self.sincronizado()
+        tribunal = Tribunal(consultarAlteracao=alteracao())
+        with mock.patch.object(mni.ClienteMNI, '_enviar_bruto', autospec=True, side_effect=tribunal), \
+                mock.patch('judicial.tasks.verificar_processo.apply_async') as agendar:
+            self.client.get(self.url(), {'atualizar': '1'})
+        self.assertEqual(tribunal.operacoes, ['consultarAlteracao'])
+        agendar.assert_not_called()
+
+    def test_verificacao_tem_a_prioridade_da_tela(self):
+        from judicial import limitador
+
+        planos, esperas = [], []
+        original = limitador.vez_do_tribunal
+
+        def registrar(url):
+            planos.append(limitador._em_segundo_plano.get())
+            esperas.append(limitador._espera_maxima.get())
+            return original(url)
+
+        self.sincronizado()
+        self.abrir_sem_executar(Tribunal())
+        with mock.patch('judicial.http.vez_do_tribunal', side_effect=registrar), \
+                mock.patch('judicial.http.urllib.request.urlopen', side_effect=OSError('sem rede')):
+            sincronizacao.verificar(self.registro().pk)
+        self.assertTrue(planos)
+        self.assertFalse(any(planos))  # a fila cede a vez a ela
+        self.assertEqual(set(esperas), {sincronizacao.ESPERA_VERIFICACAO})
+
+
 class FilaBase(Base):
     def setUp(self):
         super().setUp()

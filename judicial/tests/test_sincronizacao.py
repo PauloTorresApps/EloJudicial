@@ -187,10 +187,16 @@ class Base(TestCase):
         self.client.post(reverse('sistemas:informar_senha', args=[self.eproc.pk]), {'login': '123', 'senha': 's'})
 
     def acessar(self, tribunal):
+        """Abre o processo na tela. Se ela veio do banco com a verificação no worker (docs/0005), a tarefa roda
+        (Celery eager, ao fim do bloco) e a resposta devolvida é a da recarga seguinte da tela, como no navegador."""
+        url = reverse('sistemas:processo_dados', args=[self.eproc.pk, self.amb.pk, NUMERO])
         with mock.patch.object(mni.ClienteMNI, '_enviar_bruto', autospec=True, side_effect=tribunal), \
-                mock.patch('judicial.tasks.capturar_hashes.apply_async') as agendar, \
-                self.captureOnCommitCallbacks(execute=True):
-            resp = self.client.get(reverse('sistemas:processo_dados', args=[self.eproc.pk, self.amb.pk, NUMERO]))
+                mock.patch('judicial.tasks.capturar_hashes.apply_async') as agendar:
+            with self.captureOnCommitCallbacks(execute=True):
+                resp = self.client.get(url)
+            if resp.context and resp.context.get('verificando'):
+                with self.captureOnCommitCallbacks(execute=True):
+                    resp = self.client.get(url)
         return resp, agendar
 
     def registro(self):
