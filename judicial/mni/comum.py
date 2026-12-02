@@ -512,6 +512,31 @@ class ResultadoAlteracao:
 
 
 @dataclass
+class ComunicacaoProcessual:
+    """Comunicação devolvida pelo consultarTeorComunicacao (tipoComunicacaoProcessual)."""
+    id: str
+    tipo_prazo: str = ''
+    prazo: int | None = None
+    data_referencia: datetime | None = None  # com prazo: a data final; sem prazo: a da comunicação
+    data_prazo_calculado: datetime | None = None  # fim do prazo, quando o tribunal o abriu (ou já estava aberto)
+    inicio_prazo: datetime | None = None  # parâmetro dataInicioPrazo do eproc
+    teor: str = ''
+    parametros: list[tuple[str, str]] = field(default_factory=list)
+
+
+@dataclass
+class ResultadoTeor:
+    sucesso: bool
+    mensagens: list[str] = field(default_factory=list)
+    comunicacoes: list[ComunicacaoProcessual] = field(default_factory=list)
+
+    def comunicacao(self, id_aviso):
+        """A comunicação do aviso pedido (a única, se o tribunal devolver outro id); None se não veio."""
+        return next((c for c in self.comunicacoes if c.id == id_aviso),
+                    self.comunicacoes[0] if len(self.comunicacoes) == 1 else None)
+
+
+@dataclass
 class ConteudoDocumento:
     id: str
     mimetype: str

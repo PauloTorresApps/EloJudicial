@@ -5,9 +5,10 @@ em cada seção, agrupados por tipo de comunicação (recolhidos). Os urgentes (
 aparecem também juntos, num bloco no topo, sempre aberto. Redesenhado inteiro pelo botão (painel:avisos).
 Contexto: secoes, urgentes, total_urgentes, total_avisos, total_processos, novos, consultando, pedir_senha, erro_senha,
 erro, resultado, falha, consultado_em, ultima_consulta.
+"prazo" (Alpine): o aviso cujo prazo o usuário quer abrir; abre o diálogo de confirmação (_modal_abrir_prazo).
 {% endcomment %}
 {% url 'painel:avisos' as url_dados %}
-<div class="flex flex-col gap-4">
+<div class="flex flex-col gap-4" x-data="{ prazo: null }">
     <div class="bg-white border border-base-200 flex flex-col gap-3 px-4 py-3 rounded-default shadow-xs sm:flex-row sm:items-center sm:justify-between dark:bg-base-900 dark:border-base-800">
         <p class="text-important">
             {% if total_avisos %}
@@ -92,4 +93,5 @@ erro, resultado, falha, consultado_em, ultima_consulta.
             </div>
         {% endcomponent %}
     {% endif %}
+    {% include "judicial/processos/_modal_abrir_prazo.html" %}
 </div>

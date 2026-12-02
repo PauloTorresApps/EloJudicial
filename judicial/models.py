@@ -278,6 +278,10 @@ class AvisoPendente(DescricaoAviso, models.Model):
         help_text='Veio na consulta só de urgentes (tiposAviso=URG) ou com o tipo URG. O tipo do aviso '
                   'não basta: no MNI 3.0 ele vem do evento e pode ser outro (ex.: IDC).',
     )
+    ciencia_em = models.DateTimeField(
+        'ciência dada em', null=True, blank=True,
+        help_text='Quando o usuário abriu o prazo pelo EloJudicial (consultarTeorComunicacao). Não pode ser desfeito.',
+    )
     recebido_em = models.DateTimeField('recebido em', auto_now_add=True)
     atualizado_em = models.DateTimeField('atualizado em', auto_now=True)
 
@@ -295,6 +299,42 @@ class AvisoPendente(DescricaoAviso, models.Model):
     def __str__(self):
         # Sem dados do aviso: o texto aparece em telas da administração (ex.: ao excluir um usuário).
         return f'Aviso pendente #{self.pk}'
+
+    @property
+    def aguardando_abertura(self):
+        """O eproc informa "Aguardando Abertura" (outroParametro status) antes da ciência."""
+        return (self.situacao_tribunal or '').strip().lower() == 'aguardando abertura'
+
+    @property
+    def pode_abrir_prazo(self):
+        return self.aguardando_abertura and self.ciencia_em is None and bool(self.id_aviso)
+
+
+class ConsultaTeor(models.Model):
+    """Resposta bruta de cada consultarTeorComunicacao (abertura de prazo pelo EloJudicial).
+
+    A consulta do teor dá ciência ao usuário e o tribunal não a entrega de novo: a resposta, com o teor
+    da comunicação, é guardada exatamente como chegou, antes de ser interpretada.
+    """
+
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='consultas_teor', verbose_name='usuário',
+    )
+    ambiente = models.ForeignKey(Ambiente, on_delete=models.PROTECT, related_name='+', verbose_name='ambiente')
+    aviso = models.ForeignKey(AvisoPendente, on_delete=models.CASCADE, related_name='consultas_teor', verbose_name='aviso')
+    login = models.CharField('usuário no sistema', max_length=150)
+    realizada_em = models.DateTimeField('realizada em', auto_now_add=True)
+    resposta = models.BinaryField('resposta do tribunal (XML)')
+    sucesso = models.BooleanField('sucesso', null=True, help_text='Vazio: a resposta não pôde ser interpretada.')
+    mensagens = models.TextField('mensagens do tribunal', blank=True)
+
+    class Meta:
+        verbose_name = 'consulta de teor'
+        verbose_name_plural = 'consultas de teor'
+        ordering = ['-realizada_em']
+
+    def __str__(self):
+        return f'Consulta de teor #{self.pk}'
 
 
 # Processos sincronizados do MNI (judicial/docs/0001). Num módulo à parte, importado aqui para o Django registrá-los.

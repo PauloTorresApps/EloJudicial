@@ -8,4 +8,5 @@ app_name = 'painel'
 urlpatterns = [
     path('', views_processos.painel, name='index'),
     path('avisos/', views_processos.painel_avisos, name='avisos'),
+    path('avisos/<int:pk>/abrir-prazo/', views_processos.abrir_prazo, name='abrir_prazo'),
 ]

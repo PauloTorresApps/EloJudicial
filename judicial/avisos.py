@@ -9,9 +9,10 @@ import logging
 from dataclasses import dataclass, field
 
 from django.db import transaction
+from django.utils import timezone
 
 from . import mni, sincronizacao
-from .models import AvisoPendente, ConsultaAvisos
+from .models import AvisoPendente, ConsultaAvisos, ConsultaTeor
 
 logger = logging.getLogger(__name__)
 
@@ -135,6 +136,85 @@ def _registrar_processos(usuario, ambiente, registros):
             processos[numero] = None
         if processos[numero] is not None:
             AvisoPendente.objects.filter(pk=obj.pk).update(processo=processos[numero])
+
+
+def abrir_prazo(usuario, aviso, login, senha_hash, todos_do_processo=False):
+    """Dá ciência no tribunal (consultarTeorComunicacao), o que abre o prazo. IRREVERSÍVEL.
+
+    todos_do_processo=False: só este aviso (identificadorAviso). True: todos os avisos pendentes do usuário
+    no processo do aviso (numeroProcesso); o tribunal consome todos eles.
+
+    A resposta bruta fica gravada (ConsultaTeor) antes de ser interpretada: ela traz o teor das comunicações
+    e o tribunal não a entrega de novo. Com sucesso, cada aviso atingido recebe ciencia_em e, se o tribunal
+    informar o fim do prazo (dataPrazoCalculado), passa a "Aberto" com o início e o fim do prazo, como viriam
+    no consultarAvisosPendentes (inicioPrazo/finalPrazo).
+    Retorna (ResultadoTeor, avisos com a ciência registrada).
+    """
+    if todos_do_processo and not aviso.numero_processo:
+        raise ValueError('Aviso sem número de processo.')
+    consulta = None
+
+    def guardar_resposta(conteudo):
+        nonlocal consulta
+        consulta = ConsultaTeor.objects.create(
+            usuario=usuario, ambiente=aviso.ambiente, aviso=aviso, login=login, resposta=bytes(conteudo),
+        )
+
+    pedido = {'numero_processo': aviso.numero_processo} if todos_do_processo else {'id_aviso': aviso.id_aviso}
+    try:
+        resultado = mni.consultar_teor_comunicacao(aviso.ambiente, login, senha_hash, ao_receber=guardar_resposta,
+                                                   **pedido)
+    except mni.RespostaGrandeDemais:
+        if consulta is not None:
+            consulta.mensagens = 'Resposta acima do tamanho máximo: gravada só até o limite, sem interpretação.'
+            consulta.save(update_fields=['mensagens'])
+        raise
+    atingidos = []
+    with transaction.atomic():
+        if consulta is not None:
+            consulta.sucesso = resultado.sucesso
+            consulta.mensagens = '\n'.join(resultado.mensagens)
+            consulta.save(update_fields=['sucesso', 'mensagens'])
+        if resultado.sucesso:
+            if todos_do_processo:
+                # O tribunal desativa todos os avisos pendentes do processo: todos os que aguardavam abertura
+                # aqui ficam com a ciência, com as datas da comunicação correspondente quando ela vier.
+                por_id = {c.id: c for c in resultado.comunicacoes if c.id}
+                atingidos = [a for a in AvisoPendente.objects.filter(
+                    usuario=usuario, ambiente=aviso.ambiente, numero_processo=aviso.numero_processo, pendente=True,
+                    ciencia_em__isnull=True) if a.pode_abrir_prazo]
+                for a in atingidos:
+                    _registrar_ciencia(a, por_id.get(a.id_aviso))
+                sem_registro = set(por_id) - {a.id_aviso for a in atingidos}
+                if sem_registro:
+                    logger.info('Abertura de prazo por processo: %s comunicação(ões) sem aviso aguardando abertura '
+                                'guardado (consulta de teor #%s).', len(sem_registro), consulta.pk if consulta else '-')
+            else:
+                _registrar_ciencia(aviso, resultado.comunicacao(aviso.id_aviso))
+                atingidos = [aviso]
+    logger.info('Abertura de prazo (%s) do aviso #%s: %s, %s aviso(s) com ciência (consulta de teor #%s).',
+                'processo' if todos_do_processo else 'aviso', aviso.pk,
+                'sucesso' if resultado.sucesso else 'recusada', len(atingidos), consulta.pk if consulta else '-')
+    return resultado, atingidos
+
+
+def _registrar_ciencia(aviso, comunicacao):
+    aviso.ciencia_em = timezone.now()
+    campos = ['ciencia_em', 'atualizado_em']
+    if comunicacao is not None and comunicacao.data_prazo_calculado:
+        # Mesmo formato do consultarAvisosPendentes do eproc: horário de Brasília, AAAAMMDDHHMMSS.
+        novos = [('finalPrazo', _data_eproc(comunicacao.data_prazo_calculado))]
+        if comunicacao.inicio_prazo:
+            novos.append(('inicioPrazo', _data_eproc(comunicacao.inicio_prazo)))
+        substituidos = {nome for nome, _ in novos}
+        aviso.parametros = [par for par in aviso.parametros if par[0] not in substituidos] + [list(p) for p in novos]
+        aviso.situacao_tribunal = 'Aberto'
+        campos += ['parametros', 'situacao_tribunal']
+    aviso.save(update_fields=campos)
+
+
+def _data_eproc(valor):
+    return timezone.localtime(valor).strftime('%Y%m%d%H%M%S')
 
 
 def ultima_consulta(usuario, ambiente):

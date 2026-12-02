@@ -57,6 +57,19 @@ urgentes, que junta tipos diferentes: mostra o tipo de cada aviso em vez da etiq
                             {% elif aviso.prazo_descricao %}
                                 <div class="text-subtle text-xs">Prazo: {{ aviso.prazo_descricao }}</div>
                             {% endif %}
+                            {% if aviso.pode_abrir_prazo %}
+                                {# Confirmação em _modal_abrir_prazo: dá ciência da intimação e não pode ser desfeita. #}
+                                <button type="button"
+                                        class="bg-primary-600 border border-transparent cursor-pointer flex font-medium gap-1 items-center mt-2 px-2 py-1 rounded-default shadow-xs text-white text-xs hover:bg-primary-700"
+                                        data-url="{% url 'painel:abrir_prazo' aviso.pk %}" data-processo="{{ item.numero_formatado|default:'sem número' }}"
+                                        data-aguardando="{{ aviso.aguardando_no_processo|default:1 }}" data-por-processo="{{ aviso.numero_processo|yesno:'1,' }}"
+                                        data-movimento="{% if aviso.evento %}Evento {{ aviso.evento }}{% if aviso.movimento %} · {% endif %}{% endif %}{{ aviso.movimento|default:aviso.tipo }}"
+                                        x-on:click="prazo = { ...$el.dataset }">
+                                    <span class="material-symbols-outlined text-sm">timer</span>Abrir Prazo
+                                </button>
+                            {% elif aviso.ciencia_em and not aviso.prazo_aberto %}
+                                <div class="text-subtle text-xs" title="Ciência dada pelo EloJudicial; o tribunal não informou o prazo final">Ciência em {{ aviso.ciencia_em|date:"d/m/Y H:i" }}</div>
+                            {% endif %}
                             {% if aviso.data_audiencia %}
                                 <div class="flex font-semibold gap-1 items-center mt-1 text-orange-700 text-xs dark:text-orange-400">
                                     <span class="material-symbols-outlined text-sm">event</span>{{ aviso.audiencia_descricao }}: {{ aviso.data_audiencia|date:"d/m/Y H:i" }}

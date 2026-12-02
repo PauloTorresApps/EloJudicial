@@ -14,8 +14,8 @@ from .comum import (
     CABECALHO, DOCUMENTOS, MOVIMENTOS, TODOS_OS_CONJUNTOS, Assunto, Aviso, ConteudoDocumento, DescricaoAviso,
     Deslocamento, Documento, DocumentoIdentificacao, Endereco, ErroMNI, Movimento, NumeroInvalido, OrgaoJulgador,
     Parte, Pessoa, Polo, Processo, Representante, RespostaGrandeDemais, ResultadoAlteracao, ResultadoAvisos,
-    ResultadoDocumentos, ResultadoProcesso, falha_de_autenticacao, formatar_documento, formatar_numero_processo,
-    formatar_oab, normalizar_numero_processo, organizar_processo,
+    ResultadoDocumentos, ResultadoProcesso, ResultadoTeor, falha_de_autenticacao, formatar_documento,
+    formatar_numero_processo, formatar_oab, normalizar_numero_processo, organizar_processo,
 )
 from .v222 import ClienteMNI222
 from .v300 import ClienteMNI300
@@ -64,6 +64,12 @@ def consultar_documentos(ambiente, login, senha, numero, ids_documentos) -> Resu
     return cliente(ambiente).consultar_documentos(login, senha, numero, ids_documentos)
 
 
+def consultar_teor_comunicacao(ambiente, login, senha, id_aviso='', numero_processo='', ao_receber=None) -> ResultadoTeor:
+    """Irreversível: dá ciência do aviso (ou de todos os avisos do processo) e, no eproc, abre o prazo.
+    Veja ClienteMNI.consultar_teor_comunicacao."""
+    return cliente(ambiente).consultar_teor_comunicacao(login, senha, id_aviso, numero_processo, ao_receber=ao_receber)
+
+
 def descrever_competencia(ambiente, processo):
     """Preenche processo.competencia_descricao quando a versão permite. Falhas não impedem a exibição."""
     try:
@@ -78,7 +84,8 @@ __all__ = [
     'Endereco', 'OrgaoJulgador', 'Pessoa', 'ResultadoAlteracao', 'consultar_alteracao', 'organizar_processo',
     'Aviso', 'ClienteMNI', 'ClienteMNI222', 'ClienteMNI300', 'ConteudoDocumento', 'DescricaoAviso', 'Documento',
     'ErroMNI', 'Movimento', 'NumeroInvalido', 'Parte', 'Polo', 'Processo', 'Representante', 'RespostaGrandeDemais',
-    'ResultadoAvisos', 'ResultadoDocumentos', 'ResultadoProcesso', 'cliente', 'consultar_avisos_pendentes',
+    'ResultadoAvisos', 'ResultadoDocumentos', 'ResultadoProcesso', 'ResultadoTeor', 'cliente', 'consultar_avisos_pendentes',
+    'consultar_teor_comunicacao',
     'consultar_documento', 'consultar_documentos', 'consultar_processo', 'descrever_competencia',
     'falha_de_autenticacao', 'formatar_documento', 'formatar_numero_processo', 'formatar_oab', 'normalizar_numero_processo',
 ]

@@ -15,7 +15,7 @@ from .. import http
 from ..limitador import TribunalOcupado
 from .comum import (
     DOCUMENTOS, TODOS_OS_CONJUNTOS, ErroMNI, ResultadoAlteracao, ResultadoAvisos, ResultadoDocumentos, ResultadoProcesso,
-    RespostaGrandeDemais,
+    ResultadoTeor, RespostaGrandeDemais,
 )
 
 logger = logging.getLogger('judicial.mni')
@@ -78,7 +78,46 @@ class ClienteMNI(ABC):
     @abstractmethod
     def interpretar_documentos(conteudo, content_type='') -> ResultadoDocumentos: ...
 
+    # Teor da comunicação (consultarTeorComunicacao): no eproc, dá ciência do aviso e abre o prazo.
+    # Vazio: a versão não oferece a operação por este cliente.
+    OPERACAO_TEOR = ''
+
+    @staticmethod
+    def envelope_consultar_teor(login, senha, id_aviso='', numero_processo='') -> bytes:
+        raise NotImplementedError
+
+    @staticmethod
+    def interpretar_teor(conteudo) -> ResultadoTeor:
+        raise NotImplementedError
+
     # --- consultas ---------------------------------------------------------------------------
+
+    def consultar_teor_comunicacao(self, login, senha, id_aviso='', numero_processo='', ao_receber=None) -> ResultadoTeor:
+        """ATENÇÃO: operação irreversível. No eproc, consultar o teor dá ciência da comunicação ao
+        consultante, abre o prazo (se o usuário de serviço estiver configurado para isso) e desativa o
+        aviso: a resposta, que traz o teor, não é entregue de novo. Por isso ao_receber(conteudo)
+        recebe a resposta bruta antes de ela ser interpretada.
+
+        Um dos dois: id_aviso (só aquele aviso) ou numero_processo (todos os avisos pendentes do
+        consultante no processo).
+        """
+        if not self.OPERACAO_TEOR:
+            raise ErroMNI(f'A abertura de prazo ainda não está disponível no MNI {self.VERSAO}.')
+        if bool(id_aviso) == bool(numero_processo):
+            raise ValueError('Informe o identificador do aviso ou o número do processo (só um dos dois).')
+        corpo = self.envelope_consultar_teor(login, senha, id_aviso, numero_processo)
+        try:
+            # Pode trazer os documentos da comunicação: o limite é o dos documentos.
+            conteudo, _ = self._enviar_bruto(self.OPERACAO_TEOR, corpo, limite=TAMANHO_MAXIMO_DOCUMENTO)
+        except RespostaGrandeDemais as exc:
+            if ao_receber is not None and exc.conteudo:  # mesmo cortada, é a única cópia
+                ao_receber(exc.conteudo)
+            raise
+        if ao_receber is not None:
+            ao_receber(conteudo)
+        logger.info('%s (MNI %s): %s, %d bytes', self.OPERACAO_TEOR, self.VERSAO,
+                    f'aviso {id_aviso}' if id_aviso else f'processo {numero_processo}', len(conteudo))
+        return self.interpretar_teor(conteudo)
 
     def consultar_avisos_pendentes(self, login, senha, ao_receber=None, todos_prazos=False, tipos=()) -> ResultadoAvisos:
         """ATENÇÃO: o tribunal entrega cada aviso pendente uma única vez — depois desta consulta

@@ -1,0 +1,72 @@
+{% load unfold %}
+{% comment %}
+Confirmação da abertura de prazo (consultarTeorComunicacao): irreversível, dá ciência da intimação.
+Um só diálogo para a lista: usa a variável Alpine "prazo" do elemento pai (x-data="{ prazo: null }"),
+preenchida pelo botão "Abrir Prazo" com os data-* do aviso (url, processo, movimento, aguardando, porProcesso).
+O usuário escolhe o alcance (campo "escopo"): só o aviso selecionado ou todos os avisos do processo.
+{% endcomment %}
+<div class="flex flex-col fixed inset-0 items-center justify-center p-4 z-[1000]" x-cloak x-show="prazo" x-transition.opacity
+     x-on:keydown.escape.window="if (!enviando) prazo = null" x-data="{ enviando: false, escopo: 'aviso' }"
+     x-effect="prazo; escopo = 'aviso'"
+     role="alertdialog" aria-modal="true" aria-labelledby="titulo-abrir-prazo" aria-describedby="texto-abrir-prazo">
+    <div class="absolute backdrop-blur-xs bg-base-900/20 inset-0 dark:bg-base-900/80" x-on:click="if (!enviando) prazo = null"></div>
+
+    <form method="post" x-bind:action="prazo && prazo.url" x-on:submit="enviando = true"
+          class="bg-white flex flex-col max-w-xl overflow-hidden relative rounded-default shadow-lg w-full dark:bg-base-800"
+          x-trap.noscroll="prazo">
+        {% csrf_token %}
+        <div class="border-b border-base-200 flex gap-3 items-center px-6 py-4 dark:border-base-700">
+            <div class="bg-orange-600 flex h-[38px] items-center justify-center rounded-default shrink-0 text-white w-[38px]">
+                <span class="material-symbols-outlined">warning</span>
+            </div>
+            <div class="flex flex-col">
+                <h2 id="titulo-abrir-prazo" class="font-semibold text-[15px] text-important">Abrir prazo</h2>
+                <p class="text-subtle">Processo <span class="font-medium tabular-nums text-important" x-text="prazo && prazo.processo"></span></p>
+            </div>
+        </div>
+
+        <div class="flex flex-col gap-3 leading-relaxed px-6 py-4" id="texto-abrir-prazo">
+            <fieldset class="flex flex-col gap-2">
+                <legend class="font-semibold mb-2 text-important">Abrir o prazo de:</legend>
+                <label class="border cursor-pointer flex gap-3 items-start px-3 py-2 rounded-default"
+                       x-bind:class="escopo === 'aviso' ? 'border-primary-600 bg-primary-50 dark:border-primary-500 dark:bg-primary-500/20' : 'border-base-200 dark:border-base-700'">
+                    <input type="radio" name="escopo" value="aviso" x-model="escopo" class="mt-1">
+                    <span class="flex flex-col">
+                        <span class="font-medium text-important">Somente este aviso</span>
+                        <span class="text-subtle text-sm" x-text="prazo && prazo.movimento"></span>
+                    </span>
+                </label>
+                <label class="border flex gap-3 items-start px-3 py-2 rounded-default"
+                       x-bind:class="(escopo === 'processo' ? 'border-primary-600 bg-primary-50 dark:border-primary-500 dark:bg-primary-500/20' : 'border-base-200 dark:border-base-700')
+                                     + (prazo && prazo.porProcesso ? ' cursor-pointer' : ' cursor-not-allowed opacity-50')">
+                    <input type="radio" name="escopo" value="processo" x-model="escopo" class="mt-1"
+                           x-bind:disabled="!(prazo && prazo.porProcesso)">
+                    <span class="flex flex-col">
+                        <span class="font-medium text-important">Todos os avisos do processo</span>
+                        <span class="text-subtle text-sm">
+                            Todas as comunicações pendentes para você neste processo no tribunal, inclusive as que não aparecem no Painel.
+                            <template x-if="prazo && prazo.porProcesso">
+                                <span x-text="prazo.aguardando == 1 ? 'No Painel, só este aguarda abertura.' : 'No Painel, ' + prazo.aguardando + ' avisos aguardam abertura.'"></span>
+                            </template>
+                        </span>
+                    </span>
+                </label>
+            </fieldset>
+            <p class="text-important">
+                Você dará <strong x-text="escopo === 'processo' ? 'ciência de todas as intimações pendentes do processo' : 'ciência da intimação'">ciência da intimação</strong>
+                e o <strong>prazo começará a contar a partir deste momento</strong>.
+            </p>
+            <p class="font-semibold text-red-700 dark:text-red-400">Esta operação não poderá ser desfeita.</p>
+        </div>
+
+        <div class="border-t border-base-200 flex gap-3 justify-end px-6 py-4 dark:border-base-700">
+            <button type="button" x-on:click="prazo = null" x-bind:disabled="enviando"
+                    class="bg-white border border-base-200 cursor-pointer font-medium px-3 py-2 rounded-default shadow-xs text-important hover:bg-base-100/80 disabled:opacity-50 dark:bg-transparent dark:border-base-700 dark:hover:bg-base-800/80">Cancelar</button>
+            <button type="submit" x-bind:disabled="enviando"
+                    class="bg-primary-600 border border-transparent cursor-pointer flex font-medium gap-1 items-center px-3 py-2 rounded-default shadow-xs text-white hover:bg-primary-700 disabled:opacity-50">
+                <span class="material-symbols-outlined" x-bind:class="{ 'animate-spin': enviando }" x-text="enviando ? 'progress_activity' : 'timer'">timer</span>
+                <span x-text="enviando ? 'Abrindo prazo…' : (escopo === 'processo' ? 'Abrir prazo de todos' : 'Abrir prazo')">Abrir prazo</span>
+            </button>
+        </div>
+    </form>
+</div>

@@ -1,17 +1,21 @@
 import mimetypes
 import re
+from collections import Counter
 from urllib.parse import urlsplit
 
 from django.contrib import messages
+from django.core.cache import cache
 from django.core.paginator import Paginator
 from django.db.models import Count, F, Q
 from django.db.models.functions import Coalesce, Greatest
 from django.http import Http404, HttpResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.http import require_POST
 
-from . import mni, senhas, sincronizacao
-from .models import Parte as ParteGravada, Processo as ProcessoGravado
+from . import avisos, mni, senhas, sincronizacao
+from .models import AvisoPendente, Parte as ParteGravada, Processo as ProcessoGravado
 from .preferencias import ambiente_padrao, avisos_todos_prazos, definir_avisos_todos_prazos
 from .selecao_documentos import documentos_da_tabela, lembrar_documentos, selecao_inicial
 from .avisos import agrupar_urgentes, avisos_guardados, separar_por_situacao, ultima_consulta
@@ -25,6 +29,7 @@ SESSAO_BUSCA = 'busca_processo'
 # Paginação da tabela de eventos (feita no navegador; ver static/judicial/eventos.js).
 EVENTOS_POR_PAGINA = [(10, '10'), (25, '25'), (35, '35'), (50, '50'), (100, '100'), (0, 'Tudo')]
 EVENTOS_POR_PAGINA_PADRAO = 35
+TRAVA_ABRIR_PRAZO = 120  # segundos: acima do tempo máximo de uma chamada ao tribunal
 
 
 def buscar(request):
@@ -288,6 +293,71 @@ def painel_avisos(request):
     return render(request, 'judicial/processos/_avisos_por_tipo.html', contexto)
 
 
+@require_POST
+def abrir_prazo(request, pk):
+    """Dá ciência no tribunal de um aviso "aguardando abertura", o que abre o prazo. Irreversível: a tela
+    pede confirmação antes. Com escopo=processo, de todos os avisos pendentes do processo; senão, só deste.
+    Volta ao Painel com o resultado numa mensagem.
+    """
+    ambiente = ambiente_de_trabalho(request)
+    if ambiente is None:
+        raise Http404('Sem ambiente de trabalho.')
+    aviso = get_object_or_404(AvisoPendente, pk=pk, usuario=request.user, ambiente=ambiente, pendente=True)
+    todos = request.POST.get('escopo') == 'processo' and bool(aviso.numero_processo)
+    painel_url = reverse('painel:index')
+    if not aviso.pode_abrir_prazo:
+        messages.warning(request, 'O prazo deste aviso já foi aberto ou ele não aguarda abertura.')
+        return redirect(painel_url)
+    credencial = credencial_do_usuario(request, ambiente.sistema)
+    senha_hash = senhas.obter(request, ambiente.sistema)
+    if credencial is None or senha_hash is None:
+        messages.warning(request, f'Informe a senha do {ambiente.sistema.nome} para abrir o prazo.')
+        return redirect(painel_url)
+    # Um clique duplo (ou "este aviso" e "todos" ao mesmo tempo) não pode virar duas chamadas ao tribunal
+    # para o mesmo processo: a segunda falharia, porque os avisos já foram consumidos.
+    trava = f'abrir-prazo:{request.user.pk}:{ambiente.pk}:{aviso.numero_processo or f"aviso-{aviso.pk}"}'
+    if not cache.add(trava, True, TRAVA_ABRIR_PRAZO):
+        messages.info(request, 'Já há uma abertura de prazo em andamento neste processo.')
+        return redirect(painel_url)
+    numero = aviso.numero_processo_formatado or 'sem número'
+    try:
+        resultado, atingidos = avisos.abrir_prazo(request.user, aviso, credencial.login, senha_hash,
+                                                  todos_do_processo=todos)
+    except mni.ErroMNI as exc:
+        messages.error(request, f'O prazo do processo {numero} não foi aberto: {exc}')
+        return redirect(painel_url)
+    finally:
+        cache.delete(trava)
+    if mni.falha_de_autenticacao(resultado):
+        senhas.esquecer(request, ambiente.sistema)
+        messages.error(request, 'O tribunal recusou a senha; informe-a de novo. O prazo não foi aberto.')
+    elif not resultado.sucesso:
+        detalhe = ' '.join(resultado.mensagens) or 'tente novamente em instantes.'
+        messages.error(request, f'O tribunal não abriu o prazo do processo {numero}: {detalhe}')
+    else:
+        _mensagem_prazos_abertos(request, numero, atingidos, todos)
+    return redirect(painel_url)
+
+
+def _mensagem_prazos_abertos(request, numero, atingidos, todos):
+    finais = sorted({timezone.localtime(a.data_final_prazo).date() for a in atingidos if a.data_final_prazo})
+    sem_data = sum(1 for a in atingidos if not a.data_final_prazo)
+    if not atingidos:  # por processo: o tribunal deu a ciência, mas nenhum aviso guardado aguardava abertura
+        messages.warning(request, f'O tribunal registrou a ciência no processo {numero}. Confira a situação dos '
+                                  'prazos no próprio sistema do tribunal.')
+        return
+    if finais:
+        quantos = f'{len(atingidos) - sem_data} avisos' if todos and len(atingidos) - sem_data > 1 else ''
+        datas = ', '.join(f'{d:%d/%m/%Y}' for d in finais)
+        messages.success(request, f'Prazo aberto{f" em {quantos}" if quantos else ""} no processo {numero}. '
+                                  f'Prazo final: {datas}.')
+    if sem_data:
+        # Ex.: usuário de serviço do eproc configurado para não abrir prazo na consulta do teor, ou prazo do DJEN.
+        avisos_txt = f'{sem_data} aviso{"s" if sem_data > 1 else ""}' if todos else 'o aviso'
+        messages.warning(request, f'Ciência registrada no processo {numero}, mas o tribunal não informou o prazo '
+                                  f'final para {avisos_txt}. Confira a situação do prazo no próprio sistema do tribunal.')
+
+
 def _contexto_avisos(request, ambiente, credencial, consulta=None):
     guardados = list(avisos_guardados(request.user, ambiente).select_related('processo'))
     secoes = separar_por_situacao(guardados)
@@ -295,6 +365,10 @@ def _contexto_avisos(request, ambiente, credencial, consulta=None):
     registros = {p.registro.pk: p.registro for g in [urgentes, *(g for s in secoes for g in s.grupos)] if g
                  for p in g.processos if p.registro}
     _resumir_partes(registros.values())
+    # Para o diálogo de abertura de prazo: quantos avisos de cada processo aguardam abertura.
+    aguardando = Counter(a.numero_processo for a in guardados if a.pode_abrir_prazo and a.numero_processo)
+    for a in guardados:
+        a.aguardando_no_processo = aguardando.get(a.numero_processo, 0)
     return {
         'ambiente': ambiente, 'sistema': ambiente.sistema, 'credencial': credencial,
         'secoes': secoes, 'urgentes': urgentes,

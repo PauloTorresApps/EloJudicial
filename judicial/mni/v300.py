@@ -1,7 +1,7 @@
 """Cliente do MNI 3.0 (namespace http://www.cnj.jus.br/mni/v300/).
 
-Operações: consultarAvisosPendentes, consultarProcesso, consultarDocumentosProcesso e
-consultarCompetencias. Usado pelo eproc e pelo PJe da Justiça do Trabalho.
+Operações: consultarAvisosPendentes, consultarProcesso, consultarDocumentosProcesso,
+consultarTeorComunicacao e consultarCompetencias. Usado pelo eproc e pelo PJe da Justiça do Trabalho.
 """
 
 import logging
@@ -11,11 +11,11 @@ from django.core.cache import cache
 
 from .base import ClienteMNI
 from .comum import (
-    CABECALHO, DOCUMENTOS, MOVIMENTOS, TODOS_OS_CONJUNTOS, Assunto, Aviso, ConteudoDocumento, Deslocamento, Documento,
-    DocumentoIdentificacao, Endereco, ErroMNI, Movimento, OrgaoJulgador, Parte, Pessoa, Polo, Processo, Representante,
-    ResultadoAlteracao, ResultadoAvisos, ResultadoDocumentos, ResultadoProcesso, booleano, conteudo_binario,
-    corpo_resposta, data, data_local, data_simples, envelope_soap, filho, filhos, nulo, numero, numero_unico,
-    ordem_data, organizar_processo, qualificacao, separar_mtom, serializar, texto, textos,
+    CABECALHO, DOCUMENTOS, MOVIMENTOS, TODOS_OS_CONJUNTOS, Assunto, Aviso, ComunicacaoProcessual, ConteudoDocumento,
+    Deslocamento, Documento, DocumentoIdentificacao, Endereco, ErroMNI, Movimento, OrgaoJulgador, Parte, Pessoa, Polo,
+    Processo, Representante, ResultadoAlteracao, ResultadoAvisos, ResultadoDocumentos, ResultadoProcesso, ResultadoTeor,
+    booleano, conteudo_binario, corpo_resposta, data, data_local, data_simples, envelope_soap, filho, filhos, nulo,
+    numero, numero_unico, ordem_data, organizar_processo, qualificacao, separar_mtom, serializar, texto, textos,
 )
 
 logger = logging.getLogger('judicial.mni')
@@ -32,6 +32,7 @@ class ClienteMNI300(ClienteMNI):
     NAMESPACE_WSDL = NS_MNI
     PREFIXO_ACAO = NS_MNI
     OPERACAO_DOCUMENTO = 'consultarDocumentosProcesso'
+    OPERACAO_TEOR = 'consultarTeorComunicacao'
 
     # --- envelopes ---------------------------------------------------------------------------
 
@@ -80,6 +81,17 @@ class ClienteMNI300(ClienteMNI):
         SubElement(req, f'{{{NS_SERVICO}}}numeroProcesso').text = numero
         for id_documento in ids_documentos:  # idDocumento: maxOccurs="unbounded" no XSD
             SubElement(req, f'{{{NS_SERVICO}}}idDocumento').text = id_documento
+        return serializar(env)
+
+    @staticmethod
+    def envelope_consultar_teor(login, senha, id_aviso='', numero_processo=''):
+        # <choice> entre numeroProcesso e identificadorAviso. Pelo aviso: só ele. Pelo número do processo:
+        # o tribunal dá ciência de todas as comunicações pendentes do consultante no processo.
+        env, req = _requisicao('requisicaoConsultarTeorComunicacao', login, senha)
+        if id_aviso:
+            SubElement(req, f'{{{NS_SERVICO}}}identificadorAviso').text = id_aviso
+        else:
+            SubElement(req, f'{{{NS_SERVICO}}}numeroProcesso').text = numero_processo
         return serializar(env)
 
     @staticmethod
@@ -132,6 +144,27 @@ class ClienteMNI300(ClienteMNI):
             ))
         avisos.sort(key=lambda av: ordem_data(av.data_disponibilizacao), reverse=True)
         return ResultadoAvisos(sucesso=sucesso, mensagens=mensagens, avisos=avisos)
+
+    @staticmethod
+    def interpretar_teor(conteudo):
+        resposta = corpo_resposta(conteudo)
+        sucesso, mensagens = _recibo(resposta)
+        comunicacoes = []
+        for c in filhos(resposta, 'comunicacoes'):
+            prazo = texto(c, 'prazo')
+            # tipoParametro: nome e valor em atributos (o eproc manda dataInicioPrazo).
+            parametros = [(p.get('nome', ''), p.get('valor', '')) for p in filhos(c, 'parametro')]
+            comunicacoes.append(ComunicacaoProcessual(
+                id=texto(c, 'id'),
+                tipo_prazo=texto(c, 'tipoPrazo'),
+                prazo=int(prazo) if prazo.isdigit() else None,
+                data_referencia=data_local(texto(c, 'dataReferencia')),
+                data_prazo_calculado=data_local(texto(c, 'dataPrazoCalculado')),
+                inicio_prazo=data_local(next((v for n, v in parametros if n == 'dataInicioPrazo'), '')),
+                teor=texto(c, 'teor'),
+                parametros=parametros,
+            ))
+        return ResultadoTeor(sucesso=sucesso, mensagens=mensagens, comunicacoes=comunicacoes)
 
     @staticmethod
     def interpretar_processo(conteudo):
