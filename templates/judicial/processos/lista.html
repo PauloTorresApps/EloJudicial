@@ -31,43 +31,49 @@
     {% endif %}
 
     {% if pagina.object_list %}
-        <section class="bg-white border border-base-200 overflow-hidden rounded-default shadow-xs dark:bg-base-900 dark:border-base-800">
+        {# Mesma organização da lista de avisos do Painel (_grupo_avisos): processo com juízo e partes, classe, assunto. #}
+        <section class="elo-lista-processos">
             <div class="overflow-x-auto">
-                <table class="border-separate border-spacing-none w-full">
-                    <thead class="text-important">
-                        <tr class="bg-base-50 dark:bg-base-900">
-                            <th class="border-b border-base-200 font-semibold px-4 py-2 text-left whitespace-nowrap dark:border-base-800">Processo</th>
-                            <th class="border-b border-base-200 font-semibold px-3 py-2 text-left dark:border-base-800">Partes</th>
-                            <th class="border-b border-base-200 font-semibold px-3 py-2 text-left dark:border-base-800">Órgão julgador</th>
-                            <th class="border-b border-base-200 font-semibold px-4 py-2 text-left whitespace-nowrap dark:border-base-800">Atualizado em</th>
+                <table class="elo-avisos elo-avisos--processos">
+                    <thead>
+                        <tr>
+                            <th>Processo</th>
+                            <th>Classe</th>
+                            <th>Assunto</th>
+                            <th>Situação</th>
+                            <th>Atualizado em</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for p in pagina.object_list %}
-                            <tr class="{% cycle '' 'bg-base-50 dark:bg-white/[.02]' %}">
-                                <td class="align-top border-b border-base-200 px-4 py-2 dark:border-base-800">
-                                    <a href="{% url 'sistemas:processo' p.ambiente.sistema_id p.ambiente_id p.numero %}" class="font-semibold tabular-nums text-primary-600 whitespace-nowrap hover:text-primary-700 dark:text-primary-500">{{ p.numero_formatado }}</a>
-                                    <div class="text-subtle text-xs" {% if p.classe_codigo %}title="Código {{ p.classe_codigo }}"{% endif %}>{{ p.classe_descricao|default:p.classe_codigo|default:"" }}</div>
-                                    <div class="flex flex-wrap gap-1 mt-1">
-                                        {% if p.avisos_urgentes %}{% include "unfold/helpers/label.html" with text="urgente" type="danger" icon="priority_high" href="" %}{% endif %}
-                                        {% if not p.cabecalho_sincronizado_em %}{% include "unfold/helpers/label.html" with text="ainda não aberto" type="warning" href="" %}{% endif %}
-                                        {% if p.rotulo_avisos %}{% include "unfold/helpers/label.html" with text=p.rotulo_avisos type="info" href="" %}{% endif %}
-                                        {% if p.nivel_sigilo %}{% include "unfold/helpers/label.html" with text="sigilo" type="warning" href="" %}{% endif %}
-                                    </div>
+                            <tr>
+                                <td class="elo-avisos-processo">
+                                    {% url 'sistemas:processo' p.ambiente.sistema_id p.ambiente_id p.numero as url_processo %}
+                                    {% include "judicial/processos/_numero_processo.html" with url=url_processo numero_formatado=p.numero_formatado %}
+                                    {% include "judicial/processos/_juizo_e_partes.html" %}
                                 </td>
-                                <td class="align-top border-b border-base-200 px-3 py-2 dark:border-base-800">
-                                    {% if p.polo_ativo or p.polo_passivo %}
-                                        <div class="text-important">{{ p.polo_ativo|default:"—" }}</div>
-                                        <div class="text-subtle text-xs">× {{ p.polo_passivo|default:"—" }}</div>
-                                    {% else %}
-                                        <span class="text-subtle">{% if p.cabecalho_sincronizado_em %}—{% elif p.na_fila_desde %}<span class="inline-flex gap-1 items-center" title="Os processos dos avisos são sincronizados em segundo plano, um por vez"><span class="material-symbols-outlined text-sm">schedule</span>Na fila de sincronização</span>{% else %}Abra o processo para ver as partes{% endif %}</span>
+                                <td class="elo-avisos-classe"{% if p.classe_codigo %} title="Código {{ p.classe_codigo }}"{% endif %}>{{ p.classe_descricao|default:p.classe_codigo|default:"—" }}</td>
+                                <td class="elo-avisos-assunto"{% if p.assunto_completo %} title="{{ p.assunto_completo }}"{% endif %}>{{ p.assunto|default:"—" }}</td>
+                                <td class="elo-avisos-movimento">
+                                    {% if p.avisos_urgentes or not p.cabecalho_sincronizado_em or p.rotulo_avisos or p.nivel_sigilo %}
+                                        <div class="elo-movimento-topo">
+                                            {% if p.avisos_urgentes %}<span class="elo-etiqueta elo-etiqueta--urgente">urgente</span>{% endif %}
+                                            {% if p.rotulo_avisos %}<span class="elo-etiqueta elo-etiqueta--tipo">{{ p.rotulo_avisos }}</span>{% endif %}
+                                            {% if not p.cabecalho_sincronizado_em %}<span class="elo-etiqueta elo-etiqueta--pendente">ainda não aberto</span>{% endif %}
+                                            {% if p.nivel_sigilo %}<span class="elo-etiqueta elo-etiqueta--sigilo">sigilo</span>{% endif %}
+                                        </div>
+                                    {% endif %}
+                                    {% if p.situacao or p.rito %}
+                                        <div class="elo-fichas">
+                                            {% if p.situacao %}<span class="elo-ficha" title="Situação do processo no tribunal">{{ p.situacao|lower|capfirst }}</span>{% endif %}
+                                            {% if p.rito %}<span class="elo-ficha">Rito {{ p.rito|lower }}</span>{% endif %}
+                                        </div>
                                     {% endif %}
                                 </td>
-                                <td class="align-top border-b border-base-200 px-3 py-2 dark:border-base-800">
-                                    {{ p.orgao_julgador_nome|default:"—" }}
-                                    {% if p.situacao %}<div class="text-subtle text-xs">{{ p.situacao }}</div>{% endif %}
+                                <td class="elo-avisos-data">
+                                    <div class="elo-disponibilizacao">{{ p.atualizado_em|date:"d/m/Y" }}</div>
+                                    <div class="elo-avisos-suave">{{ p.atualizado_em|date:"H:i" }}</div>
                                 </td>
-                                <td class="align-top border-b border-base-200 px-4 py-2 tabular-nums whitespace-nowrap dark:border-base-800">{{ p.atualizado_em|date:"d/m/Y H:i" }}</td>
                             </tr>
                         {% endfor %}
                     </tbody>

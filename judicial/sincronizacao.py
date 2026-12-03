@@ -22,6 +22,7 @@ tocado, mesmo ausente da resposta. Cada hash é gravado na mesma transação do 
 A tela sempre é montada a partir do banco (carregar), com os mesmos dataclasses da consulta.
 """
 
+import contextvars
 import logging
 import re
 from contextlib import contextmanager
@@ -64,7 +65,21 @@ class Acesso:
     conjuntos_atualizados: frozenset = frozenset()
     em_sincronizacao: bool = False  # a fila está atualizando o processo: a tela recarrega quando ela terminar
     verificando: bool = False  # exibido do banco enquanto o worker verifica no tribunal (judicial/docs/0005)
-    motivo: str = ''  # o aviso sem o complemento "Exibindo os dados guardados em ..."
+
+
+EM_SEGUNDO_PLANO = 'O processo está sendo atualizado em segundo plano.'
+
+# No worker (fila, verificação da tela), o acesso só precisa do desfecho: o processo não é montado do banco.
+_montar = contextvars.ContextVar('montar_processo', default=True)
+
+
+@contextmanager
+def sem_montar():
+    marca = _montar.set(False)
+    try:
+        yield
+    finally:
+        _montar.reset(marca)
 
 
 # --- fluxo do acesso ----------------------------------------------------------------------------
@@ -109,22 +124,38 @@ def abrir(usuario, ambiente, login, senha_hash, numero, forcar=False) -> Acesso:
     validade ou com o botão "Atualizar" (forcar): como antes, pelo acessar.
     """
     registro = _buscar(usuario, ambiente, numero)
-    if forcar or registro is None or registro.cabecalho_sincronizado_em is None or recente(registro):
+    if forcar or registro is None or registro.cabecalho_sincronizado_em is None:
         return acessar(usuario, ambiente, login, senha_hash, numero, forcar=forcar)
-    if (falha := cache.get(_chave_falha_verificacao(registro.pk))) is not None:
+    if recente(registro):
+        return _local(registro, recarregar=False)
+    # Uma ida ao cache por recarga da tela (a cada 3 s enquanto a verificação não termina).
+    chave_falha, chave_fila, chave_pendente = (_chave_falha_verificacao(registro.pk),
+                                               _chave_trava_processo(usuario.pk, ambiente.pk, numero),
+                                               _chave_verificacao(registro.pk))
+    marcas = cache.get_many([chave_falha, chave_fila, chave_pendente])
+    if (falha := marcas.get(chave_falha)) is not None:
         tipo, conteudo = falha
-        if tipo == 'resultado':  # o tribunal recusou (senha, sem acesso): a tela trata como na consulta direta
-            if mni.falha_de_autenticacao(mni.ResultadoProcesso(sucesso=False, mensagens=conteudo)):
-                cache.delete(_chave_falha_verificacao(registro.pk))  # com a senha nova, verifica de novo
-            return Acesso(resultado=mni.ResultadoProcesso(sucesso=False, mensagens=conteudo))
-        return _local(registro, aviso=conteudo)  # não verifica de novo sozinha até a marca expirar
-    acesso = _local(registro)
-    acesso.em_sincronizacao = True  # a tela recarrega até a verificação (ou a fila) terminar
-    if cache.get(_chave_trava_processo(usuario.pk, ambiente.pk, numero)) is not None:
-        acesso.aviso = 'O processo está sendo atualizado em segundo plano.'  # pela fila
-        return acesso
-    agendar_verificacao(registro, login, senha_hash)
-    acesso.verificando = True
+        if tipo == 'aviso':  # não verifica de novo sozinha até a marca expirar
+            acesso = _local(registro, recarregar=False)
+            acesso.aviso = conteudo
+            return acesso
+        if tipo == 'senha':
+            cache.delete(chave_falha)  # com a senha nova, a próxima abertura verifica de novo
+        # O tribunal recusou (senha, sem acesso): a tela trata como na consulta direta.
+        return Acesso(resultado=mni.ResultadoProcesso(sucesso=False, mensagens=conteudo))
+    if chave_fila in marcas:
+        return _na_fila(registro)
+    if chave_pendente not in marcas:
+        agendar_verificacao(registro, login, senha_hash)
+    acesso = _local(registro, recarregar=False)
+    acesso.em_sincronizacao = acesso.verificando = True  # a tela recarrega até a verificação terminar
+    return acesso
+
+
+def _na_fila(registro) -> Acesso:
+    """A fila está com o processo: a tela mostra os dados guardados e recarrega sozinha até ela terminar."""
+    acesso = _local(registro, aviso=EM_SEGUNDO_PLANO, recarregar=False)
+    acesso.em_sincronizacao = True
     return acesso
 
 
@@ -164,26 +195,30 @@ def verificar(processo_id):
     from . import limitador
 
     chave = _chave_verificacao(processo_id)
-    falha = None
+    if (acesso := cache.get(chave)) is None:
+        return
+    falha = None  # ('aviso', texto) | ('senha' ou 'recusa', mensagens do tribunal)
     try:
-        acesso = cache.get(chave)
         registro = m.Processo.objects.select_related('usuario', 'ambiente__sistema').filter(pk=processo_id).first()
-        if acesso is None or registro is None:
+        if registro is None:
             return
         login, senha_hash = acesso
         try:
-            with limitador.paciencia(ESPERA_VERIFICACAO):
-                resultado = acessar(registro.usuario, registro.ambiente, login, senha_hash, registro.numero, espera=0)
+            with limitador.paciencia(ESPERA_VERIFICACAO), sem_montar():
+                obtido = acessar(registro.usuario, registro.ambiente, login, senha_hash, registro.numero, espera=0)
         except mni.ErroMNI as exc:
             falha = ('aviso', f'Não foi possível verificar atualizações no tribunal: {exc}')
         except Exception:
             logger.exception('Falha ao verificar o processo #%s', processo_id)
             falha = ('aviso', 'Não foi possível verificar atualizações no tribunal.')
         else:
-            if resultado.resultado.processo is None and not resultado.resultado.sucesso:
-                falha = ('resultado', list(resultado.resultado.mensagens))
-            elif resultado.motivo and not resultado.em_sincronizacao:
-                falha = ('aviso', resultado.motivo)
+            resultado = obtido.resultado
+            if mni.falha_de_autenticacao(resultado):
+                falha = ('senha', list(resultado.mensagens))
+            elif not resultado.sucesso:
+                falha = ('recusa', list(resultado.mensagens))
+            elif obtido.aviso and not obtido.em_sincronizacao:
+                falha = ('aviso', obtido.aviso)
     finally:
         if falha is not None:
             cache.set(_chave_falha_verificacao(processo_id), falha, FALHA_VERIFICACAO_TTL)
@@ -198,18 +233,16 @@ def acessar(usuario, ambiente, login, senha_hash, numero, forcar=False, espera=E
     """
     registro = _buscar(usuario, ambiente, numero)
     if not forcar and recente(registro):
-        return _local(registro)
+        return _local(registro, recarregar=False)
     with _trava_processo(usuario, ambiente, numero, espera) as obtida:
         registro = _buscar(usuario, ambiente, numero)  # pode ter sido sincronizado enquanto esperava
         if not obtida:
             # A fila está com o processo: a tela não dá erro, mostra o que houver e recarrega sozinha.
             if registro is not None and registro.cabecalho_sincronizado_em is not None:
-                acesso = _local(registro, aviso='O processo está sendo atualizado em segundo plano.')
-                acesso.em_sincronizacao = True
-                return acesso
+                return _na_fila(registro)
             raise EmSincronizacao('O processo está sendo sincronizado. Ele será exibido assim que terminar.')
         if not forcar and recente(registro):
-            return _local(registro)
+            return _local(registro, recarregar=False)
         return _acessar(usuario, ambiente, login, senha_hash, numero, registro)
 
 
@@ -269,19 +302,19 @@ def _sincronizar_completo(usuario, ambiente, login, senha_hash, numero, registro
     return _local(registro, conjuntos_atualizados=resultado.conjuntos)
 
 
-def _local(registro, aviso='', conjuntos_atualizados=frozenset()) -> Acesso:
-    registro.refresh_from_db()
+def _local(registro, aviso='', conjuntos_atualizados=frozenset(), recarregar=True) -> Acesso:
+    """Acesso montado do banco. recarregar=False: o registro acabou de ser lido. Em sem_montar(), sem o processo."""
+    if recarregar:
+        registro.refresh_from_db()
     resultado = mni.ResultadoProcesso(
-        sucesso=True, processo=carregar(registro),
+        sucesso=True, processo=carregar(registro) if _montar.get() else None,
         # Documentos nunca gravados com movimentos gravados: o processo é grande demais para a lista deles.
         documentos_omitidos=registro.documentos_sincronizados_em is None and registro.movimentos_sincronizados_em is not None,
     )
-    motivo = aviso
     if aviso:
         quando = timezone.localtime(_ultima_sincronizacao(registro)).strftime('%d/%m/%Y %H:%M')
         aviso = f'{aviso} Exibindo os dados guardados em {quando}.'
-    return Acesso(resultado=resultado, aviso=aviso, registro=registro, conjuntos_atualizados=conjuntos_atualizados,
-                  motivo=motivo)
+    return Acesso(resultado=resultado, aviso=aviso, registro=registro, conjuntos_atualizados=conjuntos_atualizados)
 
 
 def _ultima_sincronizacao(registro):
@@ -476,7 +509,7 @@ def processar_fila(tribunal):
                 continue
             login, senha_hash = acesso
             try:
-                with limitador.segundo_plano():  # a tela tem prioridade sobre a fila
+                with limitador.segundo_plano(), sem_montar():  # a tela tem prioridade sobre a fila
                     resultado = acessar(registro.usuario, registro.ambiente, login, senha_hash, registro.numero,
                                         espera=0).resultado
             except mni.ErroMNI as exc:

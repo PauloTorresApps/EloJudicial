@@ -15,10 +15,12 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from . import avisos, mni, senhas, sincronizacao
-from .models import AvisoPendente, Parte as ParteGravada, Processo as ProcessoGravado
+from .models import AvisoPendente, Parte as ParteGravada, Processo as ProcessoGravado, ProcessoAssunto
 from .preferencias import ambiente_padrao, avisos_todos_prazos, definir_avisos_todos_prazos
 from .selecao_documentos import documentos_da_tabela, lembrar_documentos, selecao_inicial
-from .avisos import agrupar_urgentes, avisos_guardados, separar_por_situacao, ultima_consulta
+from .avisos import (
+    agrupar_urgentes, avisos_guardados, resumir_prazos, separar_por_situacao, ultima_consulta,
+)
 from .views_sistemas import (
     SESSAO_AMBIENTE, _avisos_ja_consultados, _destino_seguro, ambiente_ativo, ambiente_de_trabalho, consultar_avisos,
     credencial_do_usuario,
@@ -211,7 +213,7 @@ def lista(request):
     if so_avisos:
         processos = processos.filter(cabecalho_sincronizado_em__isnull=True)
     pagina = Paginator(processos, PROCESSOS_POR_PAGINA).get_page(request.GET.get('pagina'))
-    _resumir_partes(pagina.object_list)
+    _resumir_processos(pagina.object_list)
     parametros = request.GET.copy()
     parametros.pop('pagina', None)
     return render(request, 'judicial/processos/lista.html', {
@@ -238,19 +240,36 @@ def processos_do_usuario(usuario):
     )
 
 
-def _resumir_partes(processos):
-    """processo.polo_ativo / polo_passivo: nome da 1ª parte e quantas mais há, numa consulta para a página."""
+def _resumir_processos(processos):
+    """Resumo de cada processo das listas (/processos e Painel), em duas consultas para a página:
+
+    - polo_ativo / polo_passivo: nome da 1ª parte e quantas mais há; rotulo_ativo / rotulo_passivo: o nome do polo
+      dado pelo tribunal (ex.: AUTOR, INVESTIGADO, RÉU), ou "Polo ativo"/"Polo passivo" (mni.comum.POLOS);
+    - assunto: o assunto principal, só o primeiro nível (ex.: "Estelionato"); assunto_completo: o caminho inteiro,
+      como o tribunal envia ("Estelionato, Crimes contra o Patrimônio, DIREITO PENAL");
+    - rotulo_avisos: "N avisos pendentes", se o queryset trouxe avisos_pendentes.
+    """
     processos = list(processos)
-    por_processo = {p.pk: {} for p in processos}
+    polos = {p.pk: {} for p in processos}  # {processo: {código do polo: (rótulo do tribunal, [nomes])}}
     partes = (ParteGravada.objects.filter(polo__processo__in=processos, polo__codigo__in=('AT', 'PA'),
                                           parte_principal__isnull=True)
               .select_related('polo', 'pessoa').order_by('polo__processo', 'polo__codigo', 'ordem', 'pk'))
     for parte in partes:
-        nome = parte.pessoa.nome if parte.pessoa else parte.interesse_publico
-        por_processo[parte.polo.processo_id].setdefault(parte.polo.codigo, []).append(nome)
+        polo = parte.polo
+        if polo.codigo not in polos[polo.processo_id]:
+            polos[polo.processo_id][polo.codigo] = (polo.descricao.strip(), [])
+        polos[polo.processo_id][polo.codigo][1].append(parte.pessoa.nome if parte.pessoa else parte.interesse_publico)
+    assuntos = {}
+    for assunto in (ProcessoAssunto.objects.filter(processo__in=processos)
+                    .order_by('processo', '-principal', 'ordem', 'pk').only('processo_id', 'descricao')):
+        assuntos.setdefault(assunto.processo_id, assunto.descricao.strip())
     for p in processos:
-        nomes = por_processo[p.pk]
-        p.polo_ativo, p.polo_passivo = _resumo(nomes.get('AT')), _resumo(nomes.get('PA'))
+        for codigo, lado in (('AT', 'ativo'), ('PA', 'passivo')):
+            rotulo, nomes = polos[p.pk].get(codigo, ('', []))
+            setattr(p, f'polo_{lado}', _resumo(nomes))
+            setattr(p, f'rotulo_{lado}', rotulo or mni.comum.POLOS[codigo])
+        p.assunto_completo = assuntos.get(p.pk, '')
+        p.assunto = p.assunto_completo.split(',')[0].strip()
         n = getattr(p, 'avisos_pendentes', 0)
         p.rotulo_avisos = f'{n} aviso{"s" if n > 1 else ""} pendente{"s" if n > 1 else ""}' if n else ''
 
@@ -281,7 +300,6 @@ def painel(request):
     contexto['pedir_senha'] = credencial is None or not senha_ok
     contexto['consultar_agora'] = not contexto['pedir_senha'] and not _avisos_ja_consultados(request, ambiente)
     contexto['padrao'] = ambiente_padrao(request.user)
-    contexto['todos_prazos'] = avisos_todos_prazos(request.user)
     return render(request, 'judicial/painel.html', contexto)
 
 
@@ -299,7 +317,7 @@ def painel_avisos(request):
         definir_avisos_todos_prazos(request.user, todos_prazos)
     credencial = credencial_do_usuario(request, ambiente.sistema)
     consulta = consultar_avisos(request, ambiente, credencial, todos_prazos=todos_prazos)
-    contexto = _contexto_avisos(request, ambiente, credencial, consulta=consulta)
+    contexto = _contexto_avisos(request, ambiente, credencial, consulta=consulta, todos_prazos=todos_prazos)
     return render(request, 'judicial/processos/_avisos_por_tipo.html', contexto)
 
 
@@ -368,13 +386,14 @@ def _mensagem_prazos_abertos(request, numero, atingidos, todos):
                                   f'final para {avisos_txt}. Confira a situação do prazo no próprio sistema do tribunal.')
 
 
-def _contexto_avisos(request, ambiente, credencial, consulta=None):
+def _contexto_avisos(request, ambiente, credencial, consulta=None, todos_prazos=None):
+    """Contexto de _avisos_por_tipo.html. todos_prazos: o filtro da consulta; sem ele, a preferência guardada."""
     guardados = list(avisos_guardados(request.user, ambiente).select_related('processo'))
     secoes = separar_por_situacao(guardados)
     urgentes = agrupar_urgentes(guardados)
     registros = {p.registro.pk: p.registro for g in [urgentes, *(g for s in secoes for g in s.grupos)] if g
                  for p in g.processos if p.registro}
-    _resumir_partes(registros.values())
+    _resumir_processos(registros.values())
     # Para o diálogo de abertura de prazo: quantos avisos de cada processo aguardam abertura.
     aguardando = Counter(a.numero_processo for a in guardados if a.pode_abrir_prazo and a.numero_processo)
     for a in guardados:
@@ -385,7 +404,9 @@ def _contexto_avisos(request, ambiente, credencial, consulta=None):
         'total_urgentes': urgentes.total_avisos if urgentes else 0,
         'total_avisos': len(guardados),
         'total_processos': len({a.numero_processo or a.pk for a in guardados}),
+        'prazos': resumir_prazos(guardados, timezone.localdate()),
         'ultima_consulta': ultima_consulta(request.user, ambiente),
         'voltar_para': reverse('painel:index'),
+        'todos_prazos': avisos_todos_prazos(request.user) if todos_prazos is None else todos_prazos,
         **(consulta or {'novos': set()}),
     }

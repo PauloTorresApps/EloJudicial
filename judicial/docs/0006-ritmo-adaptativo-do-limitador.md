@@ -28,9 +28,10 @@ limite é a reação dele.
 4. **Estado no Redis** (`mni:ritmo:{tribunal}`), válido entre o web e o worker, por tribunal (a mesma chave
    da vez: os hosts do mesmo tribunal contam juntos). Sem requisições ao tribunal por 6 h, o ritmo volta ao
    normal.
-5. **A tela não fica presa.** Se, com o ritmo reduzido, a próxima requisição só puder sair depois do limite
-   de espera de quem pede (a tela espera até 20 s), a vez é devolvida na hora com `TribunalOcupado` ("o
-   tribunal deu sinais de sobrecarga..."). O segundo plano (fila, captura, verificação da 0005) espera.
+5. **A tela não fica presa.** Se a próxima requisição só puder sair depois do limite de espera de quem pede
+   (a tela espera até 20 s), a vez é devolvida na hora com `TribunalOcupado`. Com o ritmo reduzido, a
+   mensagem diz que o tribunal deu sinais de sobrecarga. O segundo plano (fila, captura, verificação da
+   0005) espera.
 6. `MNI_RITMO_ADAPTATIVO` (variável de ambiente, ligado por padrão) desliga o mecanismo. Nos testes ele vem
    desligado, como o `MNI_INTERVALO`, e os testes do limitador o ligam.
 

@@ -9,32 +9,80 @@ erro, resultado, falha, consultado_em, ultima_consulta.
 {% endcomment %}
 {% url 'painel:avisos' as url_dados %}
 <div class="flex flex-col gap-4" x-data="{ prazo: null }">
-    <div class="bg-white border border-base-200 flex flex-col gap-3 px-4 py-3 rounded-default shadow-xs sm:flex-row sm:items-center sm:justify-between dark:bg-base-900 dark:border-base-800">
-        <p class="text-important">
-            {% if total_avisos %}
-                <span class="font-semibold">{{ total_avisos }} aviso{{ total_avisos|pluralize }} pendente{{ total_avisos|pluralize }}</span>
-                em {{ total_processos }} processo{{ total_processos|pluralize }}
-                {% if total_urgentes %}· <span class="font-semibold text-red-700 dark:text-red-400">{{ total_urgentes }} urgente{{ total_urgentes|pluralize }}</span>{% endif %}
-            {% else %}
-                <span class="font-semibold">Nenhum aviso pendente</span>
-            {% endif %}
-            <span class="text-subtle">
-                {% if consultando %}· consultando novos avisos no tribunal…
-                {% elif consultado_em %}· consultado às {{ consultado_em|time:"H:i" }}
-                {% elif ultima_consulta %}· última consulta em {{ ultima_consulta|date:"d/m/Y H:i" }}
-                {% else %}· ainda não consultado{% endif %}
-            </span>
-        </p>
-        {% if not pedir_senha %}
-            <button type="button" class="border border-base-200 cursor-pointer flex font-medium gap-1 items-center px-3 py-2 rounded-default shadow-xs text-important whitespace-nowrap hover:bg-base-100/80 disabled:cursor-wait disabled:opacity-60 dark:border-base-700 dark:hover:bg-base-800/80"
-                    hx-get="{{ url_dados }}" hx-target="#avisos-processos" hx-swap="innerHTML" hx-disabled-elt="this"
-                    hx-include="#todos-prazos"
-                    x-data="{ carregando: {{ consultando|yesno:'true,false' }} }" x-on:htmx:before-request="carregando = true"
-                    {% if consultando %}disabled{% endif %}>
-                <span class="material-symbols-outlined" x-bind:class="{ 'animate-spin': carregando }">refresh</span> Consultar avisos pendentes
-            </button>
+    {# Resumo: status da consulta, filtro, botão e os indicadores (cada um leva à sua seção). #}
+    <section class="elo-resumo" aria-labelledby="resumo-avisos">
+        <div class="elo-resumo-topo">
+            <div class="min-w-0">
+                <h2 id="resumo-avisos" class="elo-resumo-titulo">Processos com avisos pendentes</h2>
+                <p class="elo-resumo-status{% if consultando %} is-consultando{% endif %}" role="status">
+                    {% if consultando %}<span class="elo-pulso" aria-hidden="true"></span>Consultando novos avisos no tribunal…
+                    {% elif consultado_em %}<span class="material-symbols-outlined" aria-hidden="true">check_circle</span>Atualizado · consultado às {{ consultado_em|time:"H:i" }}
+                    {% elif ultima_consulta %}<span class="material-symbols-outlined" aria-hidden="true">history</span>Última consulta em {{ ultima_consulta|date:"d/m/Y" }} às {{ ultima_consulta|time:"H:i" }}
+                    {% else %}<span class="material-symbols-outlined" aria-hidden="true">schedule</span>Ainda não consultado{% endif %}
+                </p>
+            </div>
+            <div class="elo-resumo-acoes">
+                {# Filtro da consulta ao tribunal (outroParametro todosPrazos, MNI 3.0): vai junto com a consulta (hx-include). #}
+                <label class="elo-filtro" title="Ligado: consulta também os avisos com o prazo já em curso (todosPrazos=true). Desligado: só os que aguardam a ciência (todosPrazos=false). Vale para o MNI 3.0 (eproc), a partir da próxima consulta.">
+                    <input type="checkbox" id="todos-prazos" name="todos_prazos" value="true" class="elo-switch" {% if todos_prazos %}checked{% endif %}>
+                    Todos os prazos
+                </label>
+                {% if not pedir_senha %}
+                    <button type="button" class="elo-botao-primario"
+                            hx-get="{{ url_dados }}" hx-target="#avisos-processos" hx-swap="innerHTML" hx-disabled-elt="this"
+                            hx-include="#todos-prazos"
+                            x-data="{ carregando: {{ consultando|yesno:'true,false' }} }" x-on:htmx:before-request="carregando = true"
+                            {% if consultando %}disabled{% endif %}>
+                        <span class="material-symbols-outlined" aria-hidden="true" x-bind:class="{ 'animate-spin': carregando }">refresh</span>Consultar avisos pendentes</button>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if total_avisos %}
+            <div class="elo-kpis">
+                <div class="elo-kpi elo-kpi--total" role="group" aria-label="{{ total_avisos }} aviso{{ total_avisos|pluralize }} pendente{{ total_avisos|pluralize }} em {{ total_processos }} processo{{ total_processos|pluralize }}">
+                    <span class="elo-kpi-icone material-symbols-outlined" aria-hidden="true">notifications_active</span>
+                    <span class="elo-kpi-rotulo">Avisos pendentes</span>
+                    <span class="elo-kpi-valor">{{ total_avisos }}</span>
+                    <span class="elo-kpi-detalhe">em {{ total_processos }} processo{{ total_processos|pluralize }}</span>
+                </div>
+                {% if total_urgentes %}
+                    <a href="#avisos-urgentes" class="elo-kpi elo-kpi--urgente" aria-label="{{ total_urgentes }} urgente{{ total_urgentes|pluralize }}: ir para os avisos urgentes">
+                        <span class="elo-kpi-icone material-symbols-outlined" aria-hidden="true">priority_high</span>
+                        <span class="elo-kpi-rotulo">Urgentes</span>
+                        <span class="elo-kpi-valor">{{ total_urgentes }}</span>
+                        <span class="elo-kpi-detalhe">pedem atenção imediata</span>
+                    </a>
+                {% else %}
+                    <div class="elo-kpi elo-kpi--calmo">
+                        <span class="elo-kpi-icone material-symbols-outlined" aria-hidden="true">verified</span>
+                        <span class="elo-kpi-rotulo">Urgentes</span>
+                        <span class="elo-kpi-valor">0</span>
+                        <span class="elo-kpi-detalhe">nenhum aviso urgente</span>
+                    </div>
+                {% endif %}
+                {% for secao in secoes %}
+                    <a href="#secao-{{ secao.codigo }}" class="elo-kpi elo-kpi--{{ secao.codigo }}{% if not secao.total_avisos %} is-vazio{% endif %}">
+                        <span class="elo-kpi-icone material-symbols-outlined" aria-hidden="true">{{ secao.icone }}</span>
+                        <span class="elo-kpi-rotulo">{{ secao.rotulo }}</span>
+                        <span class="elo-kpi-valor">{{ secao.total_avisos }}</span>
+                        <span class="elo-kpi-detalhe">{% if secao.total_avisos %}em {{ secao.total_processos }} processo{{ secao.total_processos|pluralize }}{% else %}nenhum aviso{% endif %}</span>
+                    </a>
+                {% endfor %}
+                {% if prazos.proximo %}
+                    <a href="#secao-abertas" class="elo-kpi elo-kpi--prazo is-{{ prazos.nivel }}"
+                       title="Prazo final calculado pelo tribunal (avisos com o prazo aberto).">
+                        <span class="elo-kpi-icone material-symbols-outlined" aria-hidden="true">event_upcoming</span>
+                        <span class="elo-kpi-rotulo">Próximo prazo final</span>
+                        <span class="elo-kpi-valor">{% if prazos.dias == 0 %}hoje{% elif prazos.dias == 1 %}amanhã{% else %}{{ prazos.dias }} dias{% endif %}</span>
+                        <span class="elo-kpi-detalhe">{{ prazos.proximo|date:"d/m/Y" }}{% if prazos.em_breve %} · {{ prazos.em_breve }} vence{{ prazos.em_breve|pluralize:"m" }} em até {{ prazos.janela }} dias{% endif %}</span>
+                    </a>
+                {% endif %}
+            </div>
+        {% else %}
+            <p class="elo-resumo-vazio">Nenhum aviso pendente guardado neste ambiente.</p>
         {% endif %}
-    </div>
+    </section>
 
     {% if pedir_senha %}
         {% include "judicial/sistemas/_senha_necessaria.html" with titulo="Consultar avisos pendentes" icone="notifications" texto="A consulta dos avisos pendentes começa assim que você informar a senha." login_inicial=credencial.login %}
@@ -50,14 +98,24 @@ erro, resultado, falha, consultado_em, ultima_consulta.
     {% endif %}
 
     {% if urgentes %}
-        {# Urgentes: os mais sensíveis. De qualquer tipo e situação, sempre abertos, antes de tudo. #}
-        <section class="bg-white border-2 border-red-600 overflow-hidden rounded-default shadow-md dark:bg-base-900 dark:border-red-500" aria-label="Avisos urgentes">
-            <div class="bg-red-600 flex font-semibold gap-2 items-center px-4 py-3 text-white dark:bg-red-500/90">
-                <span class="material-symbols-outlined">priority_high</span>
-                Urgentes
-                <span class="font-normal">({{ urgentes.processos|length }} processo{{ urgentes.processos|length|pluralize }} · {{ urgentes.total_avisos }} aviso{{ urgentes.total_avisos|pluralize }})</span>
+        {# Urgentes: os mais sensíveis. De qualquer tipo e situação, abertos (o usuário pode recolher), antes de tudo. #}
+        <section id="avisos-urgentes" class="elo-urgentes" aria-label="Avisos urgentes" x-data="{ expandido: true }">
+            <div class="elo-urgentes-topo">
+                <span class="elo-urgentes-icone material-symbols-outlined" aria-hidden="true">priority_high</span>
+                <div class="min-w-0">
+                    <h3 class="elo-urgentes-titulo">Urgentes</h3>
+                    <p class="elo-urgentes-resumo">
+                        {{ urgentes.processos|length }} processo{{ urgentes.processos|length|pluralize }} · {{ urgentes.total_avisos }} aviso{{ urgentes.total_avisos|pluralize }}{% if urgentes.tem_prazo_a_abrir %} · prazo aberto ao confirmar a ciência{% endif %}
+                    </p>
+                </div>
+                <button type="button" class="elo-botao-recolher" x-on:click="expandido = !expandido" x-bind:aria-expanded="expandido" aria-controls="urgentes-lista">
+                    <span x-text="expandido ? 'Recolher' : 'Expandir'">Recolher</span>
+                    <span class="material-symbols-outlined" aria-hidden="true" x-bind:class="{ 'is-recolhido': !expandido }">expand_less</span>
+                </button>
             </div>
-            {% include "judicial/processos/_grupo_avisos.html" with grupo=urgentes mostrar_tipo=True %}
+            <div id="urgentes-lista" x-show="expandido" x-transition.opacity.duration.150ms>
+                {% include "judicial/processos/_grupo_avisos.html" with grupo=urgentes mostrar_tipo=True %}
+            </div>
         </section>
     {% endif %}
 
@@ -65,7 +123,7 @@ erro, resultado, falha, consultado_em, ultima_consulta.
         {# Uma seção por situação do aviso (abertas, aguardando abertura, aguardando audiência); dentro dela, os grupos por tipo. #}
         {% for secao in secoes %}
             <section class="flex flex-col gap-3 {% if not forloop.first %}mt-4{% endif %}" aria-labelledby="secao-{{ secao.codigo }}">
-                <div class="border-b border-base-200 flex flex-wrap gap-x-3 gap-y-1 items-baseline pb-2 dark:border-base-800">
+                <div class="elo-secao-titulo border-b border-base-200 flex flex-wrap items-baseline pb-2 dark:border-base-800">
                     <h3 id="secao-{{ secao.codigo }}" class="font-semibold text-base text-important">{{ secao.titulo }}</h3>
                     {# Sem contadores aqui: eles ficam nas caixas de cada tipo. #}
                     {% if secao.descricao or not secao.total_avisos %}
@@ -76,7 +134,7 @@ erro, resultado, falha, consultado_em, ultima_consulta.
                 </div>
                 {% for grupo in secao.grupos %}
                     {% capture as conteudo_grupo silent %}{% include "judicial/processos/_grupo_avisos.html" %}{% endcapture %}
-                    {% capture as titulo_grupo silent %}{{ grupo.titulo }}{% endcapture %}
+                    {% capture as titulo_grupo silent %}{% if grupo.por_peticao %}<span class="elo-grupo-peticao material-symbols-outlined" title="Tipo de petição" aria-hidden="true">description</span>{% endif %}{{ grupo.titulo }}{% endcapture %}
                     {% capture as contador_grupo silent %}{{ grupo.processos|length }} processo{{ grupo.processos|length|pluralize }} · {{ grupo.total_avisos }} aviso{{ grupo.total_avisos|pluralize }}{% endcapture %}
                     {% include "judicial/processos/_secao.html" with titulo=titulo_grupo contador=contador_grupo aberta=False conteudo=conteudo_grupo %}
                 {% endfor %}

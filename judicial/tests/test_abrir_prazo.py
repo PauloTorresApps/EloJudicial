@@ -108,7 +108,7 @@ class AbrirPrazoTests(Base):
 
     def test_botao_so_nos_avisos_aguardando_abertura(self):
         resp = self.pagina()
-        self.assertContains(resp, 'Abrir Prazo', count=3)
+        self.assertContains(resp, 'timer</span>Abrir prazo', count=3)
         self.assertContains(resp, self.url(self.aviso))
         self.assertNotContains(resp, self.url(self.aberto))
         # Quantos avisos do processo aguardam abertura (para o diálogo oferecer "todos os avisos do processo").
@@ -185,7 +185,7 @@ class AbrirPrazoTests(Base):
         self.assertEqual(ConsultaTeor.objects.get().aviso, self.aviso)
         self.assertContains(resp, 'Prazo aberto em 2 avisos no processo 0001234-14.2024.8.27.2729. '
                                   'Prazo final: 15/12/2026, 22/12/2026.')
-        self.assertContains(resp, 'Abrir Prazo', count=1)  # só o do outro processo
+        self.assertContains(resp, 'timer</span>Abrir prazo', count=1)  # só o do outro processo
         self.assertContains(resp, self.url(self.outro_processo))
 
     def test_todos_do_processo_sem_a_comunicacao_de_um_aviso_registra_a_ciencia_mesmo_assim(self):

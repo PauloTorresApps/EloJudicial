@@ -1,0 +1,25 @@
+{% comment %}
+Juízo e partes do processo, como nas listas do Painel e de /processos: o nome do polo dado pelo tribunal
+(Autor, Investigado, Réu…) em cima do nome da 1ª parte, com "×" entre os polos. Parâmetros: p (judicial.Processo,
+com polo_ativo/polo_passivo e rotulo_ativo/rotulo_passivo de _resumir_processos) e, no Painel, destinatario.
+Sem partes: o destinatário do aviso (Painel) ou a situação do processo (/processos).
+Não usar {% capture %} do Unfold para montar o conteúdo alternativo: ele empilha o contexto sem desempilhar e,
+dentro de um include com "with", faz variáveis vazarem para fora dele.
+{% endcomment %}
+{% if p.orgao_julgador_nome %}<div class="elo-juizo"><span class="elo-rotulo">Juízo:</span> {{ p.orgao_julgador_nome }}</div>{% endif %}
+{% if p.polo_ativo or p.polo_passivo %}
+    <dl class="elo-polos">
+        <dt class="elo-rotulo">{{ p.rotulo_ativo }}</dt>
+        <dd>{{ p.polo_ativo|default:"—" }}</dd>
+        <dt class="elo-polos-versus" aria-label="contra">×</dt>
+        <dt class="elo-rotulo">{{ p.rotulo_passivo }}</dt>
+        <dd>{{ p.polo_passivo|default:"—" }}</dd>
+    </dl>
+{% elif destinatario is not None %}
+    <dl class="elo-polos">
+        <dt class="elo-rotulo">Destinatário</dt>
+        <dd>{{ destinatario|default:"—" }}</dd>
+    </dl>
+{% else %}
+    <div class="elo-avisos-suave mt-2">{% if p.cabecalho_sincronizado_em %}Sem partes informadas{% elif p.na_fila_desde %}<span class="inline-flex gap-1 items-center" title="Os processos dos avisos são sincronizados em segundo plano, um por vez"><span class="material-symbols-outlined text-sm">schedule</span>Na fila de sincronização</span>{% else %}Abra o processo para ver as partes{% endif %}</div>
+{% endif %}

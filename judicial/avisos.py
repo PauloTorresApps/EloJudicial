@@ -258,10 +258,16 @@ class GrupoDeAvisos:
     codigo: str
     titulo: str
     processos: list[ProcessoComAvisos] = field(default_factory=list)
+    por_peticao: bool = False  # grupo de um tipo de petição (agrupar_por_peticao_e_tipo), e não de comunicação
 
     @property
     def total_avisos(self):
         return sum(len(p.avisos) for p in self.processos)
+
+    @property
+    def tem_prazo_a_abrir(self):
+        """Algum aviso aguarda abertura: o prazo começa quando o usuário confirma a ciência (Abrir prazo)."""
+        return any(a.pode_abrir_prazo for p in self.processos for a in p.avisos)
 
 
 def _por_data(avisos):
@@ -296,6 +302,25 @@ def agrupar_por_tipo(avisos):
     return sorted(por_tipo.values(), key=lambda g: (ordem.index(g.codigo) if g.codigo in ordem else len(ordem), g.codigo))
 
 
+def agrupar_por_peticao_e_tipo(avisos):
+    """Grupos de uma seção do Painel: um para cada tipo de petição e, depois, os grupos por tipo de comunicação.
+
+    Os avisos com o tipo de petição (outroParametro tipoPeticao do eproc, nas comunicações externas e nos pedidos
+    de dilação) formam um grupo por tipo de petição, do que tem mais avisos ao que tem menos (empate: pelo nome).
+    Os demais seguem agrupar_por_tipo. Cada aviso fica num grupo só.
+    """
+    por_peticao, demais = {}, []
+    for aviso in _por_data(avisos):
+        if not (tipo := aviso.tipo_peticao):
+            demais.append(aviso)
+            continue
+        if tipo not in por_peticao:
+            por_peticao[tipo] = GrupoDeAvisos(f'peticao:{tipo}', tipo, por_peticao=True)
+        _adicionar(por_peticao[tipo], aviso)
+    peticoes = sorted(por_peticao.values(), key=lambda g: (-g.total_avisos, g.titulo))
+    return peticoes + agrupar_por_tipo(demais)
+
+
 def agrupar_urgentes(avisos):
     """Grupo único com os avisos urgentes (de qualquer tipo e situação), por processo; None se não houver."""
     urgentes = [a for a in avisos if a.urgente]
@@ -313,11 +338,12 @@ def agrupar_urgentes(avisos):
 # informacoesDetalhadas): "Aberto" quando o prazo já começou; "Aguardando Abertura" antes da ciência.
 # Os avisos de audiência designada não têm prazo nem essa situação: só aguardam a audiência.
 ABERTAS, AGUARDANDO_ABERTURA, AGUARDANDO_AUDIENCIA, OUTROS = 'abertas', 'aguardando', 'audiencia', 'outros'
-SECOES = (  # (código, título, descrição, aparece mesmo vazia)
-    (ABERTAS, 'Intimações com prazo aberto', 'Prazo já em curso.', True),
-    (AGUARDANDO_ABERTURA, 'Aguardando abertura', 'Ainda sem ciência: o prazo não começou.', True),
-    (AGUARDANDO_AUDIENCIA, 'Aguardando audiência', '', False),
-    (OUTROS, 'Outros avisos', '', False),  # sem situação nem audiência (ex.: MNI 2.2.2)
+SECOES = (  # (código, título, descrição, aparece mesmo vazia, rótulo e ícone do indicador no resumo do Painel)
+    (ABERTAS, 'Intimações com prazo aberto', 'Prazo já em curso.', True, 'Prazo aberto', 'hourglass_top'),
+    (AGUARDANDO_ABERTURA, 'Aguardando abertura', 'Ainda sem ciência: o prazo não começou.', True,
+     'Aguardando abertura', 'mark_email_unread'),
+    (AGUARDANDO_AUDIENCIA, 'Aguardando audiência', '', False, 'Aguardando audiência', 'event'),
+    (OUTROS, 'Outros avisos', '', False, 'Outros avisos', 'inbox'),  # sem situação nem audiência (ex.: MNI 2.2.2)
 )
 
 
@@ -340,22 +366,55 @@ class SecaoDeAvisos:
     grupos: list[GrupoDeAvisos]
     total_avisos: int
     total_processos: int
+    rotulo: str = ''  # do indicador no resumo do Painel
+    icone: str = ''
+
+
+PRAZO_PROXIMO_DIAS = 5  # o Painel destaca os prazos finais de hoje até estes dias à frente
+
+
+@dataclass
+class ResumoDePrazos:
+    """Para o Painel: o prazo final mais próximo (de hoje em diante) e quantos avisos vencem logo."""
+    proximo: object = None  # date
+    dias: int | None = None  # dias até o próximo (0 = hoje)
+    em_breve: int = 0  # avisos com o prazo final de hoje até PRAZO_PROXIMO_DIAS dias
+    janela: int = PRAZO_PROXIMO_DIAS
+
+    @property
+    def nivel(self):
+        """Destaque do próximo prazo no Painel: critico (hoje ou amanhã), atencao (na janela) ou tranquilo."""
+        if self.dias is None:
+            return ''
+        return 'critico' if self.dias <= 1 else 'atencao' if self.dias <= self.janela else 'tranquilo'
+
+
+def resumir_prazos(avisos, hoje) -> ResumoDePrazos:
+    """O prazo final vem do tribunal (finalPrazo), só nos avisos com o prazo aberto."""
+    finais = [d for a in avisos if (final := a.data_final_prazo) and (d := timezone.localtime(final).date()) >= hoje]
+    if not finais:
+        return ResumoDePrazos()
+    proximo = min(finais)
+    return ResumoDePrazos(proximo=proximo, dias=(proximo - hoje).days,
+                          em_breve=sum(1 for d in finais if (d - hoje).days <= PRAZO_PROXIMO_DIAS))
 
 
 def separar_por_situacao(avisos):
-    """Seções do Painel, cada uma agrupada por tipo: abertas, aguardando abertura e, se houver,
+    """Seções do Painel, cada uma agrupada por tipo de petição e por tipo de comunicação (agrupar_por_peticao_e_tipo):
+    abertas, aguardando abertura e, se houver,
     aguardando audiência e outros avisos. As duas primeiras aparecem sempre; as demais, só quando há aviso.
     """
     por_situacao = {}
     for aviso in avisos:
         por_situacao.setdefault(situacao_de_abertura(aviso), []).append(aviso)
     secoes = []
-    for codigo, titulo, descricao, sempre in SECOES:
+    for codigo, titulo, descricao, sempre, rotulo, icone in SECOES:
         lista = por_situacao.get(codigo, [])
         if not lista and not sempre:
             continue
         secoes.append(SecaoDeAvisos(
-            codigo, titulo, descricao, agrupar_por_tipo(lista),
+            codigo, titulo, descricao, agrupar_por_peticao_e_tipo(lista),
             total_avisos=len(lista), total_processos=len({a.numero_processo or a.pk for a in lista}),
+            rotulo=rotulo, icone=icone,
         ))
     return secoes

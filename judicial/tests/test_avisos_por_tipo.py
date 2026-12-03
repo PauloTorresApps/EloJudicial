@@ -1,6 +1,6 @@
 """Tela inicial: processos com avisos pendentes, agrupados por tipo de comunicação."""
 
-from datetime import datetime, timezone as tz
+from datetime import date, datetime, timezone as tz
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -10,7 +10,8 @@ from django.urls import reverse
 
 from judicial import mni, wsdl
 from judicial.avisos import (
-    ABERTAS, AGUARDANDO_ABERTURA, AGUARDANDO_AUDIENCIA, OUTROS, agrupar_por_tipo, agrupar_urgentes, separar_por_situacao, situacao_de_abertura,
+    ABERTAS, AGUARDANDO_ABERTURA, AGUARDANDO_AUDIENCIA, OUTROS, agrupar_por_peticao_e_tipo, agrupar_por_tipo, agrupar_urgentes, resumir_prazos,
+    separar_por_situacao, situacao_de_abertura,
 )
 from judicial.models import AvisoPendente, ConsultaAvisos, SistemaJudicial
 from judicial.preferencias import avisos_todos_prazos, definir_ambiente_padrao
@@ -85,6 +86,39 @@ class AgruparPorTipoTests(TestCase):
         self.assertIsNone(agrupar_urgentes([self.aviso(1, 'CIT', NUMERO, 1)]))
 
 
+class GruposPorTipoDePeticaoTests(TestCase):
+    TERCEIRO = '00055551220258272729'
+
+    def aviso(self, pk, numero, dia, peticao='', tipo='INT'):
+        return AvisoPendente(pk=pk, tipo_codigo=tipo, numero_processo=numero,
+                             data_disponibilizacao=datetime(2026, 11, dia, tzinfo=tz.utc),
+                             parametros=[['tipoPeticao', peticao]] if peticao else [])
+
+    def test_cada_tipo_de_peticao_num_grupo_proprio_antes_dos_tipos_de_comunicacao(self):
+        avisos = [
+            self.aviso(1, NUMERO, 1), self.aviso(2, OUTRO, 2, 'APRECIAÇÃO MP'),
+            self.aviso(3, NUMERO, 3, 'RELATÓRIO FINAL IPL'), self.aviso(4, self.TERCEIRO, 4, 'RELATÓRIO FINAL IPL'),
+            self.aviso(5, OUTRO, 5, 'DILIGÊNCIA CUMPRIDA COTA/MP'), self.aviso(6, OUTRO, 6, tipo='CIT'),
+        ]
+        grupos = agrupar_por_peticao_e_tipo(avisos)
+        self.assertEqual([g.titulo for g in grupos], ['RELATÓRIO FINAL IPL', 'APRECIAÇÃO MP', 'DILIGÊNCIA CUMPRIDA COTA/MP',
+                                                      'Citações', 'Intimações'])
+        self.assertEqual([g.por_peticao for g in grupos], [True, True, True, False, False])
+        self.assertEqual([p.numero for p in grupos[0].processos], [self.TERCEIRO, NUMERO])  # o aviso mais recente primeiro
+        self.assertEqual([[a.pk for a in p.avisos] for p in grupos[-1].processos], [[1]])  # só os sem tipo de petição
+        self.assertEqual(sum(g.total_avisos for g in grupos), len(avisos))  # cada aviso num grupo só
+
+    def test_secao_usa_os_grupos_por_peticao(self):
+        avisos = [self.aviso(1, NUMERO, 1, 'RELATÓRIO FINAL IPL'), self.aviso(2, OUTRO, 2)]
+        for a in avisos:
+            a.situacao_tribunal = 'Aguardando Abertura'
+        aguardando = separar_por_situacao(avisos)[1]
+        self.assertEqual([g.titulo for g in aguardando.grupos], ['RELATÓRIO FINAL IPL', 'Intimações'])
+
+    def test_complemento_e_espacos(self):
+        self.assertEqual(self.aviso(1, NUMERO, 1, '  PETIÇÃO - complemento ').tipo_peticao, 'PETIÇÃO - complemento')
+
+
 class Base(TestCase):
     CONSULTA_DE_URGENTES = False  # ver sem_consulta_de_urgentes
 
@@ -142,6 +176,59 @@ class SepararPorSituacaoTests(TestCase):
         self.assertEqual([s.titulo for s in secoes[2:]], ['Aguardando audiência', 'Outros avisos'])
 
 
+class ResumoDePrazosTests(TestCase):
+    def aviso(self, final=None):
+        return AvisoPendente(parametros=[['finalPrazo', final]] if final else [])
+
+    def test_proximo_prazo_final_e_os_que_vencem_logo(self):
+        avisos = [self.aviso('20261215120000'), self.aviso('20261209120000'), self.aviso('20261210120000'),
+                  self.aviso('20261201120000'), self.aviso()]  # vencido e sem prazo ficam de fora
+        resumo = resumir_prazos(avisos, date(2026, 12, 8))
+        self.assertEqual((resumo.proximo, resumo.dias, resumo.em_breve), (date(2026, 12, 9), 1, 2))
+
+    def test_sem_prazo_final(self):
+        resumo = resumir_prazos([self.aviso()], date(2026, 12, 8))
+        self.assertEqual((resumo.proximo, resumo.dias, resumo.em_breve), (None, None, 0))
+
+
+class IndicadoresDoPainelTests(Base):
+    def test_cartoes_com_os_totais_por_situacao_e_o_proximo_prazo(self):
+        self.informar_senha()
+        respostas = resposta_avisos(
+            aviso_xml('1', 'INT', NUMERO, '2026-11-20T10:00:00-03:00', status='Aberto', final='20261209120000'),
+            aviso_xml('2', 'CIT', OUTRO, '2026-11-21T10:00:00-03:00', status='Aguardando Abertura'),
+            aviso_xml('3', 'INT', OUTRO, '2026-11-22T10:00:00-03:00', status='Aguardando Abertura'),
+        )
+        with mock.patch('django.utils.timezone.localdate', return_value=date(2026, 12, 8)):
+            resp, _ = self.consultar(respostas)
+        self.assertContains(resp, 'aria-label="3 avisos pendentes em 2 processos"')
+        self.assertContains(resp, 'href="#secao-abertas" class="elo-kpi elo-kpi--abertas"')
+        self.assertContains(resp, 'href="#secao-aguardando" class="elo-kpi elo-kpi--aguardando"')
+        self.assertContains(resp, 'nenhum aviso urgente')
+        self.assertContains(resp, 'elo-kpi--prazo is-critico')  # vence amanhã
+        self.assertContains(resp, '<span class="elo-kpi-valor">amanhã</span>', html=False)
+        self.assertContains(resp, '09/12/2026 · 1 vence em até 5 dias')
+
+    def test_filtro_todos_os_prazos_acompanha_o_resumo_redesenhado(self):
+        self.informar_senha()
+        resp, _ = self.consultar(SEM_AVISOS, todos_prazos='true')
+        self.assertContains(resp, 'id="todos-prazos" name="todos_prazos" value="true" class="elo-switch" checked')
+        self.assertContains(resp, 'Nenhum aviso pendente guardado')
+
+
+class GruposPorPeticaoNaTelaTests(Base):
+    def test_tipo_de_peticao_em_cartao_proprio(self):
+        self.informar_senha()
+        com_peticao = aviso_xml('1', 'INT', NUMERO, '2026-11-20T10:00:00-03:00', status='Aguardando Abertura').replace(
+            '</ns2:avisos>', '<ns1:outroParametro nome="tipoPeticao" valor="RELATÓRIO FINAL IPL"/></ns2:avisos>')
+        resp, _ = self.consultar(resposta_avisos(
+            com_peticao, aviso_xml('2', 'INT', OUTRO, '2026-11-21T10:00:00-03:00', status='Aguardando Abertura')))
+        html = resp.content.decode()
+        secao = html[html.index('id="secao-aguardando"'):]
+        self.assertIn('description</span>RELATÓRIO FINAL IPL', secao)  # título do cartão, com o ícone de petição
+        self.assertLess(secao.index('RELATÓRIO FINAL IPL'), secao.index('Intimações'))
+        self.assertEqual(secao.count('(1 processo · 1 aviso)'), 2)  # um cartão para cada
+
 class TelaDeAvisosPorTipoTests(Base):
     def test_sem_ambiente_de_trabalho_pede_para_escolher(self):
         self.user.preferencia_judicial.delete()
@@ -180,13 +267,13 @@ class TelaDeAvisosPorTipoTests(Base):
         self.assertEqual(posicoes, sorted(posicoes))
         self.assertEqual(html.count('x-data="{ aberta: false }"'), 4)
         self.assertNotIn('x-data="{ aberta: true }"', html)
-        self.assertContains(resp, '· <span class="font-semibold text-red-700 dark:text-red-400">1 urgente</span>')
+        self.assertContains(resp, 'aria-label="1 urgente: ir para os avisos urgentes"')
         self.assertContains(resp, '5 avisos pendentes')
         self.assertContains(resp, 'em 2 processos')
         self.assertContains(resp, '(1 processo · 2 avisos)')  # intimações: o mesmo processo, dois avisos
         self.assertContains(resp, 'Movimento do aviso 4')
         self.assertContains(resp, 'Prazo: 5 dias')
-        self.assertContains(resp, 'novo\n</span>', count=6)  # 5 avisos recebidos agora; o urgente aparece 2 vezes
+        self.assertContains(resp, 'elo-etiqueta--novo">novo</span>', count=6)  # 5 avisos recebidos agora; o urgente aparece 2 vezes
         self.assertContains(resp, reverse('sistemas:processo', args=[self.eproc.pk, self.amb.pk, NUMERO]))
         self.assertContains(resp, 'consultado às')
 
@@ -248,7 +335,7 @@ class TelaDeAvisosPorTipoTests(Base):
         resp = self.pagina()
         self.assertContains(resp, 'Urgentes')
         self.assertContains(resp, 'Movimento do aviso 1')
-        self.assertContains(resp, 'última consulta em')
+        self.assertContains(resp, 'Última consulta em')
 
     def test_tudo_em_dia(self):
         self.informar_senha()
@@ -335,10 +422,10 @@ class UrgentesTests(Base):
         self.assertIn('Movimento do aviso 7', bloco)
         self.assertIn('Intimação de decisão', bloco)  # no bloco, o tipo de cada urgente
         self.assertNotIn('Movimento do aviso 8', bloco)
-        self.assertContains(resp, '1 urgente</span>')
+        self.assertContains(resp, '1 urgente: ir para os avisos urgentes')
         secoes = html[html.index('id="secao-abertas"'):]
-        self.assertIn('urgente\n</span>', secoes)  # etiqueta no grupo do tipo (Intimações de decisão)
-        self.assertContains(self.client.get(reverse('processos:lista')), 'urgente\n</span>', count=1)
+        self.assertIn('elo-etiqueta--urgente">urgente</span>', secoes)  # etiqueta no grupo do tipo (Intimações de decisão)
+        self.assertContains(self.client.get(reverse('processos:lista')), 'elo-etiqueta--urgente">urgente</span>', count=1)
 
     def test_reconhece_como_urgente_aviso_ja_guardado(self):
         self.informar_senha()
@@ -365,3 +452,40 @@ class UrgentesTests(Base):
         self.assertContains(resp, 'Não foi possível conectar ao tribunal.')
         self.assertContains(resp, 'aria-label="Avisos urgentes"')
         self.assertTrue(AvisoPendente.objects.get(id_aviso='7').urgente)
+
+
+class LinhaDoProcessoNoPainelTests(Base):
+    """Cada processo numa linha compacta: juízo, partes com o nome do polo dado pelo tribunal, classe e assunto."""
+
+    def gravar_processo(self):
+        from judicial import models as m
+        p = m.Processo.objects.create(usuario=self.user, ambiente=self.amb, numero=NUMERO, classe_descricao='Inquérito Policial',
+                                      orgao_julgador_nome='Vara Exemplo')
+        for codigo, descricao, nomes in (('AT', 'AUTOR', ['POLÍCIA CIVIL/TO']), ('PA', 'INVESTIGADO', ['A APURAR', 'FULANO'])):
+            polo = m.Polo.objects.create(processo=p, codigo=codigo, descricao=descricao)
+            for ordem, nome in enumerate(nomes):
+                m.Parte.objects.create(polo=polo, ordem=ordem, pessoa=m.Pessoa.objects.create(processo=p, nome=nome))
+        m.ProcessoAssunto.objects.create(processo=p, ordem=1, descricao='Furto, Crimes contra o Patrimônio, DIREITO PENAL')
+        m.ProcessoAssunto.objects.create(processo=p, ordem=2, principal=True,
+                                         descricao='Estelionato, Crimes contra o Patrimônio, DIREITO PENAL')
+        return p
+
+    def test_juizo_partes_com_rotulo_classe_e_assunto_principal(self):
+        self.gravar_processo()
+        self.informar_senha()
+        resp, _ = self.consultar(resposta_avisos(aviso_xml('1', 'INT', NUMERO, '2026-11-20T10:00:00-03:00')))
+        self.assertContains(resp, '<span class="elo-rotulo">Juízo:</span> Vara Exemplo')
+        self.assertContains(resp, '<dt class="elo-rotulo">AUTOR</dt>')
+        self.assertContains(resp, '<dd>POLÍCIA CIVIL/TO</dd>')
+        self.assertContains(resp, '<dt class="elo-rotulo">INVESTIGADO</dt>')
+        self.assertContains(resp, '<dd>A APURAR e mais 1</dd>')
+        self.assertContains(resp, 'rowspan="1">Inquérito Policial</td>')
+        # O assunto principal, só o primeiro nível; o caminho inteiro no title.
+        self.assertContains(resp, 'title="Estelionato, Crimes contra o Patrimônio, DIREITO PENAL">Estelionato</td>')
+
+    def test_sem_o_processo_gravado_mostra_o_destinatario(self):
+        self.informar_senha()
+        resp, _ = self.consultar(resposta_avisos(aviso_xml('1', 'INT', NUMERO, '2026-11-20T10:00:00-03:00')))
+        self.assertContains(resp, '<dt class="elo-rotulo">Destinatário</dt>')
+        self.assertContains(resp, '<dd>DESTINATÁRIO EXEMPLO</dd>')
+        self.assertContains(resp, '<span class="elo-rotulo">Juízo:</span> Vara Exemplo')  # o órgão vem no próprio aviso

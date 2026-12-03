@@ -1,5 +1,6 @@
 """Validade de uma hora da sincronização e fila dos processos dos avisos (judicial/docs/0004)."""
 
+from contextlib import contextmanager
 from datetime import timedelta
 from unittest import mock
 
@@ -20,13 +21,26 @@ TERCEIRO = '00055551220258272729'
 TJTO = 'tjto.jus.br'
 
 
+@contextmanager
+def vez_espionada():
+    """Sem rede, registra (segundo plano?, espera máxima) de cada pedido de vez ao tribunal."""
+    from judicial import limitador
+
+    pedidos = []
+    original = limitador.vez_do_tribunal
+
+    def registrar(url):
+        pedidos.append((limitador.em_segundo_plano(), limitador._espera_maxima.get()))
+        return original(url)
+
+    with mock.patch('judicial.http.vez_do_tribunal', side_effect=registrar), \
+            mock.patch('judicial.http.urllib.request.urlopen', side_effect=OSError('sem rede')):
+        yield pedidos
+
+
 class ValidadeTests(Base):
     def abrir(self, tribunal, atualizar=False):
-        url = reverse('sistemas:processo_dados', args=[self.eproc.pk, self.amb.pk, NUMERO])
-        with mock.patch.object(mni.ClienteMNI, '_enviar_bruto', autospec=True, side_effect=tribunal), \
-                mock.patch('judicial.tasks.capturar_hashes.apply_async'), \
-                self.captureOnCommitCallbacks(execute=True):
-            return self.client.get(url, {'atualizar': '1'} if atualizar else {})
+        return self.acessar(tribunal, atualizar=atualizar)[0]
 
     def test_sincronizacao_completa_registra_o_horario(self):
         antes = timezone.now()
@@ -65,7 +79,7 @@ class ValidadeTests(Base):
 
     def test_em_sincronizacao_pela_fila_mostra_o_guardado(self):
         self.sincronizado()
-        cache.add(f'mni:sincronizando:{self.user.pk}:{self.amb.pk}:{NUMERO}', True)
+        cache.add(sincronizacao._chave_trava_processo(self.user.pk, self.amb.pk, NUMERO), True)
         tribunal = Tribunal()
         with mock.patch.object(mni.ClienteMNI, '_enviar_bruto', autospec=True, side_effect=tribunal):
             acesso = sincronizacao.acessar(self.user, self.amb, '123', 'h', NUMERO, espera=0)
@@ -75,13 +89,13 @@ class ValidadeTests(Base):
         self.assertTrue(acesso.em_sincronizacao)  # a tela recarrega quando a fila terminar
 
     def test_em_sincronizacao_pela_fila_sem_dados_guardados_pede_para_esperar(self):
-        cache.add(f'mni:sincronizando:{self.user.pk}:{self.amb.pk}:{NUMERO}', True)
+        cache.add(sincronizacao._chave_trava_processo(self.user.pk, self.amb.pk, NUMERO), True)
         with self.assertRaisesMessage(sincronizacao.EmSincronizacao, 'será exibido assim que terminar'):
             sincronizacao.acessar(self.user, self.amb, '123', 'h', NUMERO, espera=0)
 
     def test_tela_nao_da_erro_e_recarrega_enquanto_a_fila_sincroniza(self):
         m.Processo.objects.create(usuario=self.user, ambiente=self.amb, numero=NUMERO)  # só o registro leve
-        cache.add(f'mni:sincronizando:{self.user.pk}:{self.amb.pk}:{NUMERO}', True)
+        cache.add(sincronizacao._chave_trava_processo(self.user.pk, self.amb.pk, NUMERO), True)
         tribunal = Tribunal()
         relogio = iter(range(0, 10_000, 100))
         with mock.patch.object(sincronizacao, 'monotonic', side_effect=lambda: next(relogio)), \
@@ -91,7 +105,7 @@ class ValidadeTests(Base):
         self.assertContains(resp, 'O processo está sendo sincronizado. Ele será exibido assim que terminar.')
         self.assertContains(resp, 'hx-trigger="load delay:3s"')
         # Terminada a sincronização pela fila, a nova tentativa mostra o processo do banco.
-        cache.delete(f'mni:sincronizando:{self.user.pk}:{self.amb.pk}:{NUMERO}')
+        cache.delete(sincronizacao._chave_trava_processo(self.user.pk, self.amb.pk, NUMERO))
         m.Processo.objects.filter(numero=NUMERO).delete()
         self.sincronizado(ha=timedelta(minutes=1))
         resp = self.abrir(tribunal)
@@ -100,42 +114,26 @@ class ValidadeTests(Base):
         self.assertContains(resp, 'Sincronizado em ')
 
     def test_fila_e_captura_cedem_a_vez_a_tela(self):
-        from judicial import limitador
         from judicial.tasks import capturar_hashes
-
-        planos = []
-        original = limitador.vez_do_tribunal
-
-        def registrar(url):
-            planos.append(limitador._em_segundo_plano.get())
-            return original(url)
 
         self.sincronizado()
         m.Processo.objects.filter(pk=self.registro().pk).update(na_fila_desde=timezone.now())
         sincronizacao.guardar_acesso_da_fila(self.user, self.amb, '123', 'h')
         sincronizacao.agendar_captura(self.registro(), '123', 'h')
-        with mock.patch('judicial.http.vez_do_tribunal', side_effect=registrar), \
-                mock.patch('judicial.http.urllib.request.urlopen', side_effect=OSError('sem rede')), \
-                mock.patch.object(sincronizacao, 'sleep'), \
+        with vez_espionada() as pedidos, mock.patch.object(sincronizacao, 'sleep'), \
                 mock.patch('judicial.tasks.sincronizar_fila.apply_async'):
             sincronizacao.processar_fila(TJTO)
             capturar_hashes(self.registro().pk)
-        self.assertTrue(planos)
-        self.assertTrue(all(planos))  # todas as requisições da fila e da captura em segundo plano
+        self.assertTrue(pedidos)
+        self.assertTrue(all(plano for plano, _ in pedidos))  # todas as requisições da fila e da captura em segundo plano
 
 
 class TelaNaoEsperaOTribunalTests(Base):
     """Processo com dados guardados e fora da validade: a tela vem do banco e o worker verifica (docs/0005)."""
 
-    def url(self):
-        return reverse('sistemas:processo_dados', args=[self.eproc.pk, self.amb.pk, NUMERO])
-
     def abrir_sem_executar(self, tribunal):
-        """Abre a tela sem rodar a tarefa agendada (devolve a resposta e o mock do agendamento)."""
-        with mock.patch.object(mni.ClienteMNI, '_enviar_bruto', autospec=True, side_effect=tribunal), \
-                mock.patch('judicial.tasks.verificar_processo.apply_async') as agendar, \
-                self.captureOnCommitCallbacks(execute=True):
-            return self.client.get(self.url()), agendar
+        """Abre a tela sem rodar a verificação agendada (devolve a resposta e o mock do agendamento)."""
+        return self.acessar(tribunal, executar=False)
 
     def verificar(self, tribunal):
         with mock.patch.object(mni.ClienteMNI, '_enviar_bruto', autospec=True, side_effect=tribunal), \
@@ -195,40 +193,26 @@ class TelaNaoEsperaOTribunalTests(Base):
 
     def test_com_a_fila_no_processo_nao_agenda(self):
         self.sincronizado()
-        cache.add(f'mni:sincronizando:{self.user.pk}:{self.amb.pk}:{NUMERO}', True)
+        cache.add(sincronizacao._chave_trava_processo(self.user.pk, self.amb.pk, NUMERO), True)
         resp, agendar = self.abrir_sem_executar(Tribunal())
         agendar.assert_not_called()
         self.assertContains(resp, 'O processo está sendo atualizado em segundo plano.')
         self.assertContains(resp, 'hx-trigger="load delay:3s"')
 
-    def test_botao_atualizar_e_registro_leve_continuam_esperando_o_tribunal(self):
+    def test_botao_atualizar_continua_esperando_o_tribunal(self):
         self.sincronizado()
         tribunal = Tribunal(consultarAlteracao=alteracao())
-        with mock.patch.object(mni.ClienteMNI, '_enviar_bruto', autospec=True, side_effect=tribunal), \
-                mock.patch('judicial.tasks.verificar_processo.apply_async') as agendar:
-            self.client.get(self.url(), {'atualizar': '1'})
+        _, agendar = self.acessar(tribunal, atualizar=True, executar=False)
         self.assertEqual(tribunal.operacoes, ['consultarAlteracao'])
         agendar.assert_not_called()
 
     def test_verificacao_tem_a_prioridade_da_tela(self):
-        from judicial import limitador
-
-        planos, esperas = [], []
-        original = limitador.vez_do_tribunal
-
-        def registrar(url):
-            planos.append(limitador._em_segundo_plano.get())
-            esperas.append(limitador._espera_maxima.get())
-            return original(url)
-
         self.sincronizado()
         self.abrir_sem_executar(Tribunal())
-        with mock.patch('judicial.http.vez_do_tribunal', side_effect=registrar), \
-                mock.patch('judicial.http.urllib.request.urlopen', side_effect=OSError('sem rede')):
+        with vez_espionada() as pedidos:
             sincronizacao.verificar(self.registro().pk)
-        self.assertTrue(planos)
-        self.assertFalse(any(planos))  # a fila cede a vez a ela
-        self.assertEqual(set(esperas), {sincronizacao.ESPERA_VERIFICACAO})
+        self.assertTrue(pedidos)  # a fila cede a vez a ela, que espera mais que uma tela
+        self.assertEqual(set(pedidos), {(False, sincronizacao.ESPERA_VERIFICACAO)})
 
 
 class FilaBase(Base):

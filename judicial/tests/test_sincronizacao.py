@@ -186,15 +186,20 @@ class Base(TestCase):
         self.amb = self.eproc.ambientes.order_by('ordem').first()
         self.client.post(reverse('sistemas:informar_senha', args=[self.eproc.pk]), {'login': '123', 'senha': 's'})
 
-    def acessar(self, tribunal):
-        """Abre o processo na tela. Se ela veio do banco com a verificação no worker (docs/0005), a tarefa roda
-        (Celery eager, ao fim do bloco) e a resposta devolvida é a da recarga seguinte da tela, como no navegador."""
+    def acessar(self, tribunal, atualizar=False, executar=True):
+        """Abre o processo na tela; devolve (resposta, mock do agendamento).
+
+        executar=True: se a tela veio do banco com a verificação no worker (docs/0005), a tarefa roda (Celery eager,
+        ao fim do bloco) e a resposta devolvida é a da recarga seguinte da tela, como no navegador; o mock é o da
+        captura dos hashes. executar=False: a verificação não roda, e o mock é o do agendamento dela.
+        """
         url = reverse('sistemas:processo_dados', args=[self.eproc.pk, self.amb.pk, NUMERO])
+        tarefa = 'judicial.tasks.capturar_hashes.apply_async' if executar else 'judicial.tasks.verificar_processo.apply_async'
         with mock.patch.object(mni.ClienteMNI, '_enviar_bruto', autospec=True, side_effect=tribunal), \
-                mock.patch('judicial.tasks.capturar_hashes.apply_async') as agendar:
+                mock.patch(tarefa) as agendar:
             with self.captureOnCommitCallbacks(execute=True):
-                resp = self.client.get(url)
-            if resp.context and resp.context.get('verificando'):
+                resp = self.client.get(url, {'atualizar': '1'} if atualizar else {})
+            if executar and resp.context and resp.context.get('verificando'):
                 with self.captureOnCommitCallbacks(execute=True):
                     resp = self.client.get(url)
         return resp, agendar
@@ -500,8 +505,10 @@ class ListaDeProcessosTests(Base):
         self.assertContains(resp, '0001234-14.2024.8.27.2729')
         self.assertContains(resp, reverse('sistemas:processo', args=[self.eproc.pk, self.amb.pk, NUMERO]))
         self.assertContains(resp, 'PESSOA AUTORA EXEMPLO e mais 1')  # duas partes no polo ativo
-        self.assertContains(resp, '× PESSOA RE EXEMPLO')
-        self.assertContains(resp, 'Juízo do 2º Juizado Especial Cível de Palmas')
+        self.assertContains(resp, '<dd>PESSOA RE EXEMPLO</dd>')
+        self.assertContains(resp, '<span class="elo-rotulo">Juízo:</span> Juízo do 2º Juizado Especial Cível de Palmas')
+        self.assertContains(resp, '<dt class="elo-rotulo">Polo ativo</dt>')  # o tribunal não deu nome ao polo
+        self.assertContains(resp, 'title="Código 436">436</td>')  # sem a descrição (MNI 2.2), o código da classe
         self.assertNotContains(resp, 'ainda não aberto')
 
     def test_processo_dos_avisos_aparece_como_ainda_nao_aberto(self):

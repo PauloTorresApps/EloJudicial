@@ -178,6 +178,14 @@ class DescricaoAviso:
         return data_local(self._parametro('finalPrazo'))
 
     @property
+    def tipo_peticao(self):
+        """Tipo da petição que gerou o aviso (outroParametro tipoPeticao do eproc), com o complemento, se houver.
+
+        O eproc só o envia nas comunicações externas e nos pedidos de dilação de prazo (MniTiposRN); vazio nos demais.
+        """
+        return (self._parametro('tipoPeticao') or '').strip()
+
+    @property
     def audiencia_descricao(self):
         """Ex.: "Audiência designada" (statusAudiencia do MNI 3.0); vazio se o aviso não traz audiência."""
         if not self.data_audiencia:

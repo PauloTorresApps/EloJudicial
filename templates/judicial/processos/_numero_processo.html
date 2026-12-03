@@ -1,0 +1,12 @@
+{% comment %}
+Número do processo com o link e o botão de copiar. Parâmetros: url, numero_formatado. Estilos: elo-numero, elo-copiar.
+{% endcomment %}
+<div class="elo-numero-linha">
+    <a href="{{ url }}" class="elo-numero">{{ numero_formatado }}</a>
+    <button type="button" class="elo-copiar" title="Copiar o número do processo" aria-label="Copiar o número do processo {{ numero_formatado }}"
+            x-data="{ copiado: false }"
+            x-on:click="navigator.clipboard.writeText('{{ numero_formatado }}'); copiado = true; setTimeout(() => copiado = false, 1500)"
+            x-bind:class="{ 'is-copiado': copiado }">
+        <span class="material-symbols-outlined" aria-hidden="true" x-text="copiado ? 'check' : 'content_copy'">content_copy</span>
+    </button>
+</div>

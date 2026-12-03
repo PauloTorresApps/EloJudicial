@@ -5,11 +5,18 @@ intervalo mínimo, porque rajadas de requisições podem levar ao bloqueio do IP
 módulo deve chamar urllib.request.urlopen (há um teste que verifica isso).
 """
 
+import logging
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
+from time import monotonic
+from urllib.parse import urlsplit
 
-from .limitador import registrar_sobrecarga, registrar_sucesso, vez_do_tribunal
+from .limitador import em_segundo_plano, registrar_resposta, vez_do_tribunal
+
+# Uma linha por requisição ao tribunal (host, operação, origem, status, tempo, tamanho), nunca o corpo nem a
+# senha. Logger próprio para poder ser filtrado ou silenciado (ELOJUDICIAL_LOG_NIVEL / LOGGING).
+logger = logging.getLogger('judicial.requisicoes')
 
 USER_AGENT = 'EloJudicial/1.0 (+integracao MNI)'
 SINAIS_DE_SOBRECARGA = {429, 502, 503, 504}
@@ -32,19 +39,27 @@ def requisitar(url, *, timeout, limite, dados=None, cabecalhos=None) -> Resposta
     requisições ao tribunal (judicial/docs/0006). As demais respostas, inclusive o SOAP Fault, contam como normais.
     """
     requisicao = urllib.request.Request(url, data=dados, headers={'User-Agent': USER_AGENT, **(cabecalhos or {})})
+    operacao = (cabecalhos or {}).get('SOAPAction', '').strip('"').rsplit('/', 1)[-1] or ('GET' if dados is None else 'POST')
+    origem = 'segundo plano' if em_segundo_plano() else 'tela'
+    host = urlsplit(url).hostname
     with vez_do_tribunal(url):
+        inicio = monotonic()
+        pedido = None
         try:
             with urllib.request.urlopen(requisicao, timeout=timeout) as resposta:
                 resultado = Resposta(resposta.read(limite + 1), _tipo(resposta), getattr(resposta, 'status', 200))
         except urllib.error.HTTPError as exc:
             resultado = Resposta(exc.read(limite + 1), _tipo(exc), exc.code)
-            if exc.code in SINAIS_DE_SOBRECARGA:
-                registrar_sobrecarga(url, f'HTTP {exc.code}', pedido=_retry_after(exc))
-                return resultado
-        except (TimeoutError, urllib.error.URLError, OSError) as exc:
-            registrar_sobrecarga(url, f'falha de conexão ({exc.__class__.__name__})')
+            pedido = _retry_after(exc)
+        except OSError as exc:  # timeout, URLError, conexão recusada ou reiniciada
+            logger.info('%s %s [%s]: falha (%s) em %.1f s', host, operacao, origem, exc.__class__.__name__,
+                        monotonic() - inicio)
+            registrar_resposta(url, f'falha de conexão ({exc.__class__.__name__})')
             raise
-        registrar_sucesso(url)
+        logger.info('%s %s [%s]: HTTP %s em %.1f s, %d bytes', host, operacao, origem, resultado.status,
+                    monotonic() - inicio, len(resultado.conteudo))
+        sobrecarga = resultado.status in SINAIS_DE_SOBRECARGA
+        registrar_resposta(url, f'HTTP {resultado.status}' if sobrecarga else '', pedido=pedido if sobrecarga else None)
         return resultado
 
 

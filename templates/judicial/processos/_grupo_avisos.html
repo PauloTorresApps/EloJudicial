@@ -2,78 +2,81 @@
 {% comment %}
 Processos de um grupo de avisos. Parâmetros: grupo, ambiente, sistema, novos e mostrar_tipo (no bloco dos
 urgentes, que junta tipos diferentes: mostra o tipo de cada aviso em vez da etiqueta "urgente").
+Uma linha por aviso; os dados do processo (rowspan) ficam à esquerda: número, juízo e as partes com o nome do polo
+dado pelo tribunal (Autor × Investigado); depois classe e assunto, cada um na sua coluna.
+Estilos em core/static/elojudicial/tema.css (elo-avisos-*): o CSS do Unfold vem compilado só com as classes dele.
 {% endcomment %}
 <div class="overflow-x-auto">
-    <table class="border-separate border-spacing-none w-full">
-        <thead class="text-important">
-            <tr class="bg-base-50 dark:bg-base-900">
-                <th class="border-b border-base-200 font-semibold px-4 py-2 text-left whitespace-nowrap dark:border-base-800">Processo</th>
-                <th class="border-b border-base-200 font-semibold px-3 py-2 text-left dark:border-base-800">Partes</th>
-                <th class="border-b border-base-200 font-semibold px-3 py-2 text-left dark:border-base-800">Movimento</th>
-                <th class="border-b border-base-200 font-semibold px-4 py-2 text-left whitespace-nowrap dark:border-base-800">Disponibilização / Prazo</th>
+    <table class="elo-avisos">
+        <thead>
+            <tr>
+                <th>Processo</th>
+                <th>Classe</th>
+                <th>Assunto</th>
+                <th>Movimento</th>
+                <th>Disponibilização</th>
+                <th><span class="sr-only">Prazo</span></th>
             </tr>
         </thead>
         <tbody>
             {% for item in grupo.processos %}
                 {% with p=item.registro %}
                 {% for aviso in item.avisos %}
-                    <tr class="{% if forloop.parentloop.counter|divisibleby:2 %}bg-base-50 dark:bg-white/[.02]{% endif %}">
+                    <tr>
                         {% if forloop.first %}
-                            <td class="align-top border-b border-base-200 px-4 py-2 dark:border-base-800" rowspan="{{ item.avisos|length }}">
+                            <td class="elo-avisos-processo" rowspan="{{ item.avisos|length }}">
                                 {% if item.numero %}
-                                    <a href="{% url 'sistemas:processo' sistema.pk ambiente.pk item.numero %}" class="font-semibold tabular-nums text-primary-600 whitespace-nowrap hover:text-primary-700 dark:text-primary-500">{{ item.numero_formatado }}</a>
-                                {% else %}<span class="text-subtle">Sem número</span>{% endif %}
-                                {% if p %}
-                                    <div class="text-subtle text-xs">{{ p.classe_descricao|default:"" }}</div>
-                                    <div class="text-subtle text-xs">{{ p.orgao_julgador_nome|default:"" }}</div>
-                                {% endif %}
+                                    {% url 'sistemas:processo' sistema.pk ambiente.pk item.numero as url_processo %}
+                                    {% include "judicial/processos/_numero_processo.html" with url=url_processo numero_formatado=item.numero_formatado %}
+                                {% else %}<span class="elo-avisos-suave">Sem número</span>{% endif %}
+                                {% include "judicial/processos/_juizo_e_partes.html" with destinatario=aviso.destinatario|default:"" %}
                             </td>
-                            <td class="align-top border-b border-base-200 px-3 py-2 dark:border-base-800" rowspan="{{ item.avisos|length }}">
-                                {% if p.polo_ativo or p.polo_passivo %}
-                                    <div class="text-important">{{ p.polo_ativo|default:"—" }}</div>
-                                    <div class="text-subtle text-xs">× {{ p.polo_passivo|default:"—" }}</div>
-                                {% else %}
-                                    <div class="text-important">{{ aviso.destinatario|default:"—" }}</div>
-                                    <div class="text-subtle text-xs">destinatário</div>
-                                {% endif %}
-                            </td>
+                            <td class="elo-avisos-classe" rowspan="{{ item.avisos|length }}">{{ p.classe_descricao|default:"—" }}</td>
+                            <td class="elo-avisos-assunto" rowspan="{{ item.avisos|length }}"{% if p.assunto_completo %} title="{{ p.assunto_completo }}"{% endif %}>{{ p.assunto|default:"—" }}</td>
                         {% endif %}
-                        <td class="align-top border-b border-base-200 px-3 py-2 dark:border-base-800">
-                            <div class="flex flex-wrap gap-1 items-center">
-                                {% if mostrar_tipo %}{% include "unfold/helpers/label.html" with text=aviso.tipo type="primary" href="" %}
-                                {% elif aviso.urgente %}{% include "unfold/helpers/label.html" with text="urgente" type="danger" icon="priority_high" href="" %}{% endif %}
-                                {% if aviso.pk in novos %}{% include "unfold/helpers/label.html" with text="novo" type="success" href="" %}{% endif %}
-                                <span class="font-medium text-important">{% if aviso.evento %}<span class="whitespace-nowrap">Evento {{ aviso.evento }}</span>{% if aviso.movimento %} · {% endif %}{% endif %}{{ aviso.movimento|default:aviso.tipo }}</span>
+                        <td class="elo-avisos-movimento">
+                            <div class="elo-movimento-topo">
+                                {% if mostrar_tipo %}<span class="elo-etiqueta {% if aviso.tipo_codigo == 'URG' %}elo-etiqueta--urgente{% else %}elo-etiqueta--tipo{% endif %}">{{ aviso.tipo }}</span>
+                                {% elif aviso.urgente %}<span class="elo-etiqueta elo-etiqueta--urgente">urgente</span>{% endif %}
+                                {% if aviso.pk in novos %}<span class="elo-etiqueta elo-etiqueta--novo">novo</span>{% endif %}
+                                {% if aviso.evento %}<span class="elo-evento">Evento {{ aviso.evento }}</span>{% endif %}
                             </div>
-                            {% if aviso.data_movimento %}<div class="text-subtle text-xs" title="Data do movimento">{{ aviso.data_movimento|date:"d/m/Y H:i" }}</div>{% endif %}
-                            {% if aviso.rito %}<div class="text-subtle text-xs">Rito {{ aviso.rito|lower }}</div>{% endif %}
-                            {% if aviso.situacao_tribunal %}<div class="text-subtle text-xs" title="Situação do aviso no tribunal">{{ aviso.situacao_tribunal }}</div>{% endif %}
-                        </td>
-                        <td class="align-top border-b border-base-200 px-4 py-2 whitespace-nowrap dark:border-base-800">
-                            <div class="font-medium text-important">{{ aviso.data_disponibilizacao|date:"d/m/Y H:i"|default:"—" }}</div>
+                            <div class="elo-movimento-texto">{{ aviso.movimento|default:aviso.tipo }}</div>
                             {% if aviso.prazo_aberto and aviso.data_final_prazo %}
                                 {# Prazo em curso: a data final calculada pelo tribunal (finalPrazo), no lugar da quantidade. #}
-                                <div class="font-medium text-important text-xs" title="Prazo final informado pelo tribunal{% if aviso.inicio_prazo %} · início em {{ aviso.inicio_prazo|date:'d/m/Y' }}{% endif %}">Prazo: {{ aviso.data_final_prazo|date:"d/m/Y" }}</div>
+                                <div class="elo-prazo-final" title="Prazo final informado pelo tribunal{% if aviso.inicio_prazo %} · início em {{ aviso.inicio_prazo|date:'d/m/Y' }}{% endif %}">Prazo: {{ aviso.data_final_prazo|date:"d/m/Y" }}</div>
                             {% elif aviso.prazo_descricao %}
-                                <div class="text-subtle text-xs">Prazo: {{ aviso.prazo_descricao }}</div>
+                                <div class="elo-prazo-final">Prazo: {{ aviso.prazo_descricao }}</div>
                             {% endif %}
+                            {% if aviso.data_movimento or aviso.rito or aviso.situacao_tribunal %}
+                                <div class="elo-fichas">
+                                    {% if aviso.data_movimento %}<span class="elo-ficha elo-ficha--data" title="Data do movimento">{{ aviso.data_movimento|date:"d/m/Y H:i" }}</span>{% endif %}
+                                    {% if aviso.rito %}<span class="elo-ficha">Rito {{ aviso.rito|lower }}</span>{% endif %}
+                                    {% if aviso.situacao_tribunal %}<span class="elo-ficha {% if aviso.aguardando_abertura %}elo-ficha--aguardando{% elif aviso.prazo_aberto %}elo-ficha--aberto{% endif %}" title="Situação do aviso no tribunal">{{ aviso.situacao_tribunal|lower|capfirst }}</span>{% endif %}
+                                </div>
+                            {% endif %}
+                            {% if aviso.data_audiencia %}
+                                <div class="elo-audiencia">
+                                    <span class="material-symbols-outlined" aria-hidden="true">event</span>{{ aviso.audiencia_descricao }}: {{ aviso.data_audiencia|date:"d/m/Y H:i" }}
+                                </div>
+                            {% endif %}
+                        </td>
+                        <td class="elo-avisos-data">
+                            <div class="elo-disponibilizacao">{{ aviso.data_disponibilizacao|date:"d/m/Y"|default:"—" }}</div>
+                            {% if aviso.data_disponibilizacao %}<div class="elo-avisos-suave">{{ aviso.data_disponibilizacao|date:"H:i" }}</div>{% endif %}
+                        </td>
+                        <td class="elo-avisos-acao">
                             {% if aviso.pode_abrir_prazo %}
                                 {# Confirmação em _modal_abrir_prazo: dá ciência da intimação e não pode ser desfeita. #}
-                                <button type="button"
-                                        class="bg-primary-600 border border-transparent cursor-pointer flex font-medium gap-1 items-center mt-2 px-2 py-1 rounded-default shadow-xs text-white text-xs hover:bg-primary-700"
+                                <button type="button" class="elo-botao-prazo"
                                         data-url="{% url 'painel:abrir_prazo' aviso.pk %}" data-processo="{{ item.numero_formatado|default:'sem número' }}"
                                         data-aguardando="{{ aviso.aguardando_no_processo|default:1 }}" data-por-processo="{{ aviso.numero_processo|yesno:'1,' }}"
                                         data-movimento="{% if aviso.evento %}Evento {{ aviso.evento }}{% if aviso.movimento %} · {% endif %}{% endif %}{{ aviso.movimento|default:aviso.tipo }}"
                                         x-on:click="prazo = { ...$el.dataset }">
-                                    <span class="material-symbols-outlined text-sm">timer</span>Abrir Prazo
+                                    <span class="material-symbols-outlined" aria-hidden="true">timer</span>Abrir prazo
                                 </button>
                             {% elif aviso.ciencia_em and not aviso.prazo_aberto %}
-                                <div class="text-subtle text-xs" title="Ciência dada pelo EloJudicial; o tribunal não informou o prazo final">Ciência em {{ aviso.ciencia_em|date:"d/m/Y H:i" }}</div>
-                            {% endif %}
-                            {% if aviso.data_audiencia %}
-                                <div class="flex font-semibold gap-1 items-center mt-1 text-orange-700 text-xs dark:text-orange-400">
-                                    <span class="material-symbols-outlined text-sm">event</span>{{ aviso.audiencia_descricao }}: {{ aviso.data_audiencia|date:"d/m/Y H:i" }}
-                                </div>
+                                <div class="elo-avisos-suave" title="Ciência dada pelo EloJudicial; o tribunal não informou o prazo final">Ciência em {{ aviso.ciencia_em|date:"d/m/Y H:i" }}</div>
                             {% endif %}
                         </td>
                     </tr>

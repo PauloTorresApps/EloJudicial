@@ -197,11 +197,11 @@ class TelaAvisosTests(TestCase):
         self._informar_senha()
         resp, _ = self._get(RESPOSTA_DETALHADA)
         self.assertContains(resp, '2 avisos pendentes')
-        self.assertContains(resp, 'Evento 52</span> · Intimação Eletrônica - Expedida/Certificada - Audiência')
-        self.assertContains(resp, 'Evento 43</span> · Audiência - de Instrução e Julgamento - designada')
+        self.assertContains(resp, 'Evento 52</span>')
+        self.assertContains(resp, 'Audiência - de Instrução e Julgamento - designada')
         self.assertContains(resp, '20/10/2026 12:00')  # data do movimento
         self.assertContains(resp, 'Audiência designada: 29/03/2027 16:00')
-        self.assertContains(resp, 'Aguardando Abertura')
+        self.assertContains(resp, 'Aguardando abertura')
         self.assertContains(resp, 'Rito sumário', count=2)
         self.assertNotContains(resp, '00000000000')  # o documento do destinatário não é exibido
 
@@ -246,7 +246,7 @@ class TelaAvisosTests(TestCase):
         resp = self.client.get(pagina)
         self.assertContains(resp, f'hx-get="{self.url}"')
         self.assertContains(resp, 'hx-trigger="load"')
-        self.assertContains(resp, 'consultando novos avisos no tribunal')
+        self.assertContains(resp, 'Consultando novos avisos no tribunal')
         self.assertContains(resp, 'conectado como')
 
 
@@ -255,7 +255,7 @@ class RegistroAvisosTests(TestCase):
 
     SENHA = 'S3nh@'
     NUMERO_1 = '0001234-14.2024.8.27.2729'
-    ROTULO_NOVO = 'novo\n</span>'
+    ROTULO_NOVO = 'elo-etiqueta--novo">novo</span>'
 
     def setUp(self):
         cache.clear()
@@ -414,7 +414,7 @@ class ConsultaAutomaticaUmaVezPorSessaoTests(TestCase):
         resp = self.pagina(self.amb1)
         self.assertNotContains(resp, 'hx-trigger="load"')
         self.assertContains(resp, '2 avisos pendentes')
-        self.assertContains(resp, 'última consulta em')
+        self.assertContains(resp, 'Última consulta em')
         self.assertContains(resp, 'Consultar avisos pendentes')
 
     def test_botao_continua_consultando_o_tribunal(self):

@@ -6,49 +6,55 @@
     {% include "layouts/_trilha_item.html" with rotulo="Painel" %}
 {% endblock %}
 {% block content %}
-    <div class="flex flex-col gap-4 mb-6 md:flex-row md:items-center md:justify-between">
-        <div>
-            <h1 class="flex flex-wrap font-semibold gap-2 items-center text-2xl text-important tracking-tight">
-                Painel
-                {% if padrao and padrao.pk == ambiente.pk %}{% include "unfold/helpers/label.html" with text="ambiente padrão" type="primary" href="" %}{% endif %}
-            </h1>
-            <p class="mt-1 text-subtle">
-                {{ sistema.nome }} · {{ ambiente.descricao }}
-                · {% if senha_ok %}conectado como <strong class="text-important">{{ credencial.login }}</strong>{% else %}acesso não iniciado{% endif %}
-            </p>
+    <header class="elo-painel-cabecalho">
+        <div class="elo-painel-identidade">
+            <span class="elo-painel-icone material-symbols-outlined" aria-hidden="true">dashboard</span>
+            <div class="min-w-0">
+                <p class="elo-sobretitulo">{{ sistema.nome }} · {{ ambiente.descricao }}</p>
+                <h1 class="elo-painel-titulo">
+                    Painel
+                    {% if padrao and padrao.pk == ambiente.pk %}
+                        <span class="elo-selo-padrao" title="Este Painel abre automaticamente ao entrar no EloJudicial">
+                            <span class="material-symbols-outlined" aria-hidden="true">star</span>ambiente padrão
+                        </span>
+                    {% endif %}
+                </h1>
+                {% if senha_ok %}
+                    <p class="elo-conexao is-ativa"><span class="elo-conexao-ponto" aria-hidden="true"></span>conectado como <strong>{{ credencial.login }}</strong></p>
+                {% else %}
+                    <p class="elo-conexao"><span class="elo-conexao-ponto" aria-hidden="true"></span>acesso não iniciado</p>
+                {% endif %}
+            </div>
         </div>
-        <div class="flex flex-wrap gap-3">
+        <div class="elo-painel-acoes">
             {% if padrao and padrao.pk == ambiente.pk %}
                 <form method="post" action="{% url 'sistemas:remover_padrao' %}">
                     {% csrf_token %}
                     <input type="hidden" name="next" value="{{ request.path }}">
-                    {% component "unfold/components/button.html" with submit=1 variant="default" icon="star" title="Este é o seu ambiente padrão. Clique para remover." %}Padrão · remover{% endcomponent %}
+                    <button type="submit" class="elo-botao" title="Este é o seu ambiente padrão. Clique para remover.">
+                        <span class="material-symbols-outlined elo-selo" aria-hidden="true">star</span>Padrão · remover
+                    </button>
                 </form>
             {% else %}
                 <form method="post" action="{% url 'sistemas:definir_padrao' sistema.pk ambiente.pk %}">
                     {% csrf_token %}
-                    {% component "unfold/components/button.html" with submit=1 variant="default" icon="star" title="Abrir o Painel deste ambiente automaticamente ao entrar no EloJudicial" %}Definir como padrão{% endcomponent %}
+                    <button type="submit" class="elo-botao" title="Abrir o Painel deste ambiente automaticamente ao entrar no EloJudicial">
+                        <span class="material-symbols-outlined" aria-hidden="true">star</span>Definir como padrão
+                    </button>
                 </form>
             {% endif %}
             {% if senha_ok %}
                 <form method="post" action="{% url 'sistemas:esquecer_senha' sistema.pk %}">
                     {% csrf_token %}
                     <input type="hidden" name="next" value="{% url 'inicio' %}">
-                    {% component "unfold/components/button.html" with submit=1 variant="default" icon="lock" title="Descarta a senha deste sistema; ela será pedida no próximo acesso." %}Encerrar acesso{% endcomponent %}
+                    <button type="submit" class="elo-botao" title="Descarta a senha deste sistema; ela será pedida no próximo acesso.">
+                        <span class="material-symbols-outlined" aria-hidden="true">lock</span>Encerrar acesso
+                    </button>
                 </form>
             {% endif %}
         </div>
-    </div>
+    </header>
 
-    <div class="flex flex-col gap-2 mb-3 sm:flex-row sm:items-center sm:justify-between">
-        <h2 class="font-semibold text-important text-lg">Processos com avisos pendentes</h2>
-        {# Filtro da consulta ao tribunal (outroParametro todosPrazos, MNI 3.0): vai junto com as consultas abaixo. #}
-        <label class="flex gap-2 items-center text-important text-sm whitespace-nowrap"
-               title="Ligado: consulta também os avisos com o prazo já em curso (todosPrazos=true). Desligado: só os que aguardam a ciência (todosPrazos=false). Vale para o MNI 3.0 (eproc).">
-            <input type="checkbox" id="todos-prazos" name="todos_prazos" value="true" class="elo-switch" {% if todos_prazos %}checked{% endif %}>
-            Todos os prazos
-        </label>
-    </div>
     {% url 'painel:avisos' as url_dados %}
     <div id="avisos-processos" {% if consultar_agora %}hx-get="{{ url_dados }}" hx-trigger="load" hx-swap="innerHTML" hx-include="#todos-prazos"{% endif %}>
         {# Os avisos guardados aparecem na hora; na 1ª abertura da sessão, a consulta ao tribunal os atualiza em seguida. #}
