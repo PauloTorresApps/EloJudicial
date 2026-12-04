@@ -41,7 +41,7 @@
             <table class="border-separate border-spacing-none w-full">
                 <thead class="text-important">
                     <tr class="bg-base-50 dark:bg-base-900">
-                        <th class="border-b border-base-200 font-semibold px-4 py-2 text-right dark:border-base-800">Evento</th>
+                        <th class="border-b border-base-200 font-semibold px-4 py-2 text-right dark:border-base-800" title="Evento e ordem do documento no evento (data e hora em que foi anexado)">Evento</th>
                         <th class="border-b border-base-200 font-semibold px-3 py-2 text-left dark:border-base-800">Documento</th>
                         <th class="border-b border-base-200 font-semibold px-3 py-2 text-left dark:border-base-800">Situação</th>
                         <th class="border-b border-base-200 font-semibold px-3 py-2 text-left dark:border-base-800">Detalhes</th>
@@ -52,7 +52,7 @@
                 <tbody>{% spaceless %}
                     {% for a in arquivos %}
                         <tr>
-                            <td class="align-top border-b border-base-200 px-4 py-2 text-right tabular-nums dark:border-base-800">{% if a.evento %}{{ a.evento }}{% else %}<span class="text-subtle">—</span>{% endif %}</td>
+                            <td class="align-top border-b border-base-200 px-4 py-2 text-right tabular-nums dark:border-base-800">{% if a.evento %}{{ a.evento }}{% if a.sequencia %}<span class="text-subtle">_{{ a.sequencia }}</span>{% endif %}{% else %}<span class="text-subtle">—</span>{% endif %}</td>
                             <td class="align-top border-b border-base-200 px-3 py-2 dark:border-base-800">
                                 <span class="font-medium text-important">{{ a.rotulo }}</span>
                                 {% if a.descricao and a.descricao != a.rotulo %}<div class="text-subtle text-xs">{{ a.descricao }}</div>{% endif %}

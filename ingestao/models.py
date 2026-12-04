@@ -68,6 +68,10 @@ class ArquivoIngerido(models.Model):
     descricao = models.CharField('descrição', max_length=255, blank=True)
     tipo_local = models.CharField('tipo de documento (código local)', max_length=20, blank=True)
     evento = models.PositiveIntegerField('evento', null=True, blank=True, help_text='Número do evento no processo (1 = mais antigo).')
+    sequencia = models.PositiveIntegerField(
+        'sequência no evento', null=True, blank=True,
+        help_text='Ordem do documento no evento pela data e hora em que foi anexado (1 = mais antigo).',
+    )
     situacao = models.CharField('situação', max_length=20, choices=Situacao, default=Situacao.PENDENTE, db_index=True)
     mensagem = models.TextField('mensagem', blank=True)
     arquivo = models.FileField('arquivo original', storage=_armazenamento, upload_to=_caminho, max_length=255, blank=True)
@@ -91,6 +95,17 @@ class ArquivoIngerido(models.Model):
     @property
     def rotulo(self):
         return self.nome or self.descricao or f'Documento {self.id_documento}'
+
+    @property
+    def prefixo(self):
+        """'evento_sequência_' com zeros à esquerda (ex.: '0003_001_'), o começo do nome dos arquivos:
+        a ordem alfabética é a do processo em qualquer programa. Vazio se faltar um dos dois."""
+        return f'{self.evento:04d}_{self.sequencia:03d}_' if self.evento and self.sequencia else ''
+
+    @property
+    def nome_ordenado(self):
+        """Nome do arquivo sem extensão, na ordem do processo: ex.: '0003_001_DECDESPA1'."""
+        return f'{self.prefixo}{self.rotulo}'
 
     @property
     def variante(self):

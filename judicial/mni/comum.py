@@ -357,6 +357,7 @@ class Documento:
     vinculados: list['Documento'] = field(default_factory=list)
     tipo_local: str = ''  # código do tipo de documento na tabela do tribunal
     evento: int | None = None  # número do evento (o vinculado herda o do principal; o repetido fica com o da juntada)
+    sequencia: int | None = None  # ordem no evento pela data e hora em que foi anexado (1 = mais antigo)
     tipo_codigo: int | None = None  # codigoTipoDocumento (tabela nacional)
     encoding: str = ''
     hash: str = ''  # resumo do conteúdo calculado pelo tribunal (conteudo/hash, MNI 3.0)
@@ -581,7 +582,8 @@ def falha_de_autenticacao(resultado) -> bool:
 
 def organizar_processo(processo: Processo, documentos: list[Documento]):
     """Associa os documentos aos eventos e numera os eventos (1 = mais antigo), do mais recente ao mais antigo.
-    Cada documento (e seus vinculados) recebe o número do primeiro evento em que aparece.
+    Cada documento (e seus vinculados) recebe o número do primeiro evento em que aparece e a
+    sequência dentro dele: 1 = o anexado primeiro (dataHora); no empate, a ordem da tabela.
 
     Cada documento vai para o seu evento pelo id do movimento indicado no documento ou
     pelos ids de documentos indicados no evento (o MNI admite as duas formas).
@@ -600,12 +602,19 @@ def organizar_processo(processo: Processo, documentos: list[Documento]):
                 incluidos.add(id_doc)
         mov.documentos = docs
     processo.movimentos.sort(key=lambda mv: ordem_data(mv.data_hora))
+    por_evento = {}  # {evento: {id(documento): documento}}, na ordem da tabela
     for i, mv in enumerate(processo.movimentos, start=1):
         mv.numero = i
         pendentes = list(mv.documentos)
         for d in pendentes:  # a lista cresce com os vinculados durante o laço
             pendentes.extend(d.vinculados)
             d.evento = d.evento or i  # em ordem crescente: o primeiro evento é o da juntada
+            por_evento.setdefault(d.evento, {})[id(d)] = d
+    for docs in por_evento.values():
+        # sorted é estável: no empate de data e hora, fica a ordem da tabela. Sem data, no fim.
+        ordenados = sorted(docs.values(), key=lambda d: (d.data_hora is None, ordem_data(d.data_hora)))
+        for n, d in enumerate(ordenados, start=1):
+            d.sequencia = n
     processo.movimentos.sort(key=lambda mv: ordem_data(mv.data_hora), reverse=True)
     processo.documentos = documentos
 

@@ -12,7 +12,6 @@ As páginas sem texto aproveitável seguem, uma tarefa por arquivo, para a fila 
 import functools
 import hashlib
 import logging
-import mimetypes
 
 from celery import shared_task
 from django.conf import settings
@@ -20,6 +19,7 @@ from django.core.files.base import ContentFile
 from django.db import transaction
 
 from judicial import limitador, mni
+from judicial.arquivos import nome_de_arquivo
 
 from . import acesso
 import ocr  # leve: as dependências pesadas só são importadas ao ler (e só existem na imagem "ocr")
@@ -138,8 +138,8 @@ def _guardar(arquivo, doc):
     if arquivo.arquivo:  # reprocessamento: substitui o original anterior
         arquivo.arquivo.delete(save=False)
     mimetype = doc.mimetype_base
-    extensao = mimetypes.guess_extension(mimetype) or ''
-    arquivo.arquivo.save(f'{arquivo.pk}{extensao}', ContentFile(doc.dados), save=False)
+    # Na ordem do processo (ex.: 0003_001_DECDESPA1.pdf); repetido no lote, o armazenamento acrescenta um sufixo.
+    arquivo.arquivo.save(nome_de_arquivo(arquivo.nome_ordenado, mimetype), ContentFile(doc.dados), save=False)
     arquivo.mimetype = mimetype
     arquivo.codificacao = doc.encoding[:50]
     arquivo.tamanho = len(doc.dados)

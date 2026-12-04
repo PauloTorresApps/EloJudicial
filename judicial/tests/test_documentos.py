@@ -4,6 +4,7 @@ from unittest import mock
 from django.urls import reverse
 
 from judicial import mni
+from judicial.arquivos import nome_de_arquivo
 
 from .test_avisos import RESPOSTA_FALHA_AUTH, _Resposta
 from .test_processos import NUMERO, RESPOSTA_PROCESSO, Base
@@ -146,7 +147,7 @@ class ViewDocumentoTests(Base):
         self.assertTrue(resp['Content-Disposition'].startswith('attachment;'))
 
     def test_nome_do_arquivo_sanitizado(self):
-        self.assertEqual(__import__('judicial.views_processos', fromlist=['x'])._nome_arquivo('../a"b\r\nc', 'application/pdf'), 'a_b_c.pdf')
+        self.assertEqual(nome_de_arquivo('../a"b\r\nc', 'application/pdf'), 'a_b_c.pdf')
 
     def test_sem_senha_volta_ao_processo(self):
         with mock.patch('urllib.request.urlopen') as urlopen:

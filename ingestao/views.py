@@ -1,6 +1,6 @@
 from django.contrib import messages
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, F, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.defaultfilters import pluralize
@@ -75,9 +75,9 @@ def ingerir(request, sistema_pk, pk, numero):
         )
         arquivos = ArquivoIngerido.objects.bulk_create([
             ArquivoIngerido(lote=lote, id_documento=i, nome=nome[:255], descricao=descricao[:255], tipo_local=tipo[:20],
-                            evento=evento)
+                            evento=evento, sequencia=sequencia)
             for i in ids
-            for nome, descricao, tipo, evento in [exibidos[i]]
+            for nome, descricao, tipo, evento, sequencia in [exibidos[i]]
         ])
     acesso.guardar(lote, senha_hash)
     enfileirar(lote, [a.pk for a in arquivos])
@@ -106,10 +106,11 @@ def lote(request, pk):
         'lote': lote,
         'sistema': sistema,
         # Páginas por arquivo e quantas precisam de OCR, numa só consulta (um lote pode ter milhares de arquivos).
+        # Na ordem do processo: evento e, dentro dele, a sequência (data e hora em que foi anexado).
         'arquivos': lote.arquivos.annotate(
             total_paginas=Count('paginas'),
             paginas_ocr=Count('paginas', filter=Q(paginas__situacao__in=PaginaExtraida.PRECISAM_OCR)),
-        ),
+        ).order_by(F('evento').asc(nulls_last=True), F('sequencia').asc(nulls_last=True), 'pk'),
         'senha_ok': senhas.obter(request, sistema) is not None,
         'credencial': credencial_do_usuario(request, sistema),
     })
@@ -150,9 +151,9 @@ def original(request, pk):
         raise Http404('O arquivo ainda não foi baixado.')
     with arquivo.arquivo.open('rb') as f:
         dados = f.read()
-    return resposta_documento(request, dados, arquivo.mimetype, '', arquivo.rotulo)
+    return resposta_documento(request, dados, arquivo.mimetype, '', arquivo.nome_ordenado)
 
 
 def texto(request, pk):
     arquivo = _arquivo_do_usuario(request, pk)
-    return resposta_documento(request, arquivo.texto.encode(), 'text/plain', 'utf-8', arquivo.rotulo)
+    return resposta_documento(request, arquivo.texto.encode(), 'text/plain', 'utf-8', arquivo.nome_ordenado)

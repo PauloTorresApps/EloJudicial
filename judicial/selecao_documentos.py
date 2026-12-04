@@ -33,18 +33,18 @@ def selecao_inicial(documentos, codigos_marcados: set[str]) -> dict:
 # tipos sem consultar o processo inteiro de novo, e só aceita ids que estavam na tabela.
 
 def _chave(usuario, ambiente, numero):
-    # v2: a tupla ganhou o número do evento; itens no formato antigo ficam ignorados (expiram sozinhos).
-    return f'processo:documentos:v2:{usuario.pk}:{ambiente.pk}:{numero}'
+    # v3: a tupla ganhou a sequência no evento; itens no formato antigo ficam ignorados (expiram sozinhos).
+    return f'processo:documentos:v3:{usuario.pk}:{ambiente.pk}:{numero}'
 
 
 def lembrar_documentos(usuario, ambiente, numero, documentos):
     cache.set(
         _chave(usuario, ambiente, numero),
-        {d.id: (d.nome, d.descricao, d.tipo_local, d.evento) for d in documentos if d.id},
+        {d.id: (d.nome, d.descricao, d.tipo_local, d.evento, d.sequencia) for d in documentos if d.id},
         settings.MNI_SENHA_TTL,
     )
 
 
 def documentos_lembrados(usuario, ambiente, numero):
-    """{id: (nome, descrição, tipo local, número do evento)} da última exibição do processo, ou None se expirou."""
+    """{id: (nome, descrição, tipo local, evento, sequência no evento)} da última exibição do processo, ou None se expirou."""
     return cache.get(_chave(usuario, ambiente, numero))

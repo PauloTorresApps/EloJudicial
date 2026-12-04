@@ -142,11 +142,14 @@ class IngestaoTests(ArmazenamentoTemporario, Base):
         inicial, certidao = lote.arquivos.all()
         self.assertEqual((inicial.nome, inicial.descricao, inicial.tipo_local), ('INIC1', 'PETIÇÃO INICIAL', '58'))
         self.assertEqual((inicial.evento, certidao.evento), (1, 3))
+        self.assertEqual((inicial.sequencia, certidao.sequencia), (1, 1))
         self.assertEqual((inicial.situacao, inicial.mimetype, inicial.mensagem), (Situacao.PRONTO, 'application/pdf', ''))
         self.assertEqual(inicial.texto, TEXTO)
         self.assertEqual(list(inicial.paginas.values_list('numero', 'situacao')), [(1, 'com_texto')])
         self.assertEqual(inicial.sha256, hashlib.sha256(pdf(TEXTO)).hexdigest())
-        self.assertTrue(inicial.arquivo.name.endswith(f'{self.user.pk}/{lote.pk}/{inicial.pk}.pdf'))
+        # Nome na ordem do processo: evento_sequência_rótulo, com zeros à esquerda.
+        self.assertEqual(inicial.arquivo.name, f'{self.user.pk}/{lote.pk}/0001_001_INIC1.pdf')
+        self.assertEqual(certidao.arquivo.name, f'{self.user.pk}/{lote.pk}/0003_001_CERT1.html')
         with inicial.arquivo.open('rb') as f:
             self.assertEqual(f.read(), pdf(TEXTO))
         # HTML: sem script/título, espaços colapsados, parágrafos separados por uma linha em branco.

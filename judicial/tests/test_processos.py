@@ -123,6 +123,30 @@ class ClienteConsultarProcessoTests(TestCase):
         self.assertEqual([(d.nome, d.nivel_sigilo) for d in evento[3].documentos], [('CERT1', 1)])
         self.assertEqual(evento[2].documentos, [])
 
+    def test_sequencia_dos_documentos_no_evento_pela_data_em_que_foram_anexados(self):
+        p = mni.ClienteMNI300.interpretar_processo(RESPOSTA_PROCESSO).processo
+        evento = {m.numero: m for m in p.movimentos}
+        inicial, anexo = evento[1].documentos
+        procuracao = inicial.vinculados[0]
+        # Só a inicial tem data; os sem data vão para o fim, na ordem da tabela (vinculados depois).
+        self.assertEqual([(d.nome, d.evento, d.sequencia) for d in (inicial, anexo, procuracao)],
+                         [('INIC1', 1, 1), ('ANEXO2', 1, 2), ('PROC1', 1, 3)])
+        self.assertEqual((evento[3].documentos[0].evento, evento[3].documentos[0].sequencia), (3, 1))
+
+        # O anexo e a procuração anexados antes da inicial passam à frente dela; o empate fica na ordem da tabela.
+        conteudo = RESPOSTA_PROCESSO.replace(
+            b'<ns1:idDocumento>d2</ns1:idDocumento>',
+            b'<ns1:idDocumento>d2</ns1:idDocumento><ns1:dataHora>2024-03-15T14:00:00-03:00</ns1:dataHora>',
+        ).replace(
+            b'<ns1:idDocumento>d1a</ns1:idDocumento>',
+            b'<ns1:idDocumento>d1a</ns1:idDocumento><ns1:dataHora>2024-03-15T14:00:00-03:00</ns1:dataHora>',
+        )
+        p = mni.ClienteMNI300.interpretar_processo(conteudo).processo
+        evento = {m.numero: m for m in p.movimentos}
+        inicial, anexo = evento[1].documentos
+        self.assertEqual([(d.nome, d.sequencia) for d in (anexo, inicial.vinculados[0], inicial)],
+                         [('ANEXO2', 1), ('PROC1', 2), ('INIC1', 3)])
+
     def test_conteudo_dos_documentos_e_ignorado(self):
         p = mni.ClienteMNI300.interpretar_processo(RESPOSTA_PROCESSO).processo
         for mov in p.movimentos:

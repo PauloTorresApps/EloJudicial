@@ -1,4 +1,3 @@
-import mimetypes
 import re
 from collections import Counter
 from urllib.parse import urlsplit
@@ -15,6 +14,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from . import avisos, mni, senhas, sincronizacao
+from .arquivos import nome_de_arquivo
 from .models import AvisoPendente, Parte as ParteGravada, Processo as ProcessoGravado, ProcessoAssunto
 from .preferencias import ambiente_padrao, avisos_todos_prazos, definir_avisos_todos_prazos
 from .selecao_documentos import documentos_da_tabela, lembrar_documentos, selecao_inicial
@@ -131,14 +131,6 @@ def processo_dados(request, sistema_pk, pk, numero):
 TIPOS_EXIBIVEIS = {'application/pdf', 'text/html', 'text/plain', 'image/png', 'image/jpeg', 'image/gif'}
 
 
-def _nome_arquivo(nome, mimetype):
-    base = re.sub(r'[^\w.-]+', '_', nome or '', flags=re.ASCII).strip('._')[:80] or 'documento'
-    extensao = mimetypes.guess_extension(mimetype) or ''
-    if extensao == '.htm':
-        extensao = '.html'
-    return base if base.lower().endswith(extensao) else base + extensao
-
-
 def documento(request, sistema_pk, pk, numero, id_documento):
     """Entrega o arquivo de um documento do processo (MNI consultarDocumentosProcesso)."""
     ambiente = ambiente_ativo(sistema_pk, pk)
@@ -178,7 +170,7 @@ def resposta_documento(request, dados, mimetype, encoding, nome):
     if mimetype.startswith('text/'):
         tipo_resposta = f'{mimetype}; charset={encoding or "utf-8"}'
     resposta = HttpResponse(dados, content_type=tipo_resposta)
-    nome = _nome_arquivo(nome, mimetype)
+    nome = nome_de_arquivo(nome, mimetype)
     resposta['Content-Disposition'] = f'{"inline" if exibir else "attachment"}; filename="{nome}"'
     resposta['X-Content-Type-Options'] = 'nosniff'
     resposta['Cache-Control'] = 'private, no-store'
