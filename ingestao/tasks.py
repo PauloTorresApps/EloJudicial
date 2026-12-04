@@ -24,6 +24,7 @@ from judicial import limitador, mni
 from . import acesso
 import ocr  # leve: as dependências pesadas só são importadas ao ler (e só existem na imagem "ocr")
 
+from . import extracao as _extracao  # o módulo: `extracao` é o nome das variáveis locais
 from .extracao import Extracao, classificar_leitura, extrair_texto, qualidade_do_texto
 from .models import ArquivoIngerido, PaginaExtraida
 
@@ -32,8 +33,6 @@ Situacao = ArquivoIngerido.Situacao
 
 TENTATIVAS = 3  # falhas de comunicação com o tribunal: tenta de novo, com espera crescente
 ESPERA_TRIBUNAL = 3 * 60  # segundos pela vez do tribunal (judicial.limitador); depois, nova tentativa
-# Abaixo desta confiança, a leitura do Tesseract ganha uma segunda, com o RapidOCR (docs/0019). Provisório.
-CONFIANCA_MINIMA_OCR = 0.85
 # Páginas lidas por tarefa de OCR; o resto do arquivo segue numa nova tarefa, no fim da fila (docs/0021).
 # 50 páginas levam ~5 min no pior caso (~5,5 s cada, docs/0019), longe do visibility_timeout de 2 h.
 PAGINAS_POR_TAREFA = 50
@@ -116,7 +115,7 @@ def _baixar(lote, senha_hash, arquivos):
             lote.arquivos.filter(situacao__in=ArquivoIngerido.EM_ANDAMENTO).update(
                 situacao=Situacao.AGUARDANDO_SENHA, mensagem='O tribunal recusou a senha. Informe-a de novo e retome o lote.',
             )
-            return [], None
+            break
         _guardar_grupo(grupo, ids, resultado)
     return [], None
 
@@ -218,19 +217,20 @@ def _reconhecer(arquivo, limite, reaproveitar):
     copias = PaginaExtraida.objects.none() if not reaproveitar else PaginaExtraida.objects.filter(
         arquivo__sha256=arquivo.sha256, arquivo__lote__usuario_id=arquivo.lote.usuario_id,
         numero__in=pendentes,
-    ).exclude(arquivo=arquivo).exclude(metodo=PaginaExtraida.Metodo.NATIVO).order_by('numero', '-pk').only(
-        'numero', 'texto', 'metodo', 'confianca', 'leituras',
-    )
+    ).exclude(arquivo=arquivo).exclude(metodo=PaginaExtraida.Metodo.NATIVO).order_by('numero', '-pk').distinct(
+        'numero',  # a cópia mais recente de cada página
+    ).only('numero', 'texto', 'metodo', 'confianca', 'leituras')
     for copia in copias:
-        if copia.numero in pendentes:
-            _gravar_ocr(pendentes.pop(copia.numero), copia.texto, copia.metodo, copia.confianca, copia.leituras)
+        _gravar_ocr(pendentes.pop(copia.numero), copia.texto, copia.metodo, copia.confianca, copia.leituras)
 
     agora = sorted(pendentes)[:limite]  # o reaproveitamento acima não conta: não roda o motor
     if agora:
         # Pelo caminho no volume: o pdfium lê sob demanda, sem o PDF inteiro na memória.
         for numero, imagem in ocr.paginas(arquivo.arquivo.path, arquivo.mimetype, agora):
             leitura, leituras = ler_pagina(imagem)
-            _gravar_ocr(pendentes[numero], leitura.texto, f'ocr_{leitura.motor}', leitura.confianca, leituras)
+            del imagem  # senão a página lida fica na memória enquanto o gerador renderiza a próxima
+            metodo = PaginaExtraida.Metodo(f'ocr_{leitura.motor}')  # todo motor tem método (teste em MetodoDosMotoresTests)
+            _gravar_ocr(pendentes[numero], leitura.texto, metodo, leitura.confianca, leituras)
     return len(pendentes) > len(agora)
 
 
@@ -240,14 +240,14 @@ def ler_pagina(imagem):
     Devolve (leitura escolhida, métricas de todas as leituras, sem o texto).
     """
     lidas = [ocr.tesseract(imagem)]
-    if lidas[0].confianca < CONFIANCA_MINIMA_OCR:
+    if lidas[0].confianca < _extracao.CONFIANCA_MINIMA_OCR:  # pelo módulo: um mock.patch lá vale aqui
         lidas.append(ocr.rapid(imagem))
-    qualidades = [qualidade_do_texto(lida.texto) for lida in lidas]
-    melhor = max(range(len(lidas)), key=qualidades.__getitem__)  # no empate, fica a primeira (Tesseract)
-    return lidas[melhor], [
+    pares = [(lida, qualidade_do_texto(lida.texto)) for lida in lidas]
+    melhor, _ = max(pares, key=lambda par: par[1])  # no empate, fica a primeira (Tesseract)
+    return melhor, [
         {'motor': lida.motor, 'confianca': round(lida.confianca, 4), 'qualidade': round(qualidade, 4),
          'segundos': round(lida.segundos, 2)}
-        for lida, qualidade in zip(lidas, qualidades)
+        for lida, qualidade in pares
     ]
 
 
@@ -264,9 +264,10 @@ def situacao_do_arquivo(extracao, vai_para_ocr=False):
     dele, as que ficaram ilegíveis. Com `vai_para_ocr`, as que precisam já estão na fila do OCR."""
     if not extracao.paginas:
         return Situacao.SEM_TEXTO, extracao.aviso
-    if vai_para_ocr and (pendentes := [p.numero for p in extracao.precisam_ocr]):
+    pendentes = [p.numero for p in extracao.precisam_ocr]
+    if vai_para_ocr and pendentes:
         return Situacao.RECONHECENDO, f'{len(pendentes)} de {len(extracao.paginas)} páginas na fila do OCR ({_paginas(pendentes)}).'
-    if pendentes := [p.numero for p in extracao.precisam_ocr]:
+    if pendentes:
         sem_texto, parcial = 'Sem texto aproveitável: precisa de OCR', 'precisam de OCR'
     elif pendentes := [p.numero for p in extracao.ilegiveis]:
         sem_texto, parcial = 'Sem texto aproveitável mesmo com OCR', 'ilegíveis mesmo com OCR'

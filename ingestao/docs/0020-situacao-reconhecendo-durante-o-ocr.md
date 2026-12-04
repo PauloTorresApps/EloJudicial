@@ -25,10 +25,10 @@ Também não pode contar como concluída.
 - **Situação `reconhecendo` ("Reconhecendo texto")** no `ArquivoIngerido`. O `extrair_e_salvar` a
   usa quando há páginas para OCR e o OCR está ligado (`INGESTAO_OCR`). A mensagem diz quantas e
   quais páginas estão na fila (ex.: "3 de 40 páginas na fila do OCR (páginas 2–4).").
-- **Fora de `EM_ANDAMENTO` e de `CONCLUIDOS`.** Um grupo novo, `PROCESSANDO` (em andamento mais
-  reconhecendo), é o que a tela acompanha.
+- **Fora de `EM_ANDAMENTO` e de `CONCLUIDOS`.** A tela acompanha os arquivos em andamento ou
+  reconhecendo (antes um grupo próprio, `PROCESSANDO`, removido por ser derivável dos dois).
 - **Tela do lote** ([0011](0011-acompanhamento-do-lote-na-tela.md)):
-  - o resumo continua a ser consultado a cada 3 s enquanto houver arquivo em `PROCESSANDO`;
+  - o resumo continua a ser consultado a cada 3 s enquanto houver arquivo em andamento ou reconhecendo;
   - o resumo mostra "N reconhecendo texto" e a lista de lotes mostra a etiqueta "reconhecendo
     texto";
   - a barra conta só os concluídos;

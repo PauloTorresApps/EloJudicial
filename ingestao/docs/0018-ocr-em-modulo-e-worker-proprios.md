@@ -25,7 +25,7 @@ Restrições:
 ## Decisão
 **1. Módulo `ocr`, sem modelos Django.** Uma biblioteca pura, que não conhece lote, arquivo nem
 banco:
-- entrada: a imagem de uma página (e, opcionalmente, o idioma);
+- entrada: a imagem de uma página;
 - saída: o texto e a confiança (0 a 1), mais o tempo gasto;
 - inclui o pré-processamento (endireitar, binarizar, tirar ruído) e a escolha do motor atrás de
   uma interface única, para que Tesseract e PaddleOCR possam ser comparados e trocados.

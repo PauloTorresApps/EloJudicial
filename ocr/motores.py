@@ -8,30 +8,26 @@ import functools
 import time
 from dataclasses import dataclass
 
-# Uma thread por processo (o Tesseract, por OMP_THREAD_LIMIT no Dockerfile): o paralelismo vem
-# da concorrência do worker.
-THREADS = 1
-
 
 @dataclass(frozen=True)
 class Leitura:
     texto: str
     confianca: float  # 0 a 1
-    motor: str  # 'tesseract' ou 'rapid' (o método gravado na página é ocr_<motor>)
+    motor: str  # 'tesseract' ou 'rapid'
     segundos: float
 
 
-def tesseract(imagem, idioma: str = 'por') -> Leitura:
+def tesseract(imagem) -> Leitura:
     import pytesseract
 
     inicio = time.perf_counter()
-    dados = pytesseract.image_to_data(imagem, lang=idioma, output_type=pytesseract.Output.DICT)
+    dados = pytesseract.image_to_data(imagem, lang='por', output_type=pytesseract.Output.DICT)
     linhas, pesos = {}, []
-    for i, palavra in enumerate(dados['text']):
-        conf = float(dados['conf'][i])
+    for palavra, conf, *linha in zip(dados['text'], dados['conf'], dados['block_num'], dados['par_num'], dados['line_num']):
+        conf = float(conf)
         if conf < 0 or not palavra.strip():  # -1: bloco/linha, não palavra
             continue
-        linhas.setdefault((dados['block_num'][i], dados['par_num'][i], dados['line_num'][i]), []).append(palavra)
+        linhas.setdefault(tuple(linha), []).append(palavra)
         pesos.append((conf / 100, len(palavra)))
     texto, bloco_anterior = [], None
     for (bloco, _, _), palavras in sorted(linhas.items()):
@@ -62,7 +58,9 @@ def _motor_rapid():
         'Global.log_level': 'warning',
         'Det.lang_type': LangDet.CH, 'Det.ocr_version': OCRVersion.PPOCRV5, 'Det.model_type': ModelType.MOBILE,
         'Rec.lang_type': LangRec.LATIN, 'Rec.ocr_version': OCRVersion.PPOCRV5, 'Rec.model_type': ModelType.MOBILE,
-        'EngineConfig.onnxruntime.intra_op_num_threads': THREADS,
+        # Uma thread por processo (o Tesseract, por OMP_THREAD_LIMIT no Dockerfile): o paralelismo
+        # vem da concorrência do worker.
+        'EngineConfig.onnxruntime.intra_op_num_threads': 1,
         'EngineConfig.onnxruntime.inter_op_num_threads': 1,
     })
 

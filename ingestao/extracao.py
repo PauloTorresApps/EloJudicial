@@ -31,7 +31,6 @@ from pypdf.errors import PdfReadError
 logger = logging.getLogger(__name__)
 
 
-
 @dataclass(frozen=True)
 class Limiares:
     """Limiares da classificação das páginas. Provisórios: calibrar com as estatísticas de ingestões
@@ -44,6 +43,9 @@ class Limiares:
 
 
 LIMIARES = Limiares()
+
+# Abaixo desta confiança, a leitura do Tesseract ganha uma segunda, com o RapidOCR (docs/0019). Provisório.
+CONFIANCA_MINIMA_OCR = 0.85
 
 TIPOS_HTML = {'text/html', 'application/xhtml+xml'}
 TIPOS_IMAGEM = {'image/jpeg', 'image/png', 'image/tiff', 'image/gif', 'image/bmp', 'image/webp'}

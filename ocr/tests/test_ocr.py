@@ -28,7 +28,7 @@ def pagina_com_texto():
 class MotoresTests(SimpleTestCase):
     def test_os_dois_motores_leem_uma_pagina_limpa(self):
         imagem = pagina_com_texto()
-        for motor in (ocr.tesseract, ocr.rapid):
+        for motor in ocr.MOTORES:
             with self.subTest(motor=motor.__name__):
                 leitura = motor(imagem)
                 self.assertEqual(leitura.motor, motor.__name__)

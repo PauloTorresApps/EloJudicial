@@ -26,7 +26,6 @@ def _contagem():
         'total': Count('arquivos'),
         'em_andamento': Count('arquivos', filter=Q(arquivos__situacao__in=ArquivoIngerido.EM_ANDAMENTO)),
         'reconhecendo': Count('arquivos', filter=Q(arquivos__situacao=Situacao.RECONHECENDO)),
-        'processando': Count('arquivos', filter=Q(arquivos__situacao__in=ArquivoIngerido.PROCESSANDO)),
         'concluidos': Count('arquivos', filter=Q(arquivos__situacao__in=ArquivoIngerido.CONCLUIDOS)),
         'parciais': Count('arquivos', filter=Q(arquivos__situacao=Situacao.PARCIAL)),
         'sem_texto': Count('arquivos', filter=Q(arquivos__situacao=Situacao.SEM_TEXTO)),
@@ -120,7 +119,7 @@ def lote_andamento(request, pk):
     """Fragmento com o resumo do lote, consultado periodicamente (htmx) enquanto há arquivos na fila ou no OCR."""
     lote = _lote_do_usuario(request, pk)
     resposta = render(request, 'ingestao/_andamento.html', {'lote': lote})
-    if not lote.processando:
+    if not (lote.em_andamento or lote.reconhecendo):
         resposta['HX-Refresh'] = 'true'  # terminou: recarrega a página para mostrar cada arquivo
     return resposta
 

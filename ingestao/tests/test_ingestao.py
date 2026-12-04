@@ -23,6 +23,7 @@ from ingestao.extracao import (
 from ingestao.tasks import ingerir_lote, ler_pagina, reconhecer_arquivo, situacao_do_arquivo
 from ingestao.models import ArquivoIngerido, LoteIngestao, PaginaExtraida
 from judicial import mni
+import ocr
 from ocr import Leitura
 from judicial.tests.test_processos import NUMERO, RESPOSTA_PROCESSO, Base
 
@@ -389,6 +390,8 @@ class MedicaoTests(ArmazenamentoTemporario, Base):
         self.assertEqual((r['simulacao']['precisam_ocr_atual'], r['simulacao']['precisam_ocr_simulado']), (2, 0))
         with self.assertRaisesMessage(CommandError, 'Limiar inválido'):
             self.estatisticas('--simular', 'limiar_que_nao_existe=1')
+        with self.assertRaisesMessage(CommandError, 'sem separador de milhar'):
+            self.estatisticas('--simular', 'imagem_grande_pixels=500.000')
 
     def test_reextrair_aplica_novos_limiares_sem_consultar_o_tribunal(self):
         novos = dataclasses.replace(extracao.LIMIARES, min_caracteres_com_imagem=10)
@@ -671,3 +674,11 @@ class OcrTests(ArmazenamentoTemporario, Base):
         self.ingerir(['d2'])
         self.tesseract.assert_not_called()
         self.assertEqual(ArquivoIngerido.objects.get().situacao, Situacao.SEM_TEXTO)
+
+
+class MetodoDosMotoresTests(SimpleTestCase):
+    def test_todo_motor_do_ocr_tem_metodo_na_pagina(self):
+        # Sem isto, um motor novo só falharia no worker, depois de ler a página (_reconhecer).
+        for motor in ocr.MOTORES:
+            with self.subTest(motor=motor.__name__):
+                PaginaExtraida.Metodo(f'ocr_{motor.__name__}')

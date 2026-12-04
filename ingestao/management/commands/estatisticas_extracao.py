@@ -14,14 +14,14 @@ página vai também ao RapidOCR) e a qualidade das leituras. Exemplos:
 
 import dataclasses
 import json
+import typing
 from collections import Counter, defaultdict
 from datetime import date
 
 from django.core.management.base import BaseCommand, CommandError
 
-from ingestao.extracao import LIMIARES, PRECISAM_OCR, Limiares, situacao_da_pagina
+from ingestao.extracao import CONFIANCA_MINIMA_OCR, LIMIARES, PRECISAM_OCR, Limiares, situacao_da_pagina
 from ingestao.models import ArquivoIngerido, PaginaExtraida
-from ingestao.tasks import CONFIANCA_MINIMA_OCR
 
 FAIXAS_CARACTERES = [(0, 0), (1, 19), (20, 99), (100, 299), (300, 999), (1000, None)]
 FAIXAS_QUALIDADE = [(0, 0.3), (0.3, 0.5), (0.5, 0.6), (0.6, 0.7), (0.7, 0.8), (0.8, 0.9), (0.9, None)]
@@ -35,12 +35,20 @@ def _faixa(valor, faixas, inteiro=True):
             return _rotulo(inicio, fim, inteiro)
 
 
+def _milhar(n):
+    return f'{n:,}'.replace(',', '.')
+
+
 def _rotulo(inicio, fim, inteiro):
     if fim is None:
-        return f'{inicio:,}+'.replace(',', '.') if inteiro else f'≥ {inicio}'
+        return f'{_milhar(inicio)}+' if inteiro else f'≥ {inicio}'
     if inteiro:
-        return f'{inicio:,}'.replace(',', '.') if inicio == fim else f'{inicio:,}–{fim:,}'.replace(',', '.')
+        return _milhar(inicio) if inicio == fim else f'{_milhar(inicio)}–{_milhar(fim)}'
     return f'{inicio}–{fim}'
+
+
+def _por_faixa(contador, faixas, inteiro):
+    return {r: contador[r] for r in (_rotulo(i, f, inteiro) for i, f in faixas)}
 
 
 class Command(BaseCommand):
@@ -123,8 +131,8 @@ class Command(BaseCommand):
             rotulo: {'sem_imagem_grande': caracteres[(rotulo, False)], 'com_imagem_grande': caracteres[(rotulo, True)]}
             for rotulo in (_rotulo(i, f, True) for i, f in FAIXAS_CARACTERES)
         }
-        relatorio['qualidade_do_texto'] = {_rotulo(i, f, False): qualidade[_rotulo(i, f, False)] for i, f in FAIXAS_QUALIDADE}
-        relatorio['maior_imagem_pixels'] = {_rotulo(i, f, True): imagem[_rotulo(i, f, True)] for i, f in FAIXAS_IMAGEM}
+        relatorio['qualidade_do_texto'] = _por_faixa(qualidade, FAIXAS_QUALIDADE, False)
+        relatorio['maior_imagem_pixels'] = _por_faixa(imagem, FAIXAS_IMAGEM, True)
         relatorio['ocr'] = {
             'paginas_por_metodo_e_situacao': {f'{m} / {s}': n for (m, s), n in sorted(por_ocr.items())},
             'confianca': {f'{m} / {faixa}': n for (m, faixa), n in sorted(confianca.items())},
@@ -152,13 +160,17 @@ class Command(BaseCommand):
     def _limiares_simulados(self, pares):
         if not pares:
             return None
-        nomes = {f.name: f.type for f in dataclasses.fields(Limiares)}
+        nomes = typing.get_type_hints(Limiares)  # o tipo declarado (int ou float), mesmo com anotações em texto
         valores = {}
         for par in pares:
             nome, _, valor = par.partition('=')
             if nome not in nomes or not valor:
                 raise CommandError(f'Limiar inválido: {par!r}. Use um de: {", ".join(nomes)}.')
-            valores[nome] = float(valor) if nomes[nome] in (float, 'float') else int(valor)
+            try:
+                valores[nome] = nomes[nome](valor)
+            except ValueError:
+                tipo = 'inteiro, sem separador de milhar' if nomes[nome] is int else 'decimal, com ponto'
+                raise CommandError(f'Limiar inválido: {par!r}. O valor de {nome} é {tipo}.') from None
         return dataclasses.replace(LIMIARES, **valores)
 
     def _texto(self, r):
@@ -177,7 +189,7 @@ class Command(BaseCommand):
         for sistema, n in r['paginas_por_sistema'].items():
             escrever(f'  {sistema:<30} {n["paginas"]:>8} {n["precisam_ocr"]:>8}')
         escrever('')
-        escrever(f'Caracteres por página (sem / com imagem grande ≥ {r["limiares"]["imagem_grande_pixels"]:,} px):'.replace(',', '.'))
+        escrever(f'Caracteres por página (sem / com imagem grande ≥ {_milhar(r["limiares"]["imagem_grande_pixels"])} px):')
         for faixa, n in r['caracteres_por_pagina'].items():
             escrever(f'  {faixa:<12} {n["sem_imagem_grande"]:>8} {n["com_imagem_grande"]:>8}')
         escrever('')

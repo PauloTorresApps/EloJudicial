@@ -7,7 +7,9 @@ As dependências pesadas (pypdfium2, Tesseract, RapidOCR) só existem na imagem 
 Dockerfile e são importadas na hora do uso: `import ocr` funciona em qualquer imagem.
 """
 
-from .imagem import DPI, paginas
+from .imagem import paginas
 from .motores import Leitura, rapid, tesseract
 
-__all__ = ['DPI', 'Leitura', 'paginas', 'rapid', 'tesseract']
+MOTORES = (tesseract, rapid)  # Leitura.motor é o nome da função
+
+__all__ = ['Leitura', 'MOTORES', 'paginas', 'rapid', 'tesseract']

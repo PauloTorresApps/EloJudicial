@@ -211,7 +211,7 @@ flowchart TD
 
 A página é gravada logo depois de lida: se o worker cair no meio, a mensagem volta para a fila
 (`acks_late`) e a tarefa continua das páginas que faltam. O limiar de 0,85 (`CONFIANCA_MINIMA_OCR`,
-em `ingestao/tasks.py`) e a resolução de 300 dpi são provisórios.
+em `ingestao/extracao.py`) e a resolução de 300 dpi são provisórios.
 
 ## 5. Situações de um arquivo
 
