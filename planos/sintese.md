@@ -335,12 +335,12 @@ S0–S9, S10.2, S10.4 e S11 com sintéticos; **zero citações inexistentes**; f
 
 | ID | Decisão | Situação |
 |---|---|---|
-| **D1** | Provedor | **Decidida:** OpenRouter (ADR `openrouter/0001`). Modelos por perfil, configuráveis no admin (C2). |
+| **D1** | Provedor e modelos | **Decidida:** OpenRouter (ADR `openrouter/0001`). Modelos (2026-12-05): `sintese-mapear` e `sintese-vincular` com `qwen/qwen3.7-flash`; `sintese-consolidar` e `sintese-narrar` com `openai/gpt-6-luna`, versão fixa (não o apelido `~openai/gpt-luna-latest`, que muda sozinho). Trocar é editar o perfil. |
 | **D2** | Níveis de sigilo enviáveis | **Decidida (2026-12-04):** teto ≤ 2, **só para perfis com ZDR + deny**; sem isso, teto 0. Registrar como ADR do módulo (S0.2) e em `openrouter/0002`. Revisar se algum tribunal passar a devolver níveis acima de 2. |
 | **D12** | Contrato / registro LGPD com o OpenRouter | **Adiada pelo responsável (2026-12-04).** Enquanto isso, conteúdo de nível 1–2 vai só a perfis com ZDR + deny (D2). |
 | **D3** | Retenção da síntese e da trilha ao apagar usuário ou lote | Aberta. `CASCADE` apaga a prova; reter conflita com o direito de exclusão. |
-| **D4** | Teto de custo por execução e por usuário/mês | Aberta (C2). |
-| **D5** | Confirmação de custo sempre ou só acima de um valor | Aberta (C2). |
+| **D4** | Teto de custo por execução e por usuário/mês | **Decidida (2026-12-05):** US$ 1,00 por execução e US$ 20 por usuário por mês (`SINTESE['ORCAMENTO']`). |
+| **D5** | Confirmação de custo sempre ou só acima de um valor | **Decidida (2026-12-05):** sempre; toda geração mostra a estimativa e pede confirmação (S9). |
 | **D6** | Adotar beat? | Aberta. |
 | **D7** | Número e ordinal por sistema | **Eproc confirmado no código e nos 39 processos do dev** (ADR `judicial/0007`): `idMovimento` = `SeqEvento`; rótulo = sigla + `SeqDocumento`, que recomeça em 1 a cada evento (1..N em todos os 1017 eventos). Falta: (a) PJe, e-SAJ e Projudi; (b) como numera os anexos (vinculados; nenhum nos processos medidos); (c) se movimentos sigilosos invisíveis para a credencial aparecem como lacuna na numeração. |
 | **D8** | Mídias (áudio e vídeo) | Aberta. Na amostra, 7 dos 9 documentos do evento 1 são áudios. Fora do escopo, a síntese declara "N áudios não analisados". |

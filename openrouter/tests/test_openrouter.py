@@ -281,6 +281,43 @@ class ServicoTests(TestCase):
             'sort': 'price', 'order': ['azure', 'openai'], 'ignore': ['deepinfra'], 'allow_fallbacks': False,
             'data_collection': 'deny', 'zdr': True})
 
+    def test_retrato_congela_a_configuracao(self):
+        """openrouter/docs/0003: editar o perfil depois do retrato não muda as chamadas feitas com ele."""
+        r = servico.retrato('resumo')
+        self.assertEqual((r['modelo'], r['reservas'], r['prompt_sistema']),
+                         ('openai/gpt-4o', ['anthropic/claude-sonnet'], 'Seja breve.'))
+        self.perfil.prompt_sistema = 'Seja prolixo.'
+        self.perfil.save()
+        simulado, pedidos = api({'/chat/completions': CHAT})
+        with simulado:
+            servico.completar(r, 'Resuma.')
+        self.assertEqual(_corpo(pedidos[0])['messages'][0]['content'], 'Seja breve.')
+        self.assertEqual(Geracao.objects.get().perfil, self.perfil)
+        self.assertEqual(json.loads(json.dumps(r)), r)  # serializável
+
+    def test_hash_do_retrato(self):
+        antes = servico.hash_do_retrato(servico.retrato('resumo'))
+        self.assertEqual(antes, servico.hash_do_retrato(servico.retrato('resumo')))
+        self.perfil.prompt_sistema = 'Outro.'
+        self.perfil.save()
+        self.assertNotEqual(antes, servico.hash_do_retrato(servico.retrato('resumo')))
+
+    def test_retrato_com_modelo_bloqueado_depois(self):
+        r = servico.retrato('resumo')
+        self.gpt.habilitado = False
+        self.gpt.save()
+        with mock.patch('urllib.request.urlopen') as urlopen, self.assertRaises(servico.PerfilIndisponivel):
+            servico.completar(r, 'x')
+        urlopen.assert_not_called()
+
+    def test_retrato_de_perfil_apagado(self):
+        r = servico.retrato('resumo')
+        self.perfil.delete()
+        simulado, _ = api({'/chat/completions': CHAT})
+        with simulado:
+            servico.completar(r, 'x')
+        self.assertIsNone(Geracao.objects.get().perfil)
+
     def test_atualizar_estatisticas(self):
         g = Geracao.objects.create(perfil=self.perfil, id_geracao='gen-123', modelo_solicitado='openai/gpt-4o')
         simulado, _ = api({'/generation': GERACAO})
