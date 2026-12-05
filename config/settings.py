@@ -66,6 +66,7 @@ INSTALLED_APPS = [
     'judicial',
     'ingestao',
     'openrouter',
+    'sintese',
 ]
 
 MIDDLEWARE = [
@@ -270,6 +271,14 @@ OPENROUTER_SITE_URL = os.environ.get('OPENROUTER_SITE_URL', '')
 if sys.argv[1:2] == ['test']:
     OPENROUTER_API_KEY = OPENROUTER_CHAVE_GESTAO = ''  # os testes nunca usam a chave real
 
+# Síntese cronológica de processos (planos/sintese.md; sintese/docs).
+SINTESE = {
+    # Desligado por padrão: sem o flag, as telas respondem 404 e nada é enfileirado.
+    'HABILITADO': os.environ.get('SINTESE_HABILITADO', '0') == '1',
+    # Em modo eager a LLM rodaria dentro da requisição web: só os testes podem (regra R15 do plano).
+    'PERMITIR_EAGER': sys.argv[1:2] == ['test'],
+}
+
 # Logs: mensagens da integração (judicial) no console do container.
 LOGGING = {
     'version': 1,
@@ -278,7 +287,7 @@ LOGGING = {
     'handlers': {'console': {'class': 'logging.StreamHandler', 'formatter': 'simples'}},
     'loggers': {
         nome: {'handlers': ['console'], 'level': os.environ.get('ELOJUDICIAL_LOG_NIVEL', 'INFO')}
-        for nome in ('judicial', 'ingestao', 'openrouter')
+        for nome in ('judicial', 'ingestao', 'openrouter', 'sintese')
     },
 }
 

@@ -26,5 +26,6 @@ urlpatterns = [
     path('painel/', include('judicial.urls_painel')),
     path('processos/', include('judicial.urls_processos')),
     path('analises/', include('ingestao.urls')),
+    path('sinteses/', include('sintese.urls')),
     path('', views.inicio, name='inicio'),
 ]

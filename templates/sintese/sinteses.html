@@ -1,0 +1,12 @@
+{% extends "layouts/app.html" %}
+{% block titulo %}Sínteses{% endblock %}
+{% block trilha %}
+    {% include "layouts/_trilha_item.html" with rotulo="Sínteses" %}
+{% endblock %}
+{% block content %}
+    <div class="mb-6">
+        <h1 class="font-semibold text-2xl text-important tracking-tight">Sínteses</h1>
+        <p class="mt-1 text-subtle">Síntese cronológica dos processos a partir dos documentos analisados. Só você vê as suas sínteses.</p>
+    </div>
+    <p class="text-subtle">Nenhuma síntese ainda.</p>
+{% endblock %}
