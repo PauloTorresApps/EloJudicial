@@ -1,6 +1,6 @@
 """Cria os perfis de IA da síntese (sintese/docs/0008), com os prompts iniciais de sintese/prompts_padrao.
 
-    manage.py criar_perfis_sintese --mapear qwen/qwen3.7-flash --vincular qwen/qwen3.7-flash \\
+    manage.py criar_perfis_sintese --mapear openai/gpt-6-luna --vincular openai/gpt-6-luna \\
         --consolidar openai/gpt-6-luna --narrar openai/gpt-6-luna
 
 Não altera perfis que já existem: depois de criados, eles são ajustados no admin (openrouter/docs/0002).

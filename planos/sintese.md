@@ -335,7 +335,7 @@ S0–S9, S10.2, S10.4 e S11 com sintéticos; **zero citações inexistentes**; f
 
 | ID | Decisão | Situação |
 |---|---|---|
-| **D1** | Provedor e modelos | **Decidida:** OpenRouter (ADR `openrouter/0001`). Modelos (2026-12-05): `sintese-mapear` e `sintese-vincular` com `qwen/qwen3.7-flash`; `sintese-consolidar` e `sintese-narrar` com `openai/gpt-6-luna`, versão fixa (não o apelido `~openai/gpt-luna-latest`, que muda sozinho). Trocar é editar o perfil. |
+| **D1** | Provedor e modelos | **Decidida:** OpenRouter (ADR `openrouter/0001`). Modelos (2026-12-05): os quatro perfis com `openai/gpt-6-luna`, versão fixa (não o apelido `~openai/gpt-luna-latest`, que muda sozinho). A escolha inicial de `qwen/qwen3.7-flash` para mapear e vincular caiu no teste real: nenhum provedor dele tem ZDR ("No endpoints found matching your data policy"); o Luna respondeu com ZDR pela OpenAI. Trocar é editar o perfil; a lista de endpoints com ZDR está em `GET /endpoints/zdr` do OpenRouter. |
 | **D2** | Níveis de sigilo enviáveis | **Decidida (2026-12-04):** teto ≤ 2, **só para perfis com ZDR + deny**; sem isso, teto 0. Registrar como ADR do módulo (S0.2) e em `openrouter/0002`. Revisar se algum tribunal passar a devolver níveis acima de 2. |
 | **D12** | Contrato / registro LGPD com o OpenRouter | **Adiada pelo responsável (2026-12-04).** Enquanto isso, conteúdo de nível 1–2 vai só a perfis com ZDR + deny (D2). |
 | **D3** | Retenção da síntese e da trilha ao apagar usuário ou lote | Aberta. `CASCADE` apaga a prova; reter conflita com o direito de exclusão. |
