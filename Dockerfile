@@ -50,7 +50,7 @@ FROM base AS app
 
 COPY . .
 RUN chmod +x docker/entrypoint.sh \
-    && DJANGO_SECRET_KEY=build-only python manage.py collectstatic --noinput \
+    && DJANGO_SECRET_KEY=build-only POSTGRES_DB=build-only python manage.py collectstatic --noinput \
     && mkdir -p /var/lib/elojudicial/ingestao \
     && chown -R app:app /app /var/lib/elojudicial
 
