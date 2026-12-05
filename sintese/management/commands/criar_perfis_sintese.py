@@ -15,12 +15,14 @@ class Command(BaseCommand):
     help = 'Cria os perfis de IA da síntese de processos que ainda não existem.'
 
     def add_arguments(self, parser):
-        for etapa, chave in llm.PERFIS.items():
-            parser.add_argument(f'--{etapa}', metavar='MODELO', help=f'Modelo do perfil {chave}.')
+        for etapa, chave in {**llm.PERFIS, **llm.PERFIS_OPCIONAIS}.items():
+            opcional = ' (opcional)' if etapa in llm.PERFIS_OPCIONAIS else ''
+            parser.add_argument(f'--{etapa.replace("_", "-")}', dest=etapa, metavar='MODELO',
+                                help=f'Modelo do perfil {chave}{opcional}.')
 
     def handle(self, *args, **opcoes):
         try:
-            resultado = llm.criar_perfis({etapa: opcoes[etapa] for etapa in llm.PERFIS})
+            resultado = llm.criar_perfis({etapa: opcoes[etapa] for etapa in {**llm.PERFIS, **llm.PERFIS_OPCIONAIS}})
         except llm.ConfiguracaoInvalida as exc:
             raise CommandError(str(exc)) from None
         for chave, criado in resultado.items():

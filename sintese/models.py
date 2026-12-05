@@ -35,6 +35,9 @@ class Execucao(models.Model):
     class Estado(models.TextChoices):
         PREPARANDO = 'preparando', 'Preparando'
         PREPARADA = 'preparada', 'Retrato e índice prontos'
+        MAPEANDO = 'mapeando', 'Analisando as peças'
+        MAPEADA = 'mapeada', 'Peças analisadas'
+        FALHOU = 'falhou', 'Falhou'
 
     sintese = models.ForeignKey(Sintese, on_delete=models.CASCADE, related_name='execucoes', verbose_name='síntese')
     estado = models.CharField('estado', max_length=20, choices=Estado, default=Estado.PREPARANDO)
@@ -45,6 +48,10 @@ class Execucao(models.Model):
     perfis = models.JSONField(
         'perfis de IA', default=dict, blank=True,
         help_text='Retrato da configuração de cada perfil, por etapa, fixado no início (openrouter/docs/0003).',
+    )
+    unidades_restantes = models.PositiveIntegerField(
+        'unidades por analisar', default=0,
+        help_text='Contador do fan-in do MAP (sintese/docs/0002): a tarefa que o leva a zero avança a execução.',
     )
     indice = models.TextField('índice do processo', blank=True)
     indice_sha256 = models.CharField('SHA-256 do índice', max_length=64, blank=True)
@@ -164,3 +171,82 @@ class UnidadeAnalise(Imutavel):
 
     def __str__(self):
         return f'Unidade de análise #{self.pk}'
+
+
+class TransicaoExecucao(Imutavel):
+    """Cada mudança de estado da execução. Única por (execução, estado de destino): duas tarefas concorrentes
+    não avançam a mesma execução duas vezes (sintese/docs/0002)."""
+
+    execucao = models.ForeignKey(Execucao, on_delete=models.CASCADE, related_name='transicoes', verbose_name='execução')
+    de = models.CharField('de', max_length=20, choices=Execucao.Estado)
+    para = models.CharField('para', max_length=20, choices=Execucao.Estado)
+    autor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                              related_name='+', verbose_name='autor', help_text='Vazio: o próprio sistema.')
+    motivo = models.CharField('motivo', max_length=500, blank=True)
+    em = models.DateTimeField('em', auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'transição da execução'
+        verbose_name_plural = 'transições da execução'
+        ordering = ['em', 'pk']
+        constraints = [models.UniqueConstraint(fields=['execucao', 'para'], name='transicao_unica_por_destino')]
+
+    def __str__(self):
+        return f'Execução #{self.execucao_id}: {self.de} → {self.para}'
+
+
+class Extracao(Imutavel):
+    """Saída validada do MAP para uma unidade: o cache das análises (sintese/docs/0006).
+
+    Reaproveitada só pelo mesmo dono, com o mesmo texto (SHA-256 da unidade), o mesmo retrato do perfil e a
+    mesma versão do esquema. Só as extrações válidas ficam aqui; as falhas ficam em MapeamentoUnidade.
+    """
+
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='+',
+                                verbose_name='usuário')
+    unidade_sha256 = models.CharField('SHA-256 da unidade', max_length=64)
+    retrato_hash = models.CharField('hash do retrato do perfil', max_length=64)
+    versao_esquema = models.PositiveSmallIntegerField('versão do esquema')
+    resultado = models.JSONField('resultado')
+    geracao = models.ForeignKey('openrouter.Geracao', on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name='+', verbose_name='geração')
+    modelo_usado = models.CharField('modelo usado', max_length=200, blank=True)
+    criada_em = models.DateTimeField('criada em', auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'extração'
+        verbose_name_plural = 'extrações'
+        constraints = [models.UniqueConstraint(fields=['usuario', 'unidade_sha256', 'retrato_hash', 'versao_esquema'],
+                                               name='extracao_unica_por_cache')]
+
+    def __str__(self):
+        return f'Extração #{self.pk}'
+
+
+class MapeamentoUnidade(Imutavel):
+    """O resultado do MAP de uma unidade nesta execução; criado uma vez, ao fim (o que move o contador)."""
+
+    class Situacao(models.TextChoices):
+        EXTRAIDA = 'extraida', 'Analisada'
+        REAPROVEITADA = 'reaproveitada', 'Análise reaproveitada'
+        DISPENSADA = 'dispensada', 'Documento formal (só no índice)'
+        BLOQUEADA = 'bloqueada', 'Bloqueada por sigilo'
+        FALHOU = 'falhou', 'Falhou'
+
+    COM_EXTRACAO = (Situacao.EXTRAIDA, Situacao.REAPROVEITADA)
+
+    execucao = models.ForeignKey(Execucao, on_delete=models.CASCADE, related_name='mapeamentos', verbose_name='execução')
+    unidade = models.OneToOneField(UnidadeAnalise, on_delete=models.CASCADE, related_name='mapeamento',
+                                   verbose_name='unidade')
+    situacao = models.CharField('situação', max_length=20, choices=Situacao)
+    extracao = models.ForeignKey(Extracao, on_delete=models.PROTECT, null=True, blank=True, related_name='+',
+                                 verbose_name='extração')
+    motivo = models.CharField('motivo', max_length=500, blank=True, help_text='Por que falhou (sem conteúdo do processo).')
+    criado_em = models.DateTimeField('em', auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'mapeamento da unidade'
+        verbose_name_plural = 'mapeamentos das unidades'
+
+    def __str__(self):
+        return f'Mapeamento da unidade #{self.unidade_id}'

@@ -37,3 +37,19 @@ As decisões de produto pendentes (D3 a D8) estão na seção 9 do
   ([ingestao/0012](../../ingestao/docs/0012-versoes-das-dependencias.md)).
 - **Tipos decisórios** (`dados/tipos_decisorios.toml`): provisórios até o C3, reconhecidos pela
   descrição do tipo informada pelo tribunal (no eproc, o `tipo_codigo` é o código local).
+- **Enums da extração** (S4, `esquemas.ExtracaoPeca`): tipos de ato, autores, resultados e relações
+  entre peças são provisórios até o C3. Mudar um valor é subir `VERSAO_EXTRACAO_PECA`; as extrações
+  antigas deixam de ser reaproveitadas.
+- **Falha parcial do MAP** (S4, `execucao.concluir_mapeamento`): peça decisória de nível "erro" na
+  tabela de tipos decisórios (sentença, acórdão) sem análise derruba a execução; as demais viram o
+  alerta `peca_nao_analisada` (aviso) e a execução segue. Também falha se nenhuma peça analisável foi
+  analisada. Provisório até o C3.
+- **Escalonamento do MAP** (S4): quando o `sintese-mapear` esgota as novas tentativas de esquema, a
+  unidade é tentada uma vez no perfil opcional `sintese-mapear-reforco` (mesmas instruções, outro
+  modelo), se ele existir. Não por identificador de modelo: o plano proíbe pedir à LLM fora de perfil.
+- **Cache sem o índice** (S4): a chave da [0006](0006-cache-por-usuario-e-retrato-do-perfil.md) não
+  inclui o índice, para a análise sobreviver a documentos novos. Uma extração reaproveitada pode citar
+  documento que saiu do processo; a vinculação (S5) confere as referências de novo contra o índice da
+  execução.
+- **Extracao só guarda as válidas** (S4): as falhas ficam em `MapeamentoUnidade` (por execução), para
+  não bloquearem pela restrição de unicidade uma nova tentativa numa próxima execução.

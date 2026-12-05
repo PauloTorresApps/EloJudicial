@@ -271,6 +271,7 @@ O provedor (OpenRouter) e a política de sigilo (ZDR + deny) já estão decidido
 
 Esquema `ExtracaoPeca` com enums fechados; prompt de sistema vindo do perfil `sintese-mapear` e o índice no começo da mensagem de dados; validação semântica (referência existente e anterior, trecho literal presente); tarefa `sintese.mapear_unidade` com cache por usuário e por retrato, retry de esquema e escalonamento; fan-in por contador; política de falha parcial por natureza do ato.
 *Aceite:* todos os caminhos com o cliente simulado; reexecução com o mesmo retrato custa zero; com o perfil editado, a reexecução paga de novo; transição única sob concorrência (simulada explicitamente, ver seção 1.2).
+*Feito (2026-12-05):* escalonamento pelo perfil opcional `sintese-mapear-reforco`; falhas da unidade em `MapeamentoUnidade`, não na `Extracao`; transições em `TransicaoExecucao` (única por destino). Pontos provisórios em `sintese/docs/README.md`.
 
 ### 🛑 C3 — Tabelas jurídicas
 

@@ -299,6 +299,11 @@ SINTESE = {
     'LLM': {
         'NOVAS_TENTATIVAS_DE_ESQUEMA': 2,  # resposta fora do esquema: tenta de novo, mostrando o erro ao modelo
     },
+    'MAP': {
+        # Limite de requisições, erro do provedor ou da conexão: a tarefa volta à fila com espera crescente.
+        'NOVAS_TENTATIVAS_TRANSITORIAS': 3,
+        'ESPERA_TRANSITORIA_S': 30,
+    },
 }
 
 # Logs: mensagens da integração (judicial) no console do container.

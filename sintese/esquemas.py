@@ -8,6 +8,7 @@ Tipos aceitos: str, int, float, bool, Literal[...] (enum fechado), list[T], T | 
 """
 
 import dataclasses
+from dataclasses import dataclass
 import types
 import typing
 from typing import Literal, Union
@@ -113,3 +114,64 @@ def _validar_objeto(cls, dados, caminho):
 def validar(cls, dados):
     """A instância de `cls` a partir do JSON já decodificado; SaidaInvalida se não seguir o esquema."""
     return _validar_objeto(cls, dados, '')
+
+
+# --- MAP: extração de uma peça (S4) ---------------------------------------------------------------
+# Provisório até o 🛑 C3 (regra R3): os valores dos enums são estrutura, não tabela jurídica validada.
+# Mudar um campo ou um valor é mudar a versão: as extrações antigas deixam de ser reaproveitadas.
+
+VERSAO_EXTRACAO_PECA = 1
+
+TipoDeAto = Literal['peticao', 'decisao', 'despacho', 'sentenca', 'acordao', 'certidao', 'termo_ou_ata',
+                    'manifestacao_ministerial', 'laudo_ou_parecer', 'documento_de_prova', 'comunicacao', 'outro']
+Autor = Literal['juizo', 'tribunal', 'ministerio_publico', 'defensoria', 'advocacia', 'serventia', 'policia',
+                'perito', 'terceiro', 'indeterminado']
+Resultado = Literal['deferido', 'indeferido', 'parcialmente_deferido', 'nao_se_aplica', 'indeterminado']
+Relacao = Literal['impugna', 'aprecia', 'cumpre', 'responde', 'complementa', 'menciona']
+TipoDeItem = Literal['pedido', 'determinacao', 'prazo']
+
+
+@dataclass
+class Trecho:
+    """Cópia literal e curta do texto da peça, com o número da página em que está."""
+    pagina: int
+    texto: str
+
+
+@dataclass
+class Fato:
+    """Fato processual ou material relatado na peça."""
+    descricao: str
+    data: str | None  # como escrita na peça; a ordem do processo nunca vem daqui (regra R2)
+    trecho: Trecho
+
+
+@dataclass
+class Item:
+    """Pedido feito, determinação dada ou prazo fixado na peça."""
+    tipo: TipoDeItem
+    descricao: str
+    destinatario: str | None
+    prazo_dias: int | None
+    trecho: Trecho
+
+
+@dataclass
+class Referencia:
+    """Outro documento do processo a que a peça se refere, pelo identificador do índice (sem o prefixo doc:)."""
+    documento: str
+    relacao: Relacao
+    trecho: Trecho
+
+
+@dataclass
+class ExtracaoPeca:
+    """Extração estruturada de uma peça (ou de um trecho dela) do processo."""
+    tipo_de_ato: TipoDeAto
+    autor: Autor
+    resumo: str
+    resultado: Resultado
+    fatos: list[Fato]
+    itens: list[Item]
+    referencias: list[Referencia]
+    incertezas: list[str]

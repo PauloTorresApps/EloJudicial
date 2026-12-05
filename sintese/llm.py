@@ -8,9 +8,9 @@ revalidado contra o dataclass (sintese.esquemas), com nova tentativa limitada qu
 
 import json
 import logging
-from pathlib import Path
 from dataclasses import dataclass
 from decimal import Decimal
+from pathlib import Path
 
 from django.conf import settings
 from django.db.models import Sum
@@ -62,7 +62,14 @@ class ErroTransitorio(ErroLLM):
 class Resultado:
     dados: object  # a instância do dataclass do esquema
     geracoes: list  # as Geracao desta chamada (uma por tentativa)
+    retrato: dict = None  # o retrato do perfil que respondeu
 
+
+# Opcionais: entram na execução só se existirem e puderem ser usados. O reforço do MAP tem as mesmas
+# instruções do sintese-mapear e outro modelo; é tentado quando o principal não acerta o esquema.
+REFORCO_DO_MAP = 'mapear_reforco'
+PERFIS_OPCIONAIS = {REFORCO_DO_MAP: 'sintese-mapear-reforco'}
+SEMENTE = {REFORCO_DO_MAP: 'mapear'}  # de que etapa vêm o prompt inicial, a descrição e os limites
 
 PROMPTS_PADRAO = Path(__file__).resolve().parent / 'prompts_padrao'
 
@@ -87,23 +94,27 @@ DESCRICOES = {
 def criar_perfis(modelos):
     """Cria os perfis que faltam ({etapa: identificador do modelo}); {chave: criado?}. Não altera os existentes.
 
-    Nascem com o prompt de prompts_padrao, ZDR e sem coleta de dados (sintese/docs/0007 e 0008).
+    Nascem com o prompt de prompts_padrao, ZDR e sem coleta de dados (sintese/docs/0007 e 0008). Os opcionais
+    só são criados se o modelo deles for informado.
     """
     resultado = {}
-    for etapa, chave in PERFIS.items():
+    for etapa, chave in {**PERFIS, **PERFIS_OPCIONAIS}.items():
         if Perfil.objects.filter(chave=chave).exists():
             resultado[chave] = False
             continue
         identificador = modelos.get(etapa)
+        if not identificador and etapa in PERFIS_OPCIONAIS:
+            continue
         if not identificador:
             raise ConfiguracaoInvalida(f'Informe o modelo da etapa "{etapa}" para criar o perfil {chave}.')
         modelo = Modelo.objects.utilizaveis().filter(identificador=identificador).first()
         if modelo is None:
             raise ConfiguracaoInvalida(f'O modelo {identificador} não está liberado no catálogo (admin do OpenRouter).')
-        max_tokens, raciocinio = LIMITES_PADRAO[etapa]
+        semente = SEMENTE.get(etapa, etapa)
+        max_tokens, raciocinio = LIMITES_PADRAO[semente]
         Perfil.objects.create(
-            chave=chave, descricao=DESCRICOES[etapa], modelo=modelo,
-            prompt_sistema=(PROMPTS_PADRAO / f'{chave}.md').read_text(encoding='utf-8').strip(),
+            chave=chave, descricao=DESCRICOES[semente] + (' (reforço)' if semente != etapa else ''), modelo=modelo,
+            prompt_sistema=(PROMPTS_PADRAO / f'{PERFIS[semente]}.md').read_text(encoding='utf-8').strip(),
             max_tokens=max_tokens, parametros_extras={'reasoning': {'max_tokens': raciocinio}},
             negar_coleta_dados=True, somente_zdr=True,
         )
@@ -131,6 +142,13 @@ def retratos_dos_perfis():
         if not modo_de_saida(retrato['modelo']):
             raise ConfiguracaoInvalida(f'O modelo {retrato["modelo"]} do perfil "{chave}" não aceita resposta em JSON.')
         retratos[etapa] = retrato
+    for etapa, chave in PERFIS_OPCIONAIS.items():
+        try:
+            retrato = servico.retrato(chave)
+        except servico.PerfilIndisponivel:
+            continue
+        if modo_de_saida(retrato['modelo']):
+            retratos[etapa] = retrato
     return retratos
 
 
@@ -215,18 +233,21 @@ def _instrucao_de_formato(esquema):
                                          + json.dumps(esquemas.json_schema(esquema), ensure_ascii=False)}
 
 
-def chamar(execucao, etapa, mensagens, esquema, niveis_sigilo):
+def chamar(execucao, etapa, mensagens, esquema, niveis_sigilo, *, validar=None, perfil=None):
     """Chama o modelo do perfil da etapa e devolve o Resultado validado contra `esquema` (um dataclass).
 
     `mensagens`: as do usuário, em ordem (texto; o prompt do perfil vem do retrato). `niveis_sigilo`: os
-    níveis dos documentos cujo conteúdo vai nas mensagens.
+    níveis dos documentos cujo conteúdo vai nas mensagens. `validar(dados, enviadas)`: validação semântica
+    sobre as mensagens como foram enviadas (já minimizadas); levanta esquemas.SaidaInvalida, que conta como
+    resposta fora do esquema. `perfil`: usar o retrato de outra etapa (escalonamento), mantendo a origem.
     """
-    retrato = (execucao.perfis or {}).get(etapa)
+    retrato = (execucao.perfis or {}).get(perfil or etapa)
     if not retrato:
-        raise ConfiguracaoInvalida(f'A execução não tem o perfil da etapa "{etapa}".')
+        raise ConfiguracaoInvalida(f'A execução não tem o perfil da etapa "{perfil or etapa}".')
     verificar_sigilo(execucao, retrato, niveis_sigilo)
     sensiveis = _sensiveis(execucao)
-    conversa = [{'role': 'user', 'content': minimizar(m, sensiveis)} for m in mensagens]
+    enviadas = [minimizar(m, sensiveis) for m in mensagens]
+    conversa = [{'role': 'user', 'content': m} for m in enviadas]
     modo = modo_de_saida(retrato['modelo'])
     if not modo:
         raise ConfiguracaoInvalida(f'O modelo {retrato["modelo"]} não aceita resposta em JSON.')
@@ -242,7 +263,10 @@ def chamar(execucao, etapa, mensagens, esquema, niveis_sigilo):
         resposta = _completar(execucao, etapa, retrato, conversa, formato)
         geracoes.append(resposta.geracao)
         try:
-            return Resultado(dados=_interpretar(resposta, esquema), geracoes=geracoes)
+            dados = _interpretar(resposta, esquema)
+            if validar:
+                validar(dados, enviadas)
+            return Resultado(dados=dados, geracoes=geracoes, retrato=retrato)
         except esquemas.SaidaInvalida as exc:
             logger.info('execucao=%s etapa=%s: resposta fora do esquema na tentativa %d (%s)',
                         execucao.pk, etapa, tentativa, exc)
@@ -292,3 +316,7 @@ def _interpretar(resposta, esquema):
     except ValueError:
         raise esquemas.SaidaInvalida('a resposta não é JSON válido') from None
     return esquemas.validar(esquema, dados)
+
+
+def hash_do_retrato(retrato):
+    return servico.hash_do_retrato(retrato)

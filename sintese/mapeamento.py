@@ -1,0 +1,182 @@
+"""MAP: extração estruturada de cada unidade (planos/sintese.md, S4).
+
+Para cada unidade: confere o texto (o SHA-256 gravado no S2), procura no cache do usuário (sintese/docs/0006),
+e só então chama o perfil `sintese-mapear` com o índice do processo no começo e a peça depois. A resposta
+passa pela validação semântica: referências a documentos que existem no índice e são anteriores à peça,
+trechos copiados literalmente do texto enviado, na página indicada. Esgotadas as novas tentativas, escala
+uma vez para o perfil opcional `sintese-mapear-reforco` (outro modelo, mesmas instruções), se ele existir.
+
+Devolve o desfecho; quem grava o MapeamentoUnidade e move o contador é execucao.registrar_mapeamento.
+"""
+
+import dataclasses
+import hashlib
+import logging
+import re
+from dataclasses import dataclass
+
+from django.db import IntegrityError, transaction
+
+from . import esquemas, fonte, llm
+from .esquemas import VERSAO_EXTRACAO_PECA, ExtracaoPeca
+from .models import Extracao, MapeamentoUnidade
+from .unidades import montar_texto
+
+logger = logging.getLogger(__name__)
+Situacao = MapeamentoUnidade.Situacao
+
+_PAGINA = re.compile(r'^\[página (\d+)\]$', re.MULTILINE)
+_ESPACOS = re.compile(r'\s+')
+_PREFIXO = re.compile(r'^\[?doc:', re.IGNORECASE)
+MAX_PROBLEMAS = 10  # na mensagem de volta ao modelo
+
+
+@dataclass
+class Desfecho:
+    situacao: str
+    extracao: Extracao | None = None
+    motivo: str = ''
+
+
+class TextoMudou(Exception):
+    """O texto da unidade não é mais o que foi gravado no S2 (arquivo reprocessado no meio)."""
+
+
+# --- mensagens ------------------------------------------------------------------------------------
+
+def texto_da_unidade(unidade):
+    """O texto como vai ao modelo, conferido com o SHA-256 gravado ao montar a unidade."""
+    documento = unidade.documento
+    paginas = [p for p in fonte.paginas(unidade.execucao.sintese.usuario, documento.arquivo_id)
+               if unidade.pagina_inicial <= p.numero <= unidade.pagina_final] if documento.arquivo_id else []
+    texto = montar_texto(paginas)
+    if hashlib.sha256(texto.encode('utf-8')).hexdigest() != unidade.sha256:
+        raise TextoMudou()
+    return texto
+
+
+def mensagens(unidade, texto):
+    documento = unidade.documento
+    total = documento.unidades.count()
+    trecho = f'; trecho {unidade.ordem} de {total}' if total > 1 else ''
+    cabecalho = (f'PEÇA EM ANÁLISE: evento {documento.numero_exibido} [doc:{documento.id_documento}] '
+                 f'{documento.rotulo or "—"} — {documento.descricao or "tipo não informado"}; '
+                 f'páginas {unidade.pagina_inicial} a {unidade.pagina_final}{trecho}.')
+    return [f'ÍNDICE DO PROCESSO\n\n{unidade.execucao.indice}', f'{cabecalho}\n\n{texto}']
+
+
+# --- validação semântica --------------------------------------------------------------------------
+
+def _normalizar(texto):
+    return _ESPACOS.sub(' ', texto).strip().casefold()
+
+
+def paginas_do_texto(texto):
+    """{número da página: texto normalizado}, pelos marcadores '[página N]' de montar_texto."""
+    partes = _PAGINA.split(texto)
+    return {int(partes[i]): _normalizar(partes[i + 1]) for i in range(1, len(partes) - 1, 2)}
+
+
+def identificador(referencia):
+    return _PREFIXO.sub('', referencia.strip()).rstrip(']').strip()
+
+
+def problemas(extracao, unidade, paginas):
+    """Os problemas da extração, com a posição de cada um e sem copiar o conteúdo (os logs não o trazem)."""
+    erros = []
+    anteriores = dict(unidade.execucao.documentos.values_list('id_documento', 'chave_ordem'))
+    posicao = unidade.documento.chave_ordem
+
+    def conferir_trecho(trecho, caminho):
+        if trecho.pagina not in paginas:
+            erros.append(f'{caminho}.pagina: a página {trecho.pagina} não está entre as enviadas '
+                         f'({unidade.pagina_inicial} a {unidade.pagina_final})')
+        elif not _normalizar(trecho.texto) or _normalizar(trecho.texto) not in paginas[trecho.pagina]:
+            erros.append(f'{caminho}.texto: não é cópia literal do texto da página {trecho.pagina}')
+
+    for i, fato in enumerate(extracao.fatos):
+        conferir_trecho(fato.trecho, f'fatos[{i}].trecho')
+    for i, item in enumerate(extracao.itens):
+        conferir_trecho(item.trecho, f'itens[{i}].trecho')
+    for i, ref in enumerate(extracao.referencias):
+        caminho = f'referencias[{i}]'
+        destino = anteriores.get(identificador(ref.documento))
+        if destino is None:
+            erros.append(f'{caminho}.documento: não existe no índice')
+        elif destino >= posicao:
+            erros.append(f'{caminho}.documento: não é anterior à peça em análise')
+        conferir_trecho(ref.trecho, f'{caminho}.trecho')
+    return erros
+
+
+def validador(unidade):
+    def validar(extracao, enviadas):
+        erros = problemas(extracao, unidade, paginas_do_texto(enviadas[-1]))
+        if erros:
+            resto = f' (e mais {len(erros) - MAX_PROBLEMAS})' if len(erros) > MAX_PROBLEMAS else ''
+            raise esquemas.SaidaInvalida('; '.join(erros[:MAX_PROBLEMAS]) + resto)
+    return validar
+
+
+# --- cache e chamada ------------------------------------------------------------------------------
+
+def _no_cache(usuario, unidade, retrato):
+    return Extracao.objects.filter(usuario=usuario, unidade_sha256=unidade.sha256, retrato_hash=llm.hash_do_retrato(retrato),
+                                   versao_esquema=VERSAO_EXTRACAO_PECA).first()
+
+
+def _perfis_de_tentativa(execucao):
+    """['mapear'] e, se a execução tiver o perfil de reforço com outra configuração, 'mapear_reforco'."""
+    retratos = execucao.perfis or {}
+    reforco = retratos.get(llm.REFORCO_DO_MAP)
+    if reforco and 'mapear' in retratos and llm.hash_do_retrato(reforco) != llm.hash_do_retrato(retratos['mapear']):
+        return ['mapear', llm.REFORCO_DO_MAP]
+    return ['mapear']
+
+
+def _gravar(usuario, unidade, resultado):
+    geracao = resultado.geracoes[-1]
+    dados = dict(usuario=usuario, unidade_sha256=unidade.sha256, retrato_hash=llm.hash_do_retrato(resultado.retrato),
+                 versao_esquema=VERSAO_EXTRACAO_PECA)
+    try:
+        with transaction.atomic():
+            return Extracao.objects.create(**dados, resultado=dataclasses.asdict(resultado.dados), geracao=geracao,
+                                           modelo_usado=geracao.modelo_usado if geracao else '')
+    except IntegrityError:  # outra execução do mesmo usuário gravou a mesma análise antes
+        return Extracao.objects.get(**dados)
+
+
+def mapear(unidade):
+    """O Desfecho do MAP da unidade. Erros transitórios (llm.ErroTransitorio) sobem para a tarefa tentar de novo."""
+    execucao = unidade.execucao
+    usuario = execucao.sintese.usuario
+    documento = unidade.documento
+    if unidade.formal:
+        return Desfecho(Situacao.DISPENSADA)
+    perfis = _perfis_de_tentativa(execucao)
+    for perfil in perfis:
+        if retrato := (execucao.perfis or {}).get(perfil):
+            if extracao := _no_cache(usuario, unidade, retrato):
+                return Desfecho(Situacao.REAPROVEITADA, extracao)
+    try:
+        texto = texto_da_unidade(unidade)
+    except TextoMudou:
+        return Desfecho(Situacao.FALHOU, motivo='O texto do documento mudou depois da preparação; gere a síntese de novo.')
+    for perfil in perfis:
+        try:
+            resultado = llm.chamar(execucao, 'mapear', mensagens(unidade, texto), ExtracaoPeca,
+                                   [documento.nivel_sigilo], validar=validador(unidade), perfil=perfil)
+        except llm.ErroDeEsquema as exc:
+            logger.info('execucao=%s unidade=%s: perfil %s sem resposta válida', execucao.pk, unidade.pk, perfil)
+            motivo = str(exc)
+            continue
+        except llm.EnvioBloqueado as exc:
+            return Desfecho(Situacao.BLOQUEADA, motivo=str(exc))
+        except (llm.ConfiguracaoInvalida, llm.OrcamentoEsgotado) as exc:
+            return Desfecho(Situacao.FALHOU, motivo=str(exc))
+        except llm.ErroTransitorio:
+            raise
+        except llm.ErroLLM as exc:
+            return Desfecho(Situacao.FALHOU, motivo=str(exc))
+        return Desfecho(Situacao.EXTRAIDA, _gravar(usuario, unidade, resultado))
+    return Desfecho(Situacao.FALHOU, motivo=motivo[:500])
