@@ -17,7 +17,7 @@ from django.db.models import Avg, Count
 from ingestao.models import ArquivoIngerido, PaginaExtraida
 from judicial import sincronizacao
 from judicial.mni.comum import POLOS, conferir_numeracao, formatar_numero_processo
-from judicial.models import Parte, Processo
+from judicial.models import Endereco, Parte, Pessoa, PessoaDocumento, Processo
 
 
 # Situações das páginas sem texto aproveitável e o método do texto do próprio arquivo (ingestao/extracao.py).
@@ -111,6 +111,32 @@ class Fonte:
 
     def documento(self, id_documento):
         return next((d for d in self.documentos if d.id_documento == id_documento), None)
+
+
+@dataclass(frozen=True)
+class DadosSensiveis:
+    """O que o processo guarda e nunca vai ao provedor (minimização, planos/sintese.md S3.4)."""
+    documentos: frozenset[str]  # códigos de CPF, CNPJ, RG etc. das pessoas
+    filiacao: frozenset[str]  # nomes do pai e da mãe (exceto os que também são partes)
+    enderecos: frozenset[str]  # logradouros e complementos
+    ceps: frozenset[str]
+
+
+def dados_sensiveis(usuario, processo_id):
+    registro = processo_do_usuario(usuario, processo_id)
+    pessoas = Pessoa.objects.filter(processo=registro)
+    partes = {n.strip().upper() for n in Parte.objects.filter(polo__processo=registro, pessoa__isnull=False)
+              .values_list('pessoa__nome', flat=True) if n}
+    documentos = {p.documento_principal for p in pessoas if p.documento_principal}
+    documentos |= set(PessoaDocumento.objects.filter(pessoa__processo=registro).values_list('codigo', flat=True))
+    filiacao = {n for p in pessoas for n in (p.nome_genitor, p.nome_genitora) if n and n.strip().upper() not in partes}
+    enderecos = Endereco.objects.filter(pessoa__processo=registro) | Endereco.objects.filter(representante__processo=registro)
+    return DadosSensiveis(
+        documentos=frozenset(d for d in documentos if d),
+        filiacao=frozenset(filiacao),
+        enderecos=frozenset(t for e in enderecos for t in (e.logradouro, e.complemento) if t),
+        ceps=frozenset(e.cep for e in enderecos if e.cep),
+    )
 
 
 def processo_do_usuario(usuario, processo_id):
