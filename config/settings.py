@@ -250,6 +250,8 @@ CELERY_TASK_ROUTES = {
     'ingestao.*': {'queue': 'ingestao'},
     # Captura dos hashes do consultarAlteracao (judicial/docs/0001): mesmo worker que já fala com os tribunais.
     'judicial.*': {'queue': 'ingestao'},
+    # Síntese de processos (planos/sintese.md): worker-ia, separado da ingestão e do OCR.
+    'sintese.*': {'queue': 'ia'},
 }
 # Páginas sem texto aproveitável vão para a fila "ocr" depois da extração.
 INGESTAO_OCR = os.environ.get('INGESTAO_OCR', '1') == '1'

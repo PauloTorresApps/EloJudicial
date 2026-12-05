@@ -50,3 +50,15 @@ class ModoEager(TestCase):
 
     def test_nos_testes_o_eager_e_permitido(self):
         self.assertTrue(settings.SINTESE['PERMITIR_EAGER'])
+
+
+class Fila(TestCase):
+    def test_tarefas_da_sintese_vao_para_a_fila_ia(self):
+        from config.celery import app
+        rota = app.amqp.router.route({}, 'sintese.mapear_unidade')
+        self.assertEqual(rota['queue'].name, 'ia')
+
+    def test_as_outras_filas_nao_mudam(self):
+        from config.celery import app
+        self.assertEqual(app.amqp.router.route({}, 'ingestao.baixar_lote')['queue'].name, 'ingestao')
+        self.assertEqual(app.amqp.router.route({}, 'ingestao.reconhecer_arquivo')['queue'].name, 'ocr')

@@ -86,6 +86,12 @@ services:
       target: ocr
     command: ["celery", "-A", "config", "worker", "-Q", "ocr", "--concurrency", "${OCR_CONCORRENCIA:-4}", "--loglevel", "INFO"]
 
+  # Síntese de processos (fila "ia"; planos/sintese.md). Chama o OpenRouter e lê só o banco: não fala
+  # com o tribunal. A concorrência baixa poupa os limites da chave do OpenRouter.
+  worker-ia:
+    <<: *worker
+    command: ["celery", "-A", "config", "worker", "-Q", "ia", "--concurrency", "${IA_CONCORRENCIA:-2}", "--loglevel", "INFO"]
+
   # Único ponto de entrada externo (80 e 443). Os demais serviços não publicam portas:
   # o sistema é servido pelo nginx e o banco/Redis são alcançados pela 443 via SNI.
   nginx:
