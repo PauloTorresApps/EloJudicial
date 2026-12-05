@@ -281,6 +281,14 @@ SINTESE = {
     'PERMITIR_EAGER': sys.argv[1:2] == ['test'],
     # Maior nível de sigilo que pode ir ao provedor, e só com perfis ZDR + deny (sintese/docs/0007).
     'SIGILO_MAXIMO_PROVEDOR': 2,
+    # Divisão dos documentos em unidades de análise (S2). Provisório: calibrar com o uso (regra R3).
+    'UNIDADES': {
+        'MAX_TOKENS': 12_000,  # estimados (sintese.comum.estimar_tokens, que estima para mais)
+        'SOBREPOSICAO_PAGINAS': 1,  # páginas repetidas entre unidades seguidas, para não cortar um trecho
+        # Suspeita de autos digitalizados (vários atos num só arquivo): só detectada, não segmentada.
+        'AUTOS_MIN_PAGINAS': 100,
+        'AUTOS_FRACAO_OCR': 0.5,
+    },
 }
 
 # Logs: mensagens da integração (judicial) no console do container.

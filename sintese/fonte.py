@@ -20,6 +20,12 @@ from judicial.mni.comum import POLOS, conferir_numeracao, formatar_numero_proces
 from judicial.models import Parte, Processo
 
 
+# Situações das páginas sem texto aproveitável e o método do texto do próprio arquivo (ingestao/extracao.py).
+PAGINAS_SEM_TEXTO = (PaginaExtraida.Situacao.SEM_TEXTO, PaginaExtraida.Situacao.TEXTO_RUIM,
+                     PaginaExtraida.Situacao.ILEGIVEL)
+METODO_NATIVO = PaginaExtraida.Metodo.NATIVO
+
+
 class NaoEncontrado(Exception):
     """Processo ou arquivo inexistente ou de outro usuário."""
 

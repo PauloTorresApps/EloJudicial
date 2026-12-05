@@ -36,6 +36,11 @@ def complemento_omitido(complemento):
     return complemento.startswith(tuple(_ler('indice')['complementos_omitidos']))
 
 
+def tipo_formal(descricao):
+    """O documento é formal: não vai à LLM, só entra no índice (sintese/dados/tipos_formais.toml)."""
+    return _normalizar(descricao) in {_normalizar(d) for d in _ler('tipos_formais')['descricoes']}
+
+
 def natureza_do_documento(descricao):
     """('sentenca' | 'acordao' | 'decisao', nível do alerta) ou ('', '') se o tipo não é decisório."""
     return _naturezas().get(_normalizar(descricao), ('', ''))

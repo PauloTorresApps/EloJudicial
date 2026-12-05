@@ -130,3 +130,33 @@ class Alerta(Imutavel):
 
     def __str__(self):
         return f'Alerta #{self.pk}'
+
+
+class UnidadeAnalise(Imutavel):
+    """Trecho de um documento analisado de uma vez pela LLM (S2): o documento inteiro ou uma faixa de páginas.
+
+    O texto não é copiado: vem das páginas extraídas (PaginaExtraida) na hora da análise; o sha256 é o do
+    texto montado (sintese.unidades.montar_texto) e serve de chave do cache de extrações (sintese/docs/0006).
+    """
+
+    execucao = models.ForeignKey(Execucao, on_delete=models.CASCADE, related_name='unidades', verbose_name='execução')
+    documento = models.ForeignKey(DocumentoAnalisado, on_delete=models.CASCADE, related_name='unidades',
+                                  verbose_name='documento')
+    ordem = models.PositiveIntegerField('ordem no documento', help_text='1 = a primeira faixa de páginas.')
+    pagina_inicial = models.PositiveIntegerField('página inicial')
+    pagina_final = models.PositiveIntegerField('página final')
+    formal = models.BooleanField('formal', default=False, help_text='Tipo formal: não vai à LLM (sintese/dados).')
+    tokens = models.PositiveIntegerField('tokens (estimados)')
+    sha256 = models.CharField('SHA-256 do texto', max_length=64)
+    paginas_sem_texto = models.PositiveIntegerField(
+        'páginas sem texto aproveitável', default=0, help_text='Ilegíveis, digitalizadas sem OCR ou com texto ruim.')
+    qualidade_media = models.FloatField('qualidade média do texto', null=True, blank=True)
+
+    class Meta:
+        verbose_name = 'unidade de análise'
+        verbose_name_plural = 'unidades de análise'
+        ordering = ['documento__chave_ordem', 'ordem']
+        constraints = [models.UniqueConstraint(fields=['documento', 'ordem'], name='unidade_analise_unica')]
+
+    def __str__(self):
+        return f'Unidade de análise #{self.pk}'
