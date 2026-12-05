@@ -65,6 +65,7 @@ INSTALLED_APPS = [
     'core',
     'judicial',
     'ingestao',
+    'openrouter',
 ]
 
 MIDDLEWARE = [
@@ -257,6 +258,18 @@ if sys.argv[1:2] == ['test'] or not os.environ.get('REDIS_FILA_URL'):
     # O OCR depende de pacotes que só a imagem "ocr" tem; os testes o ligam com os motores simulados.
     INGESTAO_OCR = False
 
+# OpenRouter (openrouter/docs/0001): a chave fica só na variável de ambiente, nunca no banco.
+OPENROUTER_API_KEY = os.environ.get('OPENROUTER_API_KEY', '')
+# Chave de gestão (opcional): só para consultar os créditos da conta (GET /credits).
+OPENROUTER_CHAVE_GESTAO = os.environ.get('OPENROUTER_CHAVE_GESTAO', '')
+OPENROUTER_URL = os.environ.get('OPENROUTER_URL', 'https://openrouter.ai/api/v1')
+OPENROUTER_TIMEOUT = float(os.environ.get('OPENROUTER_TIMEOUT', 180))
+# Identificação do aplicativo no OpenRouter (cabeçalhos X-Title e HTTP-Referer).
+OPENROUTER_TITULO = os.environ.get('OPENROUTER_TITULO', 'EloJudicial')
+OPENROUTER_SITE_URL = os.environ.get('OPENROUTER_SITE_URL', '')
+if sys.argv[1:2] == ['test']:
+    OPENROUTER_API_KEY = OPENROUTER_CHAVE_GESTAO = ''  # os testes nunca usam a chave real
+
 # Logs: mensagens da integração (judicial) no console do container.
 LOGGING = {
     'version': 1,
@@ -265,7 +278,7 @@ LOGGING = {
     'handlers': {'console': {'class': 'logging.StreamHandler', 'formatter': 'simples'}},
     'loggers': {
         nome: {'handlers': ['console'], 'level': os.environ.get('ELOJUDICIAL_LOG_NIVEL', 'INFO')}
-        for nome in ('judicial', 'ingestao')
+        for nome in ('judicial', 'ingestao', 'openrouter')
     },
 }
 

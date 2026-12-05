@@ -2,7 +2,8 @@
 
 Toda requisição passa pelo limitador (judicial/limitador.py): uma por vez por tribunal, com
 intervalo mínimo, porque rajadas de requisições podem levar ao bloqueio do IP. Nenhum outro
-módulo deve chamar urllib.request.urlopen (há um teste que verifica isso).
+módulo fala com os tribunais. A única outra saída HTTP é openrouter/cliente.py, só para o OpenRouter
+(judicial/tests/test_limitador.py verifica que ninguém mais chama urllib.request.urlopen).
 """
 
 import logging

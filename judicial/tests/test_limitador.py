@@ -199,11 +199,11 @@ class RitmoAdaptativoTests(SimpleTestCase):
 
 class SaidaUnicaTests(SimpleTestCase):
     def test_so_judicial_http_chama_o_tribunal(self):
-        """Toda requisição HTTP sai por judicial.http.requisitar, que aplica o limitador."""
+        """Só duas saídas HTTP: judicial.http.requisitar (tribunais, com o limitador) e openrouter.cliente."""
         chamadores = sorted(
             str(arquivo.relative_to(settings.BASE_DIR))
-            for pasta in ('config', 'core', 'judicial', 'ingestao')
-            for arquivo in (settings.BASE_DIR / pasta).rglob('*.py')
+            for pasta in settings.BASE_DIR.iterdir() if (pasta / '__init__.py').exists()
+            for arquivo in pasta.rglob('*.py')
             if 'tests' not in arquivo.parts and 'urlopen(' in arquivo.read_text(encoding='utf-8')
         )
-        self.assertEqual(chamadores, ['judicial/http.py'])
+        self.assertEqual(chamadores, ['judicial/http.py', 'openrouter/cliente.py'])

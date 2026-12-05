@@ -93,6 +93,25 @@ docker compose down                                     # parar os containers
 docker compose down -v                                  # parar e APAGAR os volumes (banco)
 ```
 
+## OpenRouter (modelos de IA)
+
+O módulo `openrouter` consome a API do [OpenRouter](https://openrouter.ai). Defina a chave no `.env`:
+
+```bash
+OPENROUTER_API_KEY=sk-or-...
+OPENROUTER_CHAVE_GESTAO=      # opcional: mostra os créditos da conta no admin
+```
+
+No admin, em **OpenRouter (modelos de IA)**:
+
+1. **Modelos → Sincronizar catálogo** (ou `python manage.py sincronizar_modelos_openrouter`).
+2. Libere os modelos que podem ser usados (ação **Liberar para uso**).
+3. Crie um **Perfil de uso** (ex.: `resumo`) com o modelo principal, reservas e parâmetros, e use
+   **Testar perfil**.
+
+No código: `from openrouter.servico import completar; completar('resumo', 'texto...').texto`.
+Decisões em [openrouter/docs](openrouter/docs/README.md).
+
 ## Produção
 
 Ignore o override de desenvolvimento:
