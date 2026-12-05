@@ -1,0 +1,200 @@
+"""Único ponto do módulo que lê `judicial` e `ingestao` (planos/sintese.md, S1.1; teste de arquitetura).
+
+Devolve dataclasses próprios, com o mínimo que a síntese usa:
+- das partes, só o nome e o polo (nada de documentos, endereços ou filiação: regra R13/S3.4 do plano);
+- os movimentos e documentos na ordem do processo, pela mesma regra das telas
+  (judicial.sincronizacao.carregar → organizar_processo; judicial/docs/0007);
+- para cada documento, a melhor ocorrência ingerida pelo próprio usuário (ingestao/docs/0009).
+
+Tudo é filtrado pelo dono: processo ou arquivo de outro usuário levam a `NaoEncontrado`.
+"""
+
+from dataclasses import dataclass, field
+from datetime import datetime
+
+from ingestao.models import ArquivoIngerido, PaginaExtraida
+from judicial import sincronizacao
+from judicial.mni.comum import POLOS, conferir_numeracao
+from judicial.models import Parte, Processo
+
+
+class NaoEncontrado(Exception):
+    """Processo ou arquivo inexistente ou de outro usuário."""
+
+
+@dataclass(frozen=True)
+class ParteDoProcesso:
+    nome: str
+    polo: str  # código do MNI (AT, PA, ...)
+    polo_descricao: str
+
+
+@dataclass(frozen=True)
+class DadosBasicos:
+    numero: str
+    classe: str
+    orgao_julgador: str
+    nivel_sigilo: int | None
+    partes: tuple[ParteDoProcesso, ...]
+
+
+@dataclass(frozen=True)
+class Ocorrencia:
+    """O arquivo ingerido que a síntese usa para um documento: o mais recente com texto do usuário."""
+    arquivo_id: int
+    lote_id: int
+    situacao: str  # ArquivoIngerido.Situacao (pronto, parcial, sem_texto)
+    sha256: str
+    evento: int | None  # como gravados no arquivo na ingestão (lotes antigos: numeração da época)
+    sequencia: int | None
+
+
+@dataclass(frozen=True)
+class Pagina:
+    numero: int
+    situacao: str
+    texto: str
+    qualidade: float | None
+    confianca: float | None
+    metodo: str
+
+
+@dataclass(frozen=True)
+class DocumentoDoProcesso:
+    id_documento: str
+    id_principal: str  # id do documento principal, para os vinculados; vazio nos demais
+    id_movimento: str
+    evento: int | None  # numeração atual (judicial/docs/0007)
+    sequencia: int | None
+    rotulo: str
+    descricao: str
+    tipo_codigo: int | None
+    tipo_local: str
+    data_hora: datetime | None
+    nivel_sigilo: int | None
+    mimetype: str
+    hash: str
+    algoritmo_hash: str
+    ocorrencia: Ocorrencia | None  # None: não ingerido (só metadados)
+
+
+@dataclass(frozen=True)
+class MovimentoDoProcesso:
+    numero: int
+    id_movimento: str
+    data_hora: datetime | None
+    descricao: str
+    complementos: tuple[str, ...]
+    codigo_nacional: int | None
+    codigo_local: int | None
+    nivel_sigilo: int | None
+    ids_documentos: tuple[str, ...]  # documentos juntados ou citados no evento
+
+
+@dataclass(frozen=True)
+class Fonte:
+    processo_id: int
+    dados: DadosBasicos
+    movimentos: tuple[MovimentoDoProcesso, ...]  # do mais antigo ao mais recente
+    documentos: tuple[DocumentoDoProcesso, ...]  # na ordem do processo (evento, sequência)
+    numeracao_oficial: bool
+    alertas_numeracao: tuple[tuple[str, str], ...] = field(default=())
+
+    def documento(self, id_documento):
+        return next((d for d in self.documentos if d.id_documento == id_documento), None)
+
+
+def processo_do_usuario(usuario, processo_id):
+    try:
+        return Processo.objects.select_related('ambiente').get(pk=processo_id, usuario=usuario)
+    except Processo.DoesNotExist:
+        raise NaoEncontrado from None
+
+
+def ler(usuario, processo_id):
+    """Os dados do processo guardado, os movimentos e os documentos, com a ocorrência ingerida de cada um."""
+    registro = processo_do_usuario(usuario, processo_id)
+    p = sincronizacao.carregar(registro)
+    ocorrencias = _ocorrencias(registro)
+
+    documentos = []
+    for d in _todos(p.documentos):
+        documentos.append(DocumentoDoProcesso(
+            id_documento=d.id, id_principal=d.principal_id, id_movimento=d.id_movimento, evento=d.evento,
+            sequencia=d.sequencia, rotulo=d.rotulo, descricao=d.descricao, tipo_codigo=d.tipo_codigo,
+            tipo_local=d.tipo_local, data_hora=d.data_hora, nivel_sigilo=d.nivel_sigilo, mimetype=d.mimetype,
+            hash=d.hash, algoritmo_hash=d.algoritmo_hash, ocorrencia=ocorrencias.get(d.id),
+        ))
+    documentos.sort(key=lambda d: (d.evento is None, d.evento or 0, d.sequencia or 0))
+
+    movimentos = tuple(
+        MovimentoDoProcesso(
+            numero=mv.numero, id_movimento=mv.id, data_hora=mv.data_hora, descricao=mv.descricao,
+            complementos=tuple(mv.complementos), codigo_nacional=mv.codigo_nacional, codigo_local=mv.codigo_local,
+            nivel_sigilo=mv.nivel_sigilo, ids_documentos=tuple(d.id for d in mv.documentos),
+        )
+        for mv in sorted(p.movimentos, key=lambda mv: mv.numero)
+    )
+    return Fonte(
+        processo_id=registro.pk, dados=_dados_basicos(registro), movimentos=movimentos,
+        documentos=tuple(documentos), numeracao_oficial=p.numeracao_oficial,
+        alertas_numeracao=tuple(conferir_numeracao(p)),
+    )
+
+
+def paginas(usuario, arquivo_id):
+    """As páginas extraídas de um arquivo ingerido pelo usuário, em ordem."""
+    if not ArquivoIngerido.objects.filter(pk=arquivo_id, lote__usuario=usuario).exists():
+        raise NaoEncontrado
+    return [
+        Pagina(numero=pg.numero, situacao=pg.situacao, texto=pg.texto, qualidade=pg.qualidade,
+               confianca=pg.confianca, metodo=pg.metodo)
+        for pg in PaginaExtraida.objects.filter(arquivo_id=arquivo_id).order_by('numero')
+    ]
+
+
+def _todos(documentos):
+    """Os documentos e os vinculados, com o id do principal (atributo principal_id)."""
+    for d in documentos:
+        d.principal_id = ''
+        yield d
+        for v in d.vinculados:
+            v.principal_id = d.id
+            yield v
+
+
+def _dados_basicos(registro):
+    partes = (Parte.objects.filter(polo__processo=registro, pessoa__isnull=False)
+              .select_related('polo', 'pessoa').order_by('polo__pk', 'ordem', 'pk'))
+    return DadosBasicos(
+        numero=registro.numero, classe=registro.classe_descricao or registro.classe_codigo,
+        orgao_julgador=registro.orgao_julgador_nome, nivel_sigilo=registro.nivel_sigilo,
+        partes=tuple(
+            ParteDoProcesso(nome=pa.pessoa.nome, polo=pa.polo.codigo,
+                            polo_descricao=pa.polo.descricao or POLOS.get(pa.polo.codigo, pa.polo.codigo))
+            for pa in partes if pa.pessoa.nome
+        ),
+    )
+
+
+# Preferência entre as ocorrências de um documento: com texto antes de sem texto; depois, a mais recente.
+_PRIORIDADE = {ArquivoIngerido.Situacao.PRONTO: 0, ArquivoIngerido.Situacao.PARCIAL: 0,
+               ArquivoIngerido.Situacao.SEM_TEXTO: 1}
+
+
+def _ocorrencias(registro):
+    """{id_documento: Ocorrencia}: o arquivo concluído mais recente do usuário, preferindo os com texto."""
+    arquivos = (ArquivoIngerido.objects
+                .filter(lote__usuario=registro.usuario, lote__ambiente=registro.ambiente,
+                        lote__numero_processo=registro.numero, situacao__in=ArquivoIngerido.CONCLUIDOS)
+                .order_by('-lote__criado_em', '-pk'))
+    melhores = {}
+    for a in arquivos:
+        atual = melhores.get(a.id_documento)
+        if atual is None or _PRIORIDADE[a.situacao] < _PRIORIDADE[atual.situacao]:
+            melhores[a.id_documento] = a
+    return {
+        id_doc: Ocorrencia(arquivo_id=a.pk, lote_id=a.lote_id, situacao=a.situacao, sha256=a.sha256,
+                           evento=a.evento, sequencia=a.sequencia)
+        for id_doc, a in melhores.items()
+    }
