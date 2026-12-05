@@ -1,0 +1,21 @@
+# Tipos de documento que são atos decisórios (planos/sintese.md, S1.4).
+#
+# PROVISÓRIO (regra R3 do plano): conteúdo levantado dos processos do eproc do TJTO no desenvolvimento,
+# sem validação jurídica. Validar no checkpoint C3.
+#
+# A natureza é reconhecida pela descrição do tipo de documento informada pelo tribunal (comparada em
+# maiúsculas, sem espaços nas pontas). `nivel` é o do alerta decisao_nao_ingerida quando o documento não
+# foi ingerido: "erro" para os atos que a síntese não pode omitir.
+provisorio = true
+
+[naturezas.sentenca]
+nivel = "erro"
+descricoes = ["SENTENÇA"]
+
+[naturezas.acordao]
+nivel = "erro"
+descricoes = ["ACÓRDÃO"]
+
+[naturezas.decisao]
+nivel = "aviso"
+descricoes = ["DECISÃO", "DECISÃO/DESPACHO", "IP - DECISÃO/DESPACHO"]

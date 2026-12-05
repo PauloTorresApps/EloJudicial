@@ -279,6 +279,8 @@ SINTESE = {
     'HABILITADO': os.environ.get('SINTESE_HABILITADO', '0') == '1',
     # Em modo eager a LLM rodaria dentro da requisição web: só os testes podem (regra R15 do plano).
     'PERMITIR_EAGER': sys.argv[1:2] == ['test'],
+    # Maior nível de sigilo que pode ir ao provedor, e só com perfis ZDR + deny (sintese/docs/0007).
+    'SIGILO_MAXIMO_PROVEDOR': 2,
 }
 
 # Logs: mensagens da integração (judicial) no console do container.

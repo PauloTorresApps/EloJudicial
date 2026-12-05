@@ -12,9 +12,11 @@ Tudo é filtrado pelo dono: processo ou arquivo de outro usuário levam a `NaoEn
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from django.db.models import Avg, Count
+
 from ingestao.models import ArquivoIngerido, PaginaExtraida
 from judicial import sincronizacao
-from judicial.mni.comum import POLOS, conferir_numeracao
+from judicial.mni.comum import POLOS, conferir_numeracao, formatar_numero_processo
 from judicial.models import Parte, Processo
 
 
@@ -32,6 +34,7 @@ class ParteDoProcesso:
 @dataclass(frozen=True)
 class DadosBasicos:
     numero: str
+    numero_formatado: str
     classe: str
     orgao_julgador: str
     nivel_sigilo: int | None
@@ -153,6 +156,13 @@ def paginas(usuario, arquivo_id):
     ]
 
 
+def estatisticas_das_paginas(usuario, arquivo_ids):
+    """{arquivo_id: (páginas, qualidade média)} dos arquivos do usuário, sem carregar o texto."""
+    linhas = (PaginaExtraida.objects.filter(arquivo_id__in=arquivo_ids, arquivo__lote__usuario=usuario)
+              .values('arquivo_id').annotate(n=Count('id'), qualidade=Avg('qualidade')))
+    return {linha['arquivo_id']: (linha['n'], linha['qualidade']) for linha in linhas}
+
+
 def _todos(documentos):
     """Os documentos e os vinculados, com o id do principal (atributo principal_id)."""
     for d in documentos:
@@ -167,7 +177,8 @@ def _dados_basicos(registro):
     partes = (Parte.objects.filter(polo__processo=registro, pessoa__isnull=False)
               .select_related('polo', 'pessoa').order_by('polo__pk', 'ordem', 'pk'))
     return DadosBasicos(
-        numero=registro.numero, classe=registro.classe_descricao or registro.classe_codigo,
+        numero=registro.numero, numero_formatado=formatar_numero_processo(registro.numero),
+        classe=registro.classe_descricao or registro.classe_codigo,
         orgao_julgador=registro.orgao_julgador_nome, nivel_sigilo=registro.nivel_sigilo,
         partes=tuple(
             ParteDoProcesso(nome=pa.pessoa.nome, polo=pa.polo.codigo,

@@ -24,3 +24,16 @@ O plano de implementação, com os marcos, as regras (R1–R15) e as decisões d
 
 As decisões de produto pendentes (D3 a D8) estão na seção 9 do
 [plano](../../planos/sintese.md). Pontos levantados durante a implementação entram aqui.
+
+- **Sigilo dos movimentos** (S1.5, 2026-12-05): o eproc do TJTO nunca informa o nível de sigilo dos
+  movimentos (2119 de 2119 vazios no desenvolvimento), e informa sempre o dos documentos. A falha
+  fechada da [0007](0007-teto-de-sigilo-com-zdr.md) vale para os documentos (sem nível, bloqueados);
+  o movimento sem nível entra no índice, e só o com nível acima do teto aparece como "evento sigiloso".
+  A confirmar com o responsável.
+- **Complementos dos eventos no índice** (S1.5): "Movimentado por:" e "Responsável:" (nomes de
+  servidores, advogados e magistrados) ficam fora (`dados/indice.toml`), pela minimização do plano.
+  "Refer. ao Evento N" e prazos ficam: servem à vinculação (S5).
+- **Tabelas em TOML**, não YAML: o `tomllib` é da biblioteca padrão; o PyYAML seria dependência nova
+  ([ingestao/0012](../../ingestao/docs/0012-versoes-das-dependencias.md)).
+- **Tipos decisórios** (`dados/tipos_decisorios.toml`): provisórios até o C3, reconhecidos pela
+  descrição do tipo informada pelo tribunal (no eproc, o `tipo_codigo` é o código local).

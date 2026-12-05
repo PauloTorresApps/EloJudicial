@@ -1,0 +1,6 @@
+# Complementos dos eventos que não entram no índice do processo (planos/sintese.md, S1.5 e S3.4).
+#
+# Minimização: o índice vai ao provedor em toda chamada; das pessoas, só os nomes das partes. Os
+# complementos abaixo trazem nomes de servidores, estagiários, advogados e magistrados (eproc do TJTO:
+# "Movimentado por: NOME - SERVIDOR", "Responsável: NOME"). Comparação pelo começo do texto.
+complementos_omitidos = ["Movimentado por:", "Responsável:"]

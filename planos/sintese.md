@@ -152,7 +152,8 @@ sintese/
 ├── prompts_padrao/     # <perfil>.md: só semente para criar os perfis; o prompt vivo fica no Perfil
 ├── mapeamento.py, vinculos.py, vigencia.py, fases.py, estado.py, consolidacao.py
 ├── verificacao.py, execucao.py, gate.py
-├── dados/              # tpu_fases.yaml, tipos_formais.yaml, tipos_decisorios.yaml, regras_vinculo.yaml, naturezas_bloqueantes.yaml
+├── dados/              # tpu_fases.toml, tipos_formais.toml, tipos_decisorios.toml, regras_vinculo.toml, naturezas_bloqueantes.toml, indice.toml
+│                       #   (TOML: lido pelo tomllib da biblioteca padrão, sem dependência nova)
 ├── avaliacao/          # sinteticos/, real/ (após C4), limiares.yaml
 ├── management/commands/  # criar_perfis_sintese, avaliar_sintese, replay_sintese, estatisticas_sintese
 ├── docs/               # README.md + ADRs

@@ -1,0 +1,132 @@
+"""Síntese cronológica dos processos (planos/sintese.md, seção 5).
+
+Pertence ao usuário (como os lotes, ingestao/docs/0009). Os modelos não vão para o admin e o __str__
+não traz dados do processo. Retrato e alertas de uma execução são imutáveis (comum.Imutavel).
+"""
+
+from django.conf import settings
+from django.db import models
+
+from .comum import Imutavel, numero_exibido
+
+
+class Sintese(models.Model):
+    """A síntese de um processo do usuário; cada geração é uma Execucao."""
+
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='sinteses',
+                                verbose_name='usuário')
+    # O processo já é único por (usuário, ambiente, número): judicial_processo_unico.
+    processo = models.ForeignKey('judicial.Processo', on_delete=models.CASCADE, related_name='+',
+                                 verbose_name='processo')
+    criada_em = models.DateTimeField('criada em', auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'síntese'
+        verbose_name_plural = 'sínteses'
+        constraints = [models.UniqueConstraint(fields=['usuario', 'processo'], name='sintese_unica_por_processo')]
+
+    def __str__(self):
+        return f'Síntese #{self.pk}'
+
+
+class Execucao(models.Model):
+    """Uma rodada do pipeline. Os estados das etapas seguintes entram com elas (S4 em diante)."""
+
+    class Estado(models.TextChoices):
+        PREPARANDO = 'preparando', 'Preparando'
+        PREPARADA = 'preparada', 'Retrato e índice prontos'
+
+    sintese = models.ForeignKey(Sintese, on_delete=models.CASCADE, related_name='execucoes', verbose_name='síntese')
+    estado = models.CharField('estado', max_length=20, choices=Estado, default=Estado.PREPARANDO)
+    teto_sigilo = models.PositiveSmallIntegerField(
+        'teto de sigilo', default=0,
+        help_text='Maior nível de sigilo que pode ir ao provedor nesta execução (sintese/docs/0007).',
+    )
+    indice = models.TextField('índice do processo', blank=True)
+    indice_sha256 = models.CharField('SHA-256 do índice', max_length=64, blank=True)
+    criada_em = models.DateTimeField('criada em', auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'execução'
+        verbose_name_plural = 'execuções'
+        ordering = ['-criada_em', '-pk']
+
+    def __str__(self):
+        return f'Execução #{self.pk}'
+
+
+class DocumentoAnalisado(Imutavel):
+    """O retrato de um documento do processo numa execução: os metadados e a situação do texto.
+
+    Inclui os documentos não ingeridos (só metadados), para a síntese saber o que falta. A identidade é o
+    id_documento (sintese/docs/0005); evento e sequência são só para exibição.
+    """
+
+    class Situacao(models.TextChoices):
+        PRONTO = 'pronto', 'Texto pronto'
+        PARCIAL = 'parcial', 'Texto parcial'
+        SEM_TEXTO = 'sem_texto', 'Sem texto'
+        NAO_INGERIDO = 'nao_ingerido', 'Não ingerido'
+        BLOQUEADO = 'bloqueado', 'Bloqueado por sigilo'
+
+    COM_TEXTO = (Situacao.PRONTO, Situacao.PARCIAL)
+
+    execucao = models.ForeignKey(Execucao, on_delete=models.CASCADE, related_name='documentos', verbose_name='execução')
+    id_documento = models.CharField('identificador do documento', max_length=100)
+    id_principal = models.CharField('documento principal', max_length=100, blank=True)
+    id_movimento = models.CharField('movimento', max_length=50, blank=True)
+    arquivo = models.ForeignKey('ingestao.ArquivoIngerido', on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name='+', verbose_name='arquivo ingerido')
+    sha256 = models.CharField('SHA-256 do arquivo', max_length=64, blank=True)
+    tipo_codigo = models.IntegerField('tipo (código do tribunal)', null=True, blank=True)
+    tipo_local = models.CharField('tipo (código local)', max_length=20, blank=True)
+    rotulo = models.CharField('rótulo', max_length=50, blank=True)
+    descricao = models.CharField('descrição', max_length=500, blank=True)
+    natureza = models.CharField('natureza do ato', max_length=20, blank=True,
+                                help_text='Pela tabela de tipos decisórios (sintese/dados); vazio se não decisório.')
+    data_hora = models.DateTimeField('data e hora', null=True, blank=True)
+    mimetype = models.CharField('tipo do conteúdo', max_length=100, blank=True)
+    nivel_sigilo = models.PositiveSmallIntegerField('nível de sigilo', null=True, blank=True)
+    evento = models.PositiveIntegerField('evento', null=True, blank=True)
+    sequencia = models.PositiveIntegerField('sequência no evento', null=True, blank=True)
+    chave_ordem = models.PositiveIntegerField('posição no processo', help_text='1 = o primeiro documento do processo.')
+    situacao = models.CharField('situação', max_length=20, choices=Situacao)
+    paginas = models.PositiveIntegerField('páginas', default=0)
+    qualidade_media = models.FloatField('qualidade média do texto', null=True, blank=True)
+
+    class Meta:
+        verbose_name = 'documento analisado'
+        verbose_name_plural = 'documentos analisados'
+        ordering = ['chave_ordem']
+        constraints = [
+            models.UniqueConstraint(fields=['execucao', 'id_documento'], name='documento_analisado_unico'),
+            models.UniqueConstraint(fields=['execucao', 'chave_ordem'], name='documento_analisado_ordem_unica'),
+        ]
+
+    def __str__(self):
+        return f'Documento analisado #{self.pk}'
+
+    @property
+    def numero_exibido(self):
+        return numero_exibido(self.evento, self.sequencia)
+
+
+class Alerta(Imutavel):
+    class Nivel(models.TextChoices):
+        INFO = 'info', 'Informação'
+        AVISO = 'aviso', 'Aviso'
+        ERRO = 'erro', 'Erro'
+
+    execucao = models.ForeignKey(Execucao, on_delete=models.CASCADE, related_name='alertas', verbose_name='execução')
+    regra = models.CharField('regra', max_length=50, db_index=True)
+    nivel = models.CharField('nível', max_length=10, choices=Nivel)
+    documentos = models.JSONField('documentos (id_documento)', default=list, blank=True)
+    mensagem = models.TextField('mensagem')
+
+    class Meta:
+        verbose_name = 'alerta'
+        verbose_name_plural = 'alertas'
+        ordering = ['pk']
+
+    def __str__(self):
+        return f'Alerta #{self.pk}'

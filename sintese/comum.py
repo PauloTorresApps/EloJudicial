@@ -36,6 +36,13 @@ class Imutavel(models.Model):
         super().save(*args, **kwargs)
 
 
+def numero_exibido(evento, sequencia):
+    """'evento.sequência' (ex.: 24.1), como as telas mostram; '?' sem evento."""
+    if evento is None:
+        return '?'
+    return f'{evento}.{sequencia}' if sequencia else str(evento)
+
+
 # Provisório: os tokenizadores usuais ficam perto de 4 caracteres por token em português. Com 3, a
 # estimativa sobra, o que é o lado seguro para o orçamento. Calibrar com Geracao.tokens_entrada.
 CARACTERES_POR_TOKEN = 3
