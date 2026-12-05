@@ -42,6 +42,10 @@ class Execucao(models.Model):
         'teto de sigilo', default=0,
         help_text='Maior nível de sigilo que pode ir ao provedor nesta execução (sintese/docs/0007).',
     )
+    perfis = models.JSONField(
+        'perfis de IA', default=dict, blank=True,
+        help_text='Retrato da configuração de cada perfil, por etapa, fixado no início (openrouter/docs/0003).',
+    )
     indice = models.TextField('índice do processo', blank=True)
     indice_sha256 = models.CharField('SHA-256 do índice', max_length=64, blank=True)
     criada_em = models.DateTimeField('criada em', auto_now_add=True)

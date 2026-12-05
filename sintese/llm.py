@@ -1,0 +1,294 @@
+"""Única porta do módulo para a LLM (planos/sintese.md, S3.2; sintese/docs/0007 e 0008).
+
+Pede pelo perfil de cada etapa, usando o retrato da configuração gravado na execução
+(openrouter/docs/0003). Antes de cada chamada: filtro de sigilo (falha fechada), minimização e orçamento
+(por execução e por usuário no mês). Depois: resposta vazia ou cortada é falha de esquema; o JSON é
+revalidado contra o dataclass (sintese.esquemas), com nova tentativa limitada que mostra o erro ao modelo.
+"""
+
+import json
+import logging
+from pathlib import Path
+from dataclasses import dataclass
+from decimal import Decimal
+
+from django.conf import settings
+from django.db.models import Sum
+from django.utils import timezone
+
+from openrouter import cliente, servico
+from openrouter.models import Geracao, Modelo, Perfil
+
+from . import esquemas, fonte
+from .comum import estimar_tokens
+from .minimizacao import minimizar
+
+logger = logging.getLogger(__name__)
+
+# Etapa → chave do perfil (sintese/docs/0008).
+PERFIS = {
+    'mapear': 'sintese-mapear',
+    'vincular': 'sintese-vincular',
+    'consolidar': 'sintese-consolidar',
+    'narrar': 'sintese-narrar',
+}
+
+
+class ErroLLM(Exception):
+    """Falha numa chamada da síntese; a mensagem pode ser mostrada ao usuário."""
+
+
+class ConfiguracaoInvalida(ErroLLM):
+    """Perfil ausente, inativo, com modelo bloqueado, sem saída JSON, ou sem provedor que atenda (ZDR)."""
+
+
+class EnvioBloqueado(ErroLLM):
+    """Conteúdo acima do teto de sigilo da execução (sintese/docs/0007): não sai."""
+
+
+class OrcamentoEsgotado(ErroLLM):
+    """A chamada passaria do teto de custo da execução ou do usuário no mês (D4)."""
+
+
+class ErroDeEsquema(ErroLLM):
+    """A resposta não seguiu o esquema, mesmo depois das novas tentativas."""
+
+
+class ErroTransitorio(ErroLLM):
+    """Limite de requisições, erro do provedor ou da conexão: vale tentar de novo mais tarde (pela tarefa)."""
+
+
+@dataclass
+class Resultado:
+    dados: object  # a instância do dataclass do esquema
+    geracoes: list  # as Geracao desta chamada (uma por tentativa)
+
+
+PROMPTS_PADRAO = Path(__file__).resolve().parent / 'prompts_padrao'
+
+# Provisório: limites de resposta e de raciocínio por etapa (max_tokens, reasoning.max_tokens). Modelos que
+# raciocinam gastam o max_tokens no raciocínio e devolvem texto vazio se ele não for limitado.
+LIMITES_PADRAO = {
+    'mapear': (8_000, 2_000),
+    'vincular': (4_000, 1_000),
+    'consolidar': (16_000, 4_000),
+    'narrar': (16_000, 4_000),
+}
+DESCRICOES = {
+    'mapear': 'Síntese: extração estruturada de cada peça',
+    'vincular': 'Síntese: a que documento anterior a peça se refere',
+    'consolidar': 'Síntese: estado do processo ao fim de cada fase',
+    'narrar': 'Síntese: narrativa de cada fase, com citações',
+}
+
+
+# --- perfis e teto de sigilo ----------------------------------------------------------------------
+
+def criar_perfis(modelos):
+    """Cria os perfis que faltam ({etapa: identificador do modelo}); {chave: criado?}. Não altera os existentes.
+
+    Nascem com o prompt de prompts_padrao, ZDR e sem coleta de dados (sintese/docs/0007 e 0008).
+    """
+    resultado = {}
+    for etapa, chave in PERFIS.items():
+        if Perfil.objects.filter(chave=chave).exists():
+            resultado[chave] = False
+            continue
+        identificador = modelos.get(etapa)
+        if not identificador:
+            raise ConfiguracaoInvalida(f'Informe o modelo da etapa "{etapa}" para criar o perfil {chave}.')
+        modelo = Modelo.objects.utilizaveis().filter(identificador=identificador).first()
+        if modelo is None:
+            raise ConfiguracaoInvalida(f'O modelo {identificador} não está liberado no catálogo (admin do OpenRouter).')
+        max_tokens, raciocinio = LIMITES_PADRAO[etapa]
+        Perfil.objects.create(
+            chave=chave, descricao=DESCRICOES[etapa], modelo=modelo,
+            prompt_sistema=(PROMPTS_PADRAO / f'{chave}.md').read_text(encoding='utf-8').strip(),
+            max_tokens=max_tokens, parametros_extras={'reasoning': {'max_tokens': raciocinio}},
+            negar_coleta_dados=True, somente_zdr=True,
+        )
+        resultado[chave] = True
+    return resultado
+
+
+def modo_de_saida(identificador):
+    """'json_schema' (saída estruturada), 'json_object' (só JSON; esquema no prompt) ou '' (nenhum)."""
+    suportados = set(Modelo.objects.filter(identificador=identificador)
+                     .values_list('parametros_suportados', flat=True).first() or [])
+    if 'structured_outputs' in suportados:
+        return 'json_schema'
+    return 'json_object' if 'response_format' in suportados else ''
+
+
+def retratos_dos_perfis():
+    """{etapa: retrato} dos quatro perfis, ou ConfiguracaoInvalida dizendo o que falta."""
+    retratos = {}
+    for etapa, chave in PERFIS.items():
+        try:
+            retrato = servico.retrato(chave)
+        except servico.PerfilIndisponivel as exc:
+            raise ConfiguracaoInvalida(f'{exc} Rode "manage.py criar_perfis_sintese" ou ajuste no admin.') from None
+        if not modo_de_saida(retrato['modelo']):
+            raise ConfiguracaoInvalida(f'O modelo {retrato["modelo"]} do perfil "{chave}" não aceita resposta em JSON.')
+        retratos[etapa] = retrato
+    return retratos
+
+
+def apto_a_sigilo(retrato):
+    """Perfil com provedores sem retenção (ZDR) e que não treinam com os dados (sintese/docs/0007)."""
+    provider = retrato.get('provider') or {}
+    return provider.get('zdr') is True and provider.get('data_collection') == 'deny'
+
+
+def teto_de_sigilo(retratos):
+    """O maior nível de sigilo que a execução pode enviar: o configurado, se todos os perfis forem aptos; senão 0."""
+    if retratos and all(apto_a_sigilo(r) for r in retratos.values()):
+        return settings.SINTESE['SIGILO_MAXIMO_PROVEDOR']
+    return 0
+
+
+def fixar_perfis(execucao):
+    """Grava na execução o retrato dos perfis e o teto de sigilo que vale para ela (antes do retrato do processo)."""
+    retratos = retratos_dos_perfis()
+    execucao.perfis = retratos
+    execucao.teto_sigilo = teto_de_sigilo(retratos)
+    execucao.save(update_fields=['perfis', 'teto_sigilo'])
+    return execucao
+
+
+# --- orçamento ------------------------------------------------------------------------------------
+
+def origem(execucao, etapa):
+    return f'sintese:{execucao.pk}:{etapa}'
+
+
+def gasto_da_execucao(execucao):
+    return Geracao.objects.filter(origem__startswith=f'sintese:{execucao.pk}:').aggregate(
+        total=Sum('custo'))['total'] or Decimal(0)
+
+
+def gasto_do_mes(usuario, agora=None):
+    agora = timezone.localtime(agora or timezone.now())
+    inicio = agora.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    return Geracao.objects.filter(usuario=usuario, origem__startswith='sintese:', criado_em__gte=inicio).aggregate(
+        total=Sum('custo'))['total'] or Decimal(0)
+
+
+def estimar_custo(retrato, tokens_entrada):
+    """Estimativa para mais: a entrada estimada e o máximo de saída do perfil (ou o padrão do orçamento)."""
+    modelo = Modelo.objects.filter(identificador=retrato['modelo']).first()
+    saida = retrato.get('max_tokens') or settings.SINTESE['ORCAMENTO']['TOKENS_SAIDA_ESTIMADOS']
+    preco_entrada = (modelo.preco_entrada if modelo else None) or Decimal(0)
+    preco_saida = (modelo.preco_saida if modelo else None) or Decimal(0)
+    return preco_entrada * tokens_entrada + preco_saida * saida
+
+
+def verificar_orcamento(execucao, estimativa):
+    tetos = settings.SINTESE['ORCAMENTO']
+    if gasto_da_execucao(execucao) + estimativa > Decimal(tetos['POR_EXECUCAO_USD']):
+        raise OrcamentoEsgotado(f'A síntese passaria do teto de US$ {tetos["POR_EXECUCAO_USD"]} por execução.')
+    usuario = execucao.sintese.usuario
+    if gasto_do_mes(usuario) + estimativa > Decimal(tetos['POR_USUARIO_MES_USD']):
+        raise OrcamentoEsgotado(f'O teto mensal de US$ {tetos["POR_USUARIO_MES_USD"]} em sínteses foi atingido.')
+
+
+# --- chamada --------------------------------------------------------------------------------------
+
+def verificar_sigilo(execucao, retrato, niveis):
+    """Falha fechada: nível ausente, acima do teto da execução, ou conteúdo sigiloso para perfil não apto."""
+    for nivel in niveis:
+        if nivel is None or nivel > execucao.teto_sigilo:
+            raise EnvioBloqueado('Conteúdo acima do teto de sigilo desta execução: não enviado ao modelo.')
+        if nivel > 0 and not apto_a_sigilo(retrato):
+            raise EnvioBloqueado('Conteúdo sigiloso só vai a perfis com ZDR e sem coleta de dados.')
+
+
+def _sensiveis(execucao):
+    if not hasattr(execucao, '_sensiveis'):
+        execucao._sensiveis = fonte.dados_sensiveis(execucao.sintese.usuario, execucao.sintese.processo_id)
+    return execucao._sensiveis
+
+
+def _instrucao_de_formato(esquema):
+    """No modo json_object, o esquema vai numa mensagem do código (o prompt do perfil é só instrução)."""
+    return {'role': 'system', 'content': 'Responda somente com um objeto JSON que siga este JSON Schema:\n'
+                                         + json.dumps(esquemas.json_schema(esquema), ensure_ascii=False)}
+
+
+def chamar(execucao, etapa, mensagens, esquema, niveis_sigilo):
+    """Chama o modelo do perfil da etapa e devolve o Resultado validado contra `esquema` (um dataclass).
+
+    `mensagens`: as do usuário, em ordem (texto; o prompt do perfil vem do retrato). `niveis_sigilo`: os
+    níveis dos documentos cujo conteúdo vai nas mensagens.
+    """
+    retrato = (execucao.perfis or {}).get(etapa)
+    if not retrato:
+        raise ConfiguracaoInvalida(f'A execução não tem o perfil da etapa "{etapa}".')
+    verificar_sigilo(execucao, retrato, niveis_sigilo)
+    sensiveis = _sensiveis(execucao)
+    conversa = [{'role': 'user', 'content': minimizar(m, sensiveis)} for m in mensagens]
+    modo = modo_de_saida(retrato['modelo'])
+    if not modo:
+        raise ConfiguracaoInvalida(f'O modelo {retrato["modelo"]} não aceita resposta em JSON.')
+    if modo == 'json_object':
+        conversa = [_instrucao_de_formato(esquema), *conversa]
+    formato = esquemas.response_format(esquema, estrito=modo == 'json_schema')
+
+    geracoes = []
+    tentativas = 1 + settings.SINTESE['LLM']['NOVAS_TENTATIVAS_DE_ESQUEMA']
+    for tentativa in range(1, tentativas + 1):
+        entrada = sum(estimar_tokens(m['content']) for m in conversa) + estimar_tokens(retrato['prompt_sistema'])
+        verificar_orcamento(execucao, estimar_custo(retrato, entrada))
+        resposta = _completar(execucao, etapa, retrato, conversa, formato)
+        geracoes.append(resposta.geracao)
+        try:
+            return Resultado(dados=_interpretar(resposta, esquema), geracoes=geracoes)
+        except esquemas.SaidaInvalida as exc:
+            logger.info('execucao=%s etapa=%s: resposta fora do esquema na tentativa %d (%s)',
+                        execucao.pk, etapa, tentativa, exc)
+            if tentativa == tentativas:
+                raise ErroDeEsquema(f'O modelo não respondeu no formato esperado ({exc}).') from None
+            conversa = [*conversa, {'role': 'assistant', 'content': resposta.texto or ''},
+                        {'role': 'user', 'content': f'A resposta não segue o esquema: {exc}. Responda de novo, '
+                                                    'só com o JSON corrigido.'}]
+
+
+def _completar(execucao, etapa, retrato, conversa, formato):
+    try:
+        return servico.completar(retrato, conversa, usuario=execucao.sintese.usuario,
+                                 origem=origem(execucao, etapa), response_format=formato)
+    except servico.PerfilIndisponivel as exc:
+        raise ConfiguracaoInvalida(str(exc)) from None
+    except cliente.ErroOpenRouter as exc:
+        mensagem = str(exc).lower()
+        status = _status(exc.status)
+        if status == 404 or 'no endpoints' in mensagem or 'data policy' in mensagem:
+            raise ConfiguracaoInvalida(f'Nenhum provedor do modelo {retrato["modelo"]} atende à política de dados '
+                                       f'do perfil (ZDR, sem coleta). Escolha outro modelo. ({exc})') from None
+        if status is None or status in (408, 429) or status >= 500:
+            raise ErroTransitorio(str(exc)) from None
+        raise ErroLLM(str(exc)) from None
+
+
+def _status(valor):
+    """O status HTTP do erro como inteiro (o corpo do erro às vezes o traz como texto); None se não houver."""
+    try:
+        return int(valor)
+    except (TypeError, ValueError):
+        return None
+
+
+def _interpretar(resposta, esquema):
+    motivo = resposta.geracao.motivo_fim
+    if motivo == 'length':
+        raise esquemas.SaidaInvalida('a resposta foi cortada pelo limite de tokens')
+    texto = (resposta.texto or '').strip()
+    if not texto:
+        raise esquemas.SaidaInvalida('resposta vazia')
+    if texto.startswith('```'):  # alguns modelos cercam o JSON com ```json ... ```
+        texto = texto.strip('`').removeprefix('json').strip()
+    try:
+        dados = json.loads(texto)
+    except ValueError:
+        raise esquemas.SaidaInvalida('a resposta não é JSON válido') from None
+    return esquemas.validar(esquema, dados)

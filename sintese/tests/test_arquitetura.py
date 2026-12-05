@@ -16,7 +16,11 @@ RAIZ = Path(__file__).resolve().parent.parent  # sintese/
 PACOTE = 'sintese'
 IGNORADOS = {'tests', 'migrations'}
 
-MODULOS_COM_LLM = {'sintese.llm', 'sintese.mapeamento', 'sintese.vinculos', 'sintese.consolidacao', 'sintese.tasks'}
+MODULOS_COM_LLM = {
+    'sintese.llm', 'sintese.mapeamento', 'sintese.vinculos', 'sintese.consolidacao', 'sintese.tasks',
+    # Não é etapa do pipeline nem chama o modelo: só cria os perfis (llm.criar_perfis).
+    'sintese.management.commands.criar_perfis_sintese',
+}
 LEITURA_DO_SISTEMA = {'judicial', 'ingestao'}
 SO_FONTE = {'sintese.fonte'}
 SO_LLM = {'sintese.llm'}

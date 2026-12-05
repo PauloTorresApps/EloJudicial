@@ -289,6 +289,16 @@ SINTESE = {
         'AUTOS_MIN_PAGINAS': 100,
         'AUTOS_FRACAO_OCR': 0.5,
     },
+    # Tetos de custo (D4, decididos em 2026-12-05) e confirmação da estimativa antes de gerar (D5: sempre).
+    'ORCAMENTO': {
+        'POR_EXECUCAO_USD': os.environ.get('SINTESE_TETO_EXECUCAO_USD', '1.00'),
+        'POR_USUARIO_MES_USD': os.environ.get('SINTESE_TETO_MES_USD', '20.00'),
+        'CONFIRMAR_SEMPRE': True,
+        'TOKENS_SAIDA_ESTIMADOS': 8_000,  # para a estimativa, quando o perfil não define max_tokens
+    },
+    'LLM': {
+        'NOVAS_TENTATIVAS_DE_ESQUEMA': 2,  # resposta fora do esquema: tenta de novo, mostrando o erro ao modelo
+    },
 }
 
 # Logs: mensagens da integração (judicial) no console do container.
