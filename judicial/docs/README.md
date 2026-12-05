@@ -12,3 +12,6 @@ nem reescrita. Se mudar, uma nova decisão a substitui.
 | [0002](0002-avisos-urgentes.md) | Reconhecimento dos avisos urgentes (consulta com `tiposAviso=URG` antes da geral) | Aceita | 2026-12-01 |
 | [0003](0003-abertura-de-prazo.md) | Abertura de prazo pelo Painel (`consultarTeorComunicacao` do aviso ou de todo o processo, com confirmação) | Aceita | 2026-12-01 |
 | [0004](0004-validade-e-fila-de-sincronizacao.md) | Validade de uma hora da sincronização e fila dos processos dos avisos | Aceita | 2026-12-01 |
+| [0005](0005-tela-nao-espera-o-tribunal.md) | A tela do processo não espera o tribunal quando há dados guardados | Aceita | 2026-12-02 |
+| [0006](0006-ritmo-adaptativo-do-limitador.md) | Ritmo adaptativo do limitador | Aceita | 2026-12-02 |
+| [0007](0007-numero-oficial-do-evento-e-ordem-no-evento.md) | Número oficial do evento (`idMovimento`) e ordem dos documentos pelo ordinal do rótulo | Aceita | 2026-12-05 |

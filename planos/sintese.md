@@ -81,7 +81,7 @@
 | 5 | PDF | pypdf (texto) e pypdfium2 (imagem) | PyMuPDF / pdfplumber | **Sistema** | Licenças permissivas e já em uso. |
 | 6 | Cache e reaproveitamento | OCR reaproveitado por SHA-256 **só dentro do mesmo usuário** | Cache de extração por hash | **Sistema** | Compartilhar entre usuários quebraria a ADR `0009`. |
 | 7 | Número do evento | Posição por data, recalculada a cada consulta | Chave estável por identificador | **Número oficial do tribunal** | No eproc, `idMovimento` = `SeqEvento` (confirmado no código). Identidade continua sendo o `id_documento`; o número exibido passa a ser o oficial. Alteração em `judicial`, com ADR (S1.2). Só para lotes novos. |
-| 7b | Desempate dentro do evento | Ordem da resposta do tribunal | — | **Plano** | No eproc, o ordinal `SeqDocumento` vem no rótulo, depois da sigla. Desempata sem depender da ordem da resposta, **desde que a sigla seja separada corretamente**. |
+| 7b | Ordem dentro do evento | `dataHora` do upload, com a ordem da resposta no empate | — | **Plano** (decisão do responsável, 2026-12-05) | No eproc, o ordinal `SeqDocumento` vem no rótulo, depois da sigla, e é a ordem que o eproc exibe: ele **define** a sequência (não só desempata). Nos processos medidos, contradizia o `dataHora` em 9 eventos. ADR `judicial/0007`. |
 | 8 | Regra de ordem | `organizar_processo`, aplicada à resposta do MNI e aos modelos persistidos | Função pura reutilizável | **Sistema** | Já é reutilizada: `judicial/sincronizacao.py` remonta as dataclasses a partir do banco e a chama. O módulo usa esse caminho; não há função nova a extrair. |
 | 9 | Escopo | O usuário escolhe o que ingerir (toggles) | O processo inteiro | **Sistema**, com complemento | Baixar tudo gera carga no tribunal (ADR `0016`) e custo. O plano acrescenta o alerta de **decisões não ingeridas**. |
 | 10 | Acesso e revisores | Só o dono; 404 para os demais | Papéis e segregação de funções | **Sistema** | Não há equipe no modelo atual. |
@@ -226,7 +226,8 @@ Pelo menos 5 processos sincronizados, com lotes ingeridos **depois do S1.2** (nu
 
 **S1.2 Número oficial do evento e desempate pelo ordinal (altera `judicial`).** Mudar a regra **dentro de `organizar_processo`** (`judicial/mni/comum.py`), que já atende à resposta do MNI e aos modelos persistidos:
 - **número do evento = `int(idMovimento)`** quando todos os ids do processo forem inteiros (eproc); senão, a posição por data, como hoje;
-- **desempate dentro do evento** por `dataHora` → ordinal do rótulo (eproc) → ordem da resposta;
+- **ordem dentro do evento** pelo ordinal do rótulo (eproc); sem ordinal legível, `dataHora` → ordem da resposta (decisão de 2026-12-05: o ordinal prevalece sobre o `dataHora`);
+- com a numeração oficial, **o evento de um documento é o do seu `idMovimento`**, mesmo que eventos anteriores o citem;
 - **leitura do ordinal:** o rótulo é `sigla + SeqDocumento`, e a sigla pode terminar em dígito. Não usar "os dígitos finais". Escolher, para os documentos do evento, os cortes que deixam ordinais distintos e coerentes com o `dataHora`, e de preferência formando 1..N. Se houver mais de um corte possível ou nenhum, não usar o ordinal nesse evento (cai na ordem da resposta) e emitir o alerta de conferência. Se surgir uma lista de siglas do eproc, ela pode resolver os casos ambíguos (registrar em `dados/`).
 
 Alertas de conferência: id inteiro que não segue a ordem das datas; ordinal que contradiz o `dataHora`; ordinal ambíguo; lacuna na numeração oficial (indício de evento excluído ou sigiloso não visível para a credencial).
@@ -340,7 +341,7 @@ S0–S9, S10.2, S10.4 e S11 com sintéticos; **zero citações inexistentes**; f
 | **D4** | Teto de custo por execução e por usuário/mês | Aberta (C2). |
 | **D5** | Confirmação de custo sempre ou só acima de um valor | Aberta (C2). |
 | **D6** | Adotar beat? | Aberta. |
-| **D7** | Número e ordinal por sistema | **Eproc confirmado no código:** `idMovimento` = `SeqEvento`; rótulo = sigla + `SeqDocumento`. Falta: (a) PJe, e-SAJ e Projudi; (b) se `SeqDocumento` recomeça a cada evento e como numera os anexos; (c) se movimentos sigilosos invisíveis para a credencial aparecem como lacuna na numeração. |
+| **D7** | Número e ordinal por sistema | **Eproc confirmado no código e nos 39 processos do dev** (ADR `judicial/0007`): `idMovimento` = `SeqEvento`; rótulo = sigla + `SeqDocumento`, que recomeça em 1 a cada evento (1..N em todos os 1017 eventos). Falta: (a) PJe, e-SAJ e Projudi; (b) como numera os anexos (vinculados; nenhum nos processos medidos); (c) se movimentos sigilosos invisíveis para a credencial aparecem como lacuna na numeração. |
 | **D8** | Mídias (áudio e vídeo) | Aberta. Na amostra, 7 dos 9 documentos do evento 1 são áudios. Fora do escopo, a síntese declara "N áudios não analisados". |
 | **D9** | Prompts versionados no código × perfis editáveis | **Decidida (2026-12-04):** perfis editáveis (ADR `openrouter/0002`), com retrato por execução. |
 | **D10** | Numeração dos lotes já ingeridos | **Decidida (2026-12-04):** só lotes novos usam a numeração oficial; nenhum arquivo é renomeado. |

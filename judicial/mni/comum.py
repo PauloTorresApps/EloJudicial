@@ -357,7 +357,7 @@ class Documento:
     vinculados: list['Documento'] = field(default_factory=list)
     tipo_local: str = ''  # código do tipo de documento na tabela do tribunal
     evento: int | None = None  # número do evento (o vinculado herda o do principal; o repetido fica com o da juntada)
-    sequencia: int | None = None  # ordem no evento pela data e hora em que foi anexado (1 = mais antigo)
+    sequencia: int | None = None  # ordem no evento: o ordinal do rótulo no eproc, senão a data e hora (judicial/docs/0007)
     tipo_codigo: int | None = None  # codigoTipoDocumento (tabela nacional)
     encoding: str = ''
     hash: str = ''  # resumo do conteúdo calculado pelo tribunal (conteudo/hash, MNI 3.0)
@@ -380,7 +380,7 @@ class Movimento:
     data_hora: datetime | None
     descricao: str
     complementos: list[str] = field(default_factory=list)
-    numero: int = 0  # número do evento (1 = mais antigo)
+    numero: int = 0  # número do evento: o oficial (idMovimento) ou a posição por data (judicial/docs/0007)
     id: str = ''
     ids_documentos: list[str] = field(default_factory=list)
     documentos: list[Documento] = field(default_factory=list)
@@ -388,6 +388,8 @@ class Movimento:
     codigo_nacional: int | None = None
     codigo_local: int | None = None
     codigo_pai_nacional: int | None = None
+    sequencia_pelo_rotulo: bool = False  # a sequência dos documentos juntados nele veio do ordinal do rótulo
+    rotulos_proprios: bool = False  # algum documento juntado neste evento (não só citado) tem rótulo
 
     @property
     def total_documentos(self):
@@ -454,6 +456,7 @@ class Processo:
     assuntos: list[str] = field(default_factory=list)  # rótulos exibidos (ver assunto_lista)
     polos: list[Polo] = field(default_factory=list)
     movimentos: list[Movimento] = field(default_factory=list)
+    numeracao_oficial: bool = False  # eventos numerados pelo idMovimento do tribunal (judicial/docs/0007)
     parametros: list[tuple[str, str]] = field(default_factory=list)
     # Dados completos (gravados pela sincronização; ver judicial/docs/0001):
     assunto_lista: list[Assunto] = field(default_factory=list)
@@ -581,9 +584,17 @@ def falha_de_autenticacao(resultado) -> bool:
 
 
 def organizar_processo(processo: Processo, documentos: list[Documento]):
-    """Associa os documentos aos eventos e numera os eventos (1 = mais antigo), do mais recente ao mais antigo.
-    Cada documento (e seus vinculados) recebe o número do primeiro evento em que aparece e a
-    sequência dentro dele: 1 = o anexado primeiro (dataHora); no empate, a ordem da tabela.
+    """Associa os documentos aos eventos, numera os eventos e ordena os documentos dentro de cada um
+    (judicial/docs/0007). Os eventos ficam do mais recente ao mais antigo.
+
+    - Número do evento: o oficial, o idMovimento, quando ele numera os eventos (eproc: é o SeqEvento);
+      senão, a posição do movimento ordenado por data (1 = mais antigo).
+    - Evento de cada documento: com a numeração oficial, o do seu idMovimento (um documento pode ser
+      citado também por outros eventos, até anteriores); senão, o primeiro evento em que aparece. Os
+      vinculados herdam o do principal.
+    - Sequência no evento: o ordinal do rótulo (eproc: sigla + SeqDocumento, ex.: ANEXO2), quando os
+      rótulos do evento dão os números 1..N sem ambiguidade; senão, a data e hora em que foi anexado
+      (no empate, a ordem da tabela).
 
     Cada documento vai para o seu evento pelo id do movimento indicado no documento ou
     pelos ids de documentos indicados no evento (o MNI admite as duas formas).
@@ -602,21 +613,128 @@ def organizar_processo(processo: Processo, documentos: list[Documento]):
                 incluidos.add(id_doc)
         mov.documentos = docs
     processo.movimentos.sort(key=lambda mv: ordem_data(mv.data_hora))
+    processo.numeracao_oficial = numeracao_oficial(processo.movimentos)
+    if processo.numeracao_oficial:
+        for mv in processo.movimentos:
+            mv.numero = int(mv.id)
+        processo.movimentos.sort(key=lambda mv: mv.numero)
+    else:
+        for i, mv in enumerate(processo.movimentos, start=1):
+            mv.numero = i
+    if processo.numeracao_oficial:
+        numeros = {mv.numero for mv in processo.movimentos}
+        for d in documentos:
+            if d.id_movimento.isdigit() and int(d.id_movimento) in numeros:
+                d.evento = int(d.id_movimento)
     por_evento = {}  # {evento: {id(documento): documento}}, na ordem da tabela
-    for i, mv in enumerate(processo.movimentos, start=1):
-        mv.numero = i
+    for mv in processo.movimentos:
         pendentes = list(mv.documentos)
         for d in pendentes:  # a lista cresce com os vinculados durante o laço
+            d.evento = d.evento or mv.numero  # em ordem crescente: o primeiro evento é o da juntada
+            for v in d.vinculados:
+                v.evento = v.evento or d.evento
             pendentes.extend(d.vinculados)
-            d.evento = d.evento or i  # em ordem crescente: o primeiro evento é o da juntada
             por_evento.setdefault(d.evento, {})[id(d)] = d
-    for docs in por_evento.values():
-        # sorted é estável: no empate de data e hora, fica a ordem da tabela. Sem data, no fim.
-        ordenados = sorted(docs.values(), key=lambda d: (d.data_hora is None, ordem_data(d.data_hora)))
-        for n, d in enumerate(ordenados, start=1):
-            d.sequencia = n
-    processo.movimentos.sort(key=lambda mv: ordem_data(mv.data_hora), reverse=True)
+    eventos = {mv.numero: mv for mv in processo.movimentos}
+    for evento, docs in por_evento.items():
+        docs = list(docs.values())
+        ordinais = ordinais_dos_rotulos([d.rotulo for d in docs])
+        if ordinais:
+            for d, n in zip(docs, ordinais):
+                d.sequencia = n
+        else:
+            # sorted é estável: no empate de data e hora, fica a ordem da tabela. Sem data, no fim.
+            ordenados = sorted(docs, key=lambda d: (d.data_hora is None, ordem_data(d.data_hora)))
+            for n, d in enumerate(ordenados, start=1):
+                d.sequencia = n
+        if evento in eventos:
+            eventos[evento].sequencia_pelo_rotulo = bool(ordinais)
+            eventos[evento].rotulos_proprios = any(d.rotulo for d in docs)
+    processo.movimentos.sort(key=lambda mv: mv.numero, reverse=True)
     processo.documentos = documentos
+
+
+def numeracao_oficial(movimentos):
+    """O idMovimento numera os eventos? (eproc: é o SeqEvento, 1, 2, 3...)
+
+    Exige ids inteiros, distintos e a partir de 1, que não contradigam a ordem das datas, e com no
+    máximo tantas lacunas quanto eventos (eventos excluídos pelo tribunal ou sigilosos para a
+    credencial). Identificadores internos (por exemplo, ids grandes do banco do tribunal) não passam.
+    """
+    if not movimentos or not all(mv.id.isdigit() and mv.id[0] != '0' for mv in movimentos):
+        return False
+    ids = [int(mv.id) for mv in movimentos]
+    if len(set(ids)) != len(ids) or max(ids) > 2 * len(ids):
+        return False
+    por_numero = sorted((n, mv.data_hora) for n, mv in zip(ids, movimentos))
+    datas = [d for _, d in por_numero if d is not None]
+    return all(ordem_data(a) <= ordem_data(b) for a, b in zip(datas, datas[1:]))
+
+
+def ordinais_dos_rotulos(rotulos, limite=10_000):
+    """Os ordinais dos documentos de um evento a partir dos rótulos do eproc (sigla + SeqDocumento).
+
+    A sigla pode terminar em dígito (AUDIO_MP3 + 2 = AUDIO_MP32): o ordinal não é "os dígitos do fim",
+    mas o corte que faz os N rótulos do evento darem exatamente os números 1..N. Devolve a lista na
+    ordem dos rótulos, ou None se não houver um único corte assim (rótulo vazio, documento faltando,
+    vinculados numerados à parte, ambiguidade).
+    """
+    n = len(rotulos)
+    if not n:
+        return None
+    alvo = set(range(1, n + 1))
+    candidatos = []
+    for rotulo in rotulos:
+        opcoes = [int(rotulo[-k:]) for k in range(1, len(rotulo))
+                  if rotulo[-k:].isdigit() and rotulo[-k] != '0' and int(rotulo[-k:]) in alvo]
+        if not opcoes:
+            return None
+        candidatos.append(opcoes)
+    solucoes, passos = [], 0
+    ordem = sorted(range(n), key=lambda i: len(candidatos[i]))  # os sem escolha primeiro
+
+    def buscar(pos, usados, atual):
+        nonlocal passos
+        passos += 1
+        if len(solucoes) > 1 or passos > limite:
+            return
+        if pos == n:
+            solucoes.append(dict(atual))
+            return
+        i = ordem[pos]
+        for v in candidatos[i]:
+            if v not in usados:
+                usados.add(v)
+                atual[i] = v
+                buscar(pos + 1, usados, atual)
+                del atual[i]
+                usados.discard(v)
+
+    buscar(0, set(), {})
+    if len(solucoes) != 1 or passos > limite:
+        return None
+    return [solucoes[0][i] for i in range(n)]
+
+
+def conferir_numeracao(processo):
+    """Alertas de conferência da numeração, depois de organizar_processo: [(regra, mensagem)].
+
+    Sem nomes nem conteúdo de documentos: só números de evento.
+    """
+    alertas = []
+    if processo.numeracao_oficial:
+        numeros = sorted(mv.numero for mv in processo.movimentos)
+        if faltando := sorted(set(range(1, numeros[-1] + 1)) - set(numeros)):
+            alertas.append(('lacuna_na_numeracao', 'Eventos sem registro na numeração do tribunal (excluídos ou '
+                            'sigilosos para esta credencial): ' + ', '.join(map(str, faltando)) + '.'))
+    elif processo.movimentos and all(mv.id.isdigit() for mv in processo.movimentos):
+        alertas.append(('numeracao_nao_oficial', 'Os identificadores dos eventos não seguem a ordem das datas: '
+                        'a numeração exibida é a posição por data, não a do tribunal.'))
+    for mv in sorted(processo.movimentos, key=lambda mv: mv.numero):
+        if mv.rotulos_proprios and not mv.sequencia_pelo_rotulo:
+            alertas.append(('ordinal_ambiguo', f'Evento {mv.numero}: a ordem dos documentos não pôde ser lida dos '
+                            'rótulos; ficou a data e hora em que foram anexados.'))
+    return alertas
 
 
 # --- leitura de XML/SOAP (independente da versão) ---------------------------------------------

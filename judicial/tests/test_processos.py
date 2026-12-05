@@ -183,6 +183,12 @@ class ClienteConsultarProcessoTests(TestCase):
 
     def test_movimentos_sem_data_nao_quebram_a_ordenacao(self):
         conteudo = RESPOSTA_PROCESSO.replace(b'dataHora="2025-06-01T09:00:00-03:00" ', b'')
+        # Com a numeração oficial (idMovimento), o evento sem data fica no seu número (judicial/docs/0007).
+        movs = mni.ClienteMNI300.interpretar_processo(conteudo).processo.movimentos
+        self.assertEqual([m.numero for m in movs], [3, 2, 1])
+        self.assertIsNone(movs[1].data_hora)
+        # Sem ela, pela posição por data: o sem data vai para o fim (o mais antigo).
+        conteudo = conteudo.replace(b'idMovimento="', b'idMovimento="m')
         movs = mni.ClienteMNI300.interpretar_processo(conteudo).processo.movimentos
         self.assertIsNone(movs[-1].data_hora)
 

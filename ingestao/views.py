@@ -106,7 +106,7 @@ def lote(request, pk):
         'lote': lote,
         'sistema': sistema,
         # Páginas por arquivo e quantas precisam de OCR, numa só consulta (um lote pode ter milhares de arquivos).
-        # Na ordem do processo: evento e, dentro dele, a sequência (data e hora em que foi anexado).
+        # Na ordem do processo: evento e, dentro dele, a sequência (judicial/docs/0007).
         'arquivos': lote.arquivos.annotate(
             total_paginas=Count('paginas'),
             paginas_ocr=Count('paginas', filter=Q(paginas__situacao__in=PaginaExtraida.PRECISAM_OCR)),

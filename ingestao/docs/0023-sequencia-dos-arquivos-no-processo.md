@@ -1,6 +1,6 @@
 # 0023. Sequência dos arquivos no processo
 
-- **Status:** Proposta
+- **Status:** Proposta; numeração parcialmente substituída por [judicial/0007](../../judicial/docs/0007-numero-oficial-do-evento-e-ordem-no-evento.md) (lotes novos)
 - **Data:** 2026-12-03
 - **Origem:** pedido do usuário
 - **Complementa:** [0010](0010-metadados-da-tabela-exibida.md)

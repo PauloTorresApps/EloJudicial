@@ -67,10 +67,11 @@ class ArquivoIngerido(models.Model):
     nome = models.CharField('nome', max_length=255, blank=True)
     descricao = models.CharField('descrição', max_length=255, blank=True)
     tipo_local = models.CharField('tipo de documento (código local)', max_length=20, blank=True)
-    evento = models.PositiveIntegerField('evento', null=True, blank=True, help_text='Número do evento no processo (1 = mais antigo).')
+    evento = models.PositiveIntegerField('evento', null=True, blank=True, help_text='Número do evento no processo: o oficial do tribunal, quando houver (judicial/docs/0007).')
     sequencia = models.PositiveIntegerField(
         'sequência no evento', null=True, blank=True,
-        help_text='Ordem do documento no evento pela data e hora em que foi anexado (1 = mais antigo).',
+        help_text='Ordem do documento no evento: a do tribunal (ordinal do rótulo no eproc), senão a data e hora '
+                  'em que foi anexado (judicial/docs/0007).',
     )
     situacao = models.CharField('situação', max_length=20, choices=Situacao, default=Situacao.PENDENTE, db_index=True)
     mensagem = models.TextField('mensagem', blank=True)
