@@ -110,7 +110,12 @@ No admin, em **OpenRouter (modelos de IA)**:
    **Testar perfil**.
 
 No código: `from openrouter.servico import completar; completar('resumo', 'texto...').texto`.
-Decisões em [openrouter/docs](openrouter/docs/README.md).
+Decisões em [openrouter/docs](openrouter/docs/README.md). Os prompts ficam nos perfis, editáveis no
+admin ([0002](openrouter/docs/0002-perfis-editaveis-guardam-os-prompts.md)); conteúdo em segredo de
+justiça só vai a perfis com ZDR e "não treinam com os dados" ligados.
+
+A síntese cronológica de processos (app `sintese`, ainda não implementado) está planejada em
+[planos/sintese.md](planos/sintese.md).
 
 ## Produção
 

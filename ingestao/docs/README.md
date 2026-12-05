@@ -88,9 +88,12 @@ O que vem a seguir, em ordem:
      ([0017](0017-download-do-lote-numa-unica-requisicao.md));
    - extração em tarefas separadas do download, se lotes grandes ficarem lentos
      ([0017](0017-download-do-lote-numa-unica-requisicao.md)).
-7. **Agentes de IA:** fila `ia` separada, orquestração (`chain`/`chord`) e limite de taxa por
-   provedor, consumindo o texto das páginas já extraídas
-   ([0002](0002-execucao-em-segundo-plano-com-celery.md)).
+7. **Agentes de IA:** fila `ia` separada, consumindo o texto das páginas já extraídas
+   ([0002](0002-execucao-em-segundo-plano-com-celery.md)). Detalhado no
+   [plano da síntese de processos](../../planos/sintese.md): orquestração por contador no banco,
+   e não por `chord` (que exigiria o result backend, contrariando a
+   [0004](0004-estado-no-postgresql-mensagens-so-com-ids.md)); LLM pelo módulo `openrouter`
+   ([openrouter/docs](../../openrouter/docs/README.md)).
 
 Os detalhes de cada ponto ainda sem decisão estão na seção abaixo.
 
