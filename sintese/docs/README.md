@@ -62,3 +62,8 @@ As decisões de produto pendentes (D3 a D8) estão na seção 9 do
   com os descendentes. Citação não é marco: o eproc manda toda "Ciência" com os códigos de citação
   eletrônica (12287, 12288). Reabertura volta à fase inicial da classe; a classe ANPP começa em
   cumprimento; instrução separada da postulação. Escolhas do responsável.
+- **Regras de vínculo** (C3, 2026-12-05, `dados/regras_vinculo.toml`): quatro camadas (estrutural do eproc,
+  extração, regras processuais que só propõem, resíduo por LLM). A estrutural segue os "Refer. ao(s)
+  Evento(s)" dos complementos, atravessando intimações sem documento (até 3 saltos); no desenvolvimento,
+  958 referências e 1226 eventos citados, todos existentes e anteriores. Regex do PJe adiada até haver
+  processo do PJe para conferir (R3).

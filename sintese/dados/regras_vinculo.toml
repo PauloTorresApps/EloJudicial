@@ -1,0 +1,83 @@
+# Regras de vínculo entre peças (planos/sintese.md, S5).
+#
+# Validado pelo responsável no 🛑 C3 em 2026-12-05. Um vínculo liga uma peça (origem) a uma peça anterior
+# (destino), com o tipo da relação (esquemas.Relacao) e a confiança. As camadas vão da mais confiável para
+# a menos; um vínculo de camada mais confiável não é desfeito por uma camada abaixo.
+provisorio = false
+
+# --- Camada 1: estrutural (eproc) -----------------------------------------------------------------------
+# Complementos do evento que citam outro evento: "Refer.  ao Evento 12", "Refer. ao Evento: 13",
+# "Refer. Evento 117", "Refer.  ao Evento 23 e   ao Evento 24", "Refer. aos Eventos: 75 e 77",
+# "no dia 03/03/2026 - Refer. aos Eventos: 239, 240, ..., 258", "Refer. aos Eventos: 154 e 155 - Ciência
+# Tácita". Vistos em intimações (expedida e confirmada), ciências, respostas, petições, manifestações,
+# mandados devolvidos, decursos de prazo e audiências. "Refer." sozinho (70 no desenvolvimento) é o eproc
+# sem a referência preenchida: sem vínculo estrutural.
+[estrutural]
+confianca = "alta"
+# O trecho da referência: de "Refer." até " - " ou o fim do complemento, e precisa citar Evento(s).
+padrao_trecho = '(?i)\bRefer\.?\s*(?:aos?\s+)?Eventos?\s*:?\s*[^-]*'
+# Cada número de evento dentro do trecho.
+padrao_evento = '\d+'
+# Se o evento citado não tem documento (intimação, confirmação, audiência), segue o "Refer." dele até um
+# evento com documento, no máximo este número de saltos.
+max_saltos = 3
+# Tipo do vínculo estrutural: a estrutura só sabe que há ligação. Quando a extração (camada 2) traz uma
+# referência ao mesmo destino, o tipo da extração prevalece.
+relacao = "responde"
+# Mandado devolvido aponta para o mandado expedido: o documento devolvido cumpre o mandado.
+[[estrutural.relacao_por_movimento]]
+codigos_tpu = [106]   # Mandado devolvido (entregue, não entregue...)
+relacao = "cumpre"
+
+# --- Camada 2: extração (MAP) ---------------------------------------------------------------------------
+# As referências de ExtracaoPeca.referencias, só as que apontam para documento existente no índice da
+# execução e anterior à origem. O tipo vem da extração.
+[extracao]
+confianca = "media"
+
+# --- Camada 3: regras processuais (só propõem) ----------------------------------------------------------
+# Pelo tipo_de_ato da extração (esquemas.TipoDeAto). "ultimo" = o documento mais recente anterior à origem
+# com um dos tipos do destino. Vale só se a extração confirmar o mesmo destino; senão o destino vai como
+# candidato para a camada 4.
+[processual]
+confianca = "baixa"
+
+[[processual.regras]]
+origem = ["resposta"]
+destino = ["inicial"]
+relacao = "responde"
+
+[[processual.regras]]
+origem = ["contrarrazoes"]
+destino = ["recurso"]
+relacao = "responde"
+
+[[processual.regras]]
+origem = ["recurso"]
+destino = ["sentenca", "decisao", "acordao"]
+relacao = "recorre"
+
+[[processual.regras]]
+origem = ["sentenca"]
+destino = ["inicial"]
+relacao = "aprecia"
+
+# Decisão de recebimento da denúncia ou da queixa (movimento TPU 391, 393 ou 388 no mesmo evento).
+[[processual.regras]]
+origem = ["decisao"]
+codigos_tpu_do_evento = [391, 393, 388]
+destino = ["inicial"]
+relacao = "aprecia"
+
+# --- Camada 4: resíduo por LLM (perfil sintese-vincular) -----------------------------------------------
+# Só para peças não formais sem nenhum vínculo das camadas 1–3, com uma lista curta de candidatos
+# (os da camada 3 e as peças anteriores mais próximas). "indeterminado" é resposta válida e vira o alerta
+# vinculo_indeterminado.
+[residuo]
+confianca = "llm"
+max_candidatos = 8
+
+# --- Fora desta versão ----------------------------------------------------------------------------------
+# PJe: o plano prevê regex para as referências do PJe ("id. 12345"), mas não há processo do PJe para
+# conferir o formato (regra R3). Documentos formais (tipos_formais.toml) servem de elo na cadeia da
+# camada 1, mas não recebem vínculo próprio.
