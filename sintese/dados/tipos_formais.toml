@@ -15,4 +15,14 @@ descricoes = [
     "ATO ORDINATÓRIO",
     "MANDADO",
     "COMPROVANTES",
+    # Acrescentados pelo responsável em 2026-12-05 (C3), a partir das descrições do desenvolvimento:
+    "DOCUMENTO DE IDENTIFICAÇÃO",
+    "CERTIDÃO DE NASCIMENTO",
+    "COMPROVANTE DE RESIDÊNCIA",
+    "PROCURAÇÃO RÉU",
+    "SUBSTABELECIMENTO",
+    "COMPROVANTE DE DEPÓSITO",
+    "GUIAS DE RECOLHIMENTO/DEPÓSITOS/CUSTAS",
+    "MANDADO DE CITAÇÃO",
+    "LINK DE AUDIÊNCIA",
 ]

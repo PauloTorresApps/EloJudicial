@@ -117,18 +117,25 @@ def validar(cls, dados):
 
 
 # --- MAP: extração de uma peça (S4) ---------------------------------------------------------------
-# Provisório até o 🛑 C3 (regra R3): os valores dos enums são estrutura, não tabela jurídica validada.
+# Validados pelo responsável no 🛑 C3 (2026-12-05), para todas as competências (cível, família, fazenda,
+# infância, juizados, execução, criminal), não só as do desenvolvimento, que são quase todas penais.
 # Mudar um campo ou um valor é mudar a versão: as extrações antigas deixam de ser reaproveitadas.
 
-VERSAO_EXTRACAO_PECA = 1
+VERSAO_EXTRACAO_PECA = 2
 
-TipoDeAto = Literal['peticao', 'decisao', 'despacho', 'sentenca', 'acordao', 'certidao', 'termo_ou_ata',
-                    'manifestacao_ministerial', 'laudo_ou_parecer', 'documento_de_prova', 'comunicacao', 'outro']
-Autor = Literal['juizo', 'tribunal', 'ministerio_publico', 'defensoria', 'advocacia', 'serventia', 'policia',
-                'perito', 'terceiro', 'indeterminado']
-Resultado = Literal['deferido', 'indeferido', 'parcialmente_deferido', 'nao_se_aplica', 'indeterminado']
-Relacao = Literal['impugna', 'aprecia', 'cumpre', 'responde', 'complementa', 'menciona']
-TipoDeItem = Literal['pedido', 'determinacao', 'prazo']
+TipoDeAto = Literal['inicial', 'resposta', 'peticao', 'recurso', 'contrarrazoes', 'alegacoes_finais',
+                    'decisao', 'despacho', 'sentenca', 'acordao', 'acordo_ou_transacao', 'certidao',
+                    'termo_ou_ata', 'manifestacao_ministerial', 'laudo_ou_parecer', 'calculo',
+                    'documento_de_prova', 'peca_de_investigacao_ou_administrativa', 'comunicacao', 'outro']
+Autor = Literal['juizo', 'tribunal', 'ministerio_publico', 'defensoria', 'advocacia', 'advocacia_publica',
+                'parte_sem_advogado', 'serventia', 'auxiliar_da_justica', 'orgao_publico', 'terceiro',
+                'indeterminado']
+Resultado = Literal['deferido', 'indeferido', 'parcialmente_deferido',
+                    'procedente', 'improcedente', 'parcialmente_procedente',
+                    'provido', 'nao_provido', 'parcialmente_provido', 'nao_conhecido',
+                    'homologado', 'extinto_sem_merito', 'nao_se_aplica', 'indeterminado']
+Relacao = Literal['impugna', 'recorre', 'aprecia', 'cumpre', 'responde', 'complementa', 'menciona']
+TipoDeItem = Literal['pedido', 'determinacao', 'prazo', 'obrigacao_ou_condenacao']
 
 
 @dataclass
@@ -148,7 +155,7 @@ class Fato:
 
 @dataclass
 class Item:
-    """Pedido feito, determinação dada ou prazo fixado na peça."""
+    """Pedido feito, determinação dada, prazo fixado ou obrigação imposta (pagar, fazer, cumprir pena) na peça."""
     tipo: TipoDeItem
     descricao: str
     destinatario: str | None
@@ -166,7 +173,15 @@ class Referencia:
 
 @dataclass
 class ExtracaoPeca:
-    """Extração estruturada de uma peça (ou de um trecho dela) do processo."""
+    """Extração estruturada de uma peça (ou de um trecho dela) do processo. tipo_de_ato: inicial inclui
+    denúncia, queixa-crime, execução e reconvenção; resposta inclui contestação, impugnação, resposta à
+    acusação e defesa prévia; recurso inclui apelação, agravo, embargos de declaração e RESE;
+    acordo_ou_transacao inclui ANPP, transação penal e suspensão condicional; peca_de_investigacao_ou_administrativa
+    inclui inquérito, boletim de ocorrência, auto de prisão em flagrante e processo administrativo. autor:
+    auxiliar_da_justica é perito, contador, administrador judicial, conciliador ou oficial de justiça;
+    orgao_publico inclui polícia, conselho tutelar e INSS. resultado: deferido/indeferido para pedidos;
+    procedente/improcedente para o mérito (no penal, procedente é condenação e improcedente é absolvição);
+    provido/nao_provido/nao_conhecido para recursos; nao_se_aplica quando a peça não decide nada."""
     tipo_de_ato: TipoDeAto
     autor: Autor
     resumo: str

@@ -18,4 +18,8 @@ descricoes = ["ACÓRDÃO"]
 
 [naturezas.decisao]
 nivel = "aviso"
-descricoes = ["DECISÃO", "DECISÃO/DESPACHO", "IP - DECISÃO/DESPACHO"]
+# DESPACHO, TERMO DE AUDIÊNCIA, ACORDO DE NÃO-PERSECUÇÃO PENAL e ALVARÁ DE SOLTURA acrescentados pelo
+# responsável em 2026-12-05 (C3): a sentença penal costuma vir no termo de audiência; o acordo e o alvará
+# registram ou cumprem decisões.
+descricoes = ["DECISÃO", "DECISÃO/DESPACHO", "IP - DECISÃO/DESPACHO", "DESPACHO", "TERMO DE AUDIÊNCIA",
+              "ACORDO DE NÃO-PERSECUÇÃO PENAL", "ALVARÁ DE SOLTURA"]

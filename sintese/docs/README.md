@@ -29,17 +29,19 @@ As decisões de produto pendentes (D3 a D8) estão na seção 9 do
   movimentos (2119 de 2119 vazios no desenvolvimento), e informa sempre o dos documentos. A falha
   fechada da [0007](0007-teto-de-sigilo-com-zdr.md) vale para os documentos (sem nível, bloqueados);
   o movimento sem nível entra no índice, e só o com nível acima do teto aparece como "evento sigiloso".
-  A confirmar com o responsável.
+  Confirmado pelo responsável em 2026-12-05.
 - **Complementos dos eventos no índice** (S1.5): "Movimentado por:" e "Responsável:" (nomes de
   servidores, advogados e magistrados) ficam fora (`dados/indice.toml`), pela minimização do plano.
-  "Refer. ao Evento N" e prazos ficam: servem à vinculação (S5).
+  "Refer. ao Evento N" e prazos ficam: servem à vinculação (S5). Confirmado em 2026-12-05.
 - **Tabelas em TOML**, não YAML: o `tomllib` é da biblioteca padrão; o PyYAML seria dependência nova
-  ([ingestao/0012](../../ingestao/docs/0012-versoes-das-dependencias.md)).
+  ([ingestao/0012](../../ingestao/docs/0012-versoes-das-dependencias.md)). Confirmado em 2026-12-05.
 - **Tipos decisórios** (`dados/tipos_decisorios.toml`): provisórios até o C3, reconhecidos pela
   descrição do tipo informada pelo tribunal (no eproc, o `tipo_codigo` é o código local).
 - **Enums da extração** (S4, `esquemas.ExtracaoPeca`): tipos de ato, autores, resultados e relações
   entre peças são provisórios até o C3. Mudar um valor é subir `VERSAO_EXTRACAO_PECA`; as extrações
-  antigas deixam de ser reaproveitadas.
+  antigas deixam de ser reaproveitadas. Validados no C3 em 2026-12-05 (versão 2), para todas as
+  competências judiciais; o significado dos valores menos óbvios vai na descrição do esquema, não no
+  prompt do perfil.
 - **Falha parcial do MAP** (S4, `execucao.concluir_mapeamento`): peça decisória de nível "erro" na
   tabela de tipos decisórios (sentença, acórdão) sem análise derruba a execução; as demais viram o
   alerta `peca_nao_analisada` (aviso) e a execução segue. Também falha se nenhuma peça analisável foi
