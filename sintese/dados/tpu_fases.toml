@@ -1,0 +1,106 @@
+# Fases do processo (planos/sintese.md, S6) pela Tabela Processual Unificada (TPU) do CNJ.
+#
+# Validado pelo responsável no 🛑 C3 em 2026-12-05. Montado a partir da TPU oficial (download público do
+# PDPJ, data_versao 2025-09-11), para todas as competências; os processos do desenvolvimento (quase todos
+# penais) serviram só de conferência. Sem sentença nem recurso julgado no desenvolvimento: os marcos de
+# julgamento, recursal e cumprimento ainda não foram vistos em dados reais.
+#
+# Códigos: classes e movimentos da TPU. Um código vale também para todos os seus descendentes na árvore
+# da TPU (ex.: 193 Julgamento cobre procedência, improcedência, extinção, pronúncia...).
+# No eproc, o movimento chega como local; o código TPU é o `codigo_pai_nacional` (Movimento).
+provisorio = false
+versao_tpu = "2025-09-11"
+
+# Ordem de exibição e nome de cada fase.
+[fases]
+investigacao = "Investigação"
+cautelar = "Medida cautelar"
+postulacao = "Postulação"
+instrucao = "Instrução"
+julgamento = "Julgamento"
+recursal = "Fase recursal"
+cumprimento = "Cumprimento e execução"
+encerramento = "Encerramento"
+
+# Fase em que o processo começa, pela classe. Classe fora das listas: postulacao.
+[fase_inicial]
+investigacao = [
+    269,    # Medidas Preparatórias (criminal)
+    277,    # Procedimentos Investigatórios (inquérito, PIC-MP, APF, termo circunstanciado...)
+    1460,   # Procedimentos Investigatórios (infracional)
+]
+cautelar = [
+    175,    # Processo Cautelar (cível)
+    308,    # Medidas Cautelares (criminal: quebra de sigilo, busca e apreensão, protetivas...)
+    1436,   # Processos Cautelares (infância cível)
+    12071,  # Procedimentos Cautelares (infracional)
+    12133,  # Tutela Provisória de Urgência e de Evidência (antecedente)
+    15309,  # Medidas Protetivas de Urgência (Lei Maria da Penha) - Cível
+]
+recursal = [
+    197,    # Recursos (cível e trabalho)
+    412,    # Recursos (criminal)
+    11547,  # Recursos Eleitorais
+]
+cumprimento = [
+    150,    # Procedimento de Liquidação
+    155,    # Procedimento de Cumprimento de Sentença/Decisão
+    158,    # Processo de Execução (título extrajudicial, execução fiscal...)
+    385,    # Execução Penal e de Medidas Alternativas
+    1430,   # Processo de Execução (infância cível)
+    1465,   # Execução de Medidas Socioeducativas
+    14678,  # Acordo de Não Persecução Penal (homologação e acompanhamento do acordo)
+]
+
+# Movimentos que abrem uma fase. Um marco da fase atual não abre outra (ex.: dois despachos de
+# saneamento); um marco de fase anterior abre um novo ciclo (ex.: nova instrução depois de sentença
+# anulada). Os demais movimentos (intimação, conclusão, juntada, remessa...) ficam na fase corrente.
+[marcos]
+postulacao = [
+    391,    # Recebimento da denúncia
+    393,    # Recebimento da queixa
+    388,    # Recebimento do aditamento da denúncia
+    12035,  # Recebimento da representação por ato infracional
+]
+# Citação (12284) fica de fora: o eproc envia toda "Ciência" com os códigos de citação eletrônica
+# (12287 Expedida/Certificada, 12288 Confirmada), e isso abriria a postulação no meio da execução.
+instrucao = [
+    12387,  # Decisão de saneamento e organização
+    12743,  # Audiência de interrogatório
+    12749,  # Audiência de instrução
+    12750,  # Audiência de instrução e julgamento
+    15188,  # Audiência de depoimento especial
+    14901,  # Perícia
+]
+julgamento = [
+    193,    # Julgamento (com e sem resolução de mérito; na fase recursal, conta como julgamento do recurso)
+]
+recursal = [
+    1060,   # Recebimento de recurso
+    15695,  # Remessa para admissibilidade recursal
+    206,    # Admissão (de recurso)
+    207,    # Não-admissão (de recurso)
+]
+cumprimento = [
+    11384,  # Liquidação iniciada
+    11385,  # Execução/Cumprimento de sentença iniciado
+    11003,  # Início do cumprimento da transação penal
+    12276,  # Cumprimento da pena
+]
+encerramento = [
+    848,    # Trânsito em julgado
+    22,     # Baixa definitiva
+    246,    # Arquivamento definitivo
+]
+# Reabrem o processo na fase inicial da classe (novo ciclo dela), não na fase anterior ao encerramento:
+# um inquérito reativado depois de um recurso volta à investigação, não à fase recursal.
+reabertura = [
+    849,    # Reativação
+    893,    # Desarquivamento
+]
+
+# Sem código TPU no movimento (outros tribunais): a fase sai do tipo do documento juntado no evento.
+[fallback_documento]
+julgamento = ["SENTENÇA"]
+recursal = ["ACÓRDÃO", "RAZÕES DE APELAÇÃO", "CONTRARRAZÕES"]
+postulacao = ["DENUNCIA", "DENÚNCIA", "PETIÇÃO INICIAL"]

@@ -55,3 +55,10 @@ As decisões de produto pendentes (D3 a D8) estão na seção 9 do
   execução.
 - **Extracao só guarda as válidas** (S4): as falhas ficam em `MapeamentoUnidade` (por execução), para
   não bloquearem pela restrição de unicidade uma nova tentativa numa próxima execução.
+- **Fases pela TPU** (C3, 2026-12-05, `dados/tpu_fases.toml`): o plano previa `Movimento.codigo_nacional`,
+  mas o eproc do TJTO manda todo movimento como local (0 de 2119 com código nacional no desenvolvimento);
+  o código TPU vem em `codigo_pai_nacional` (2119 de 2119). A S6 usa o nacional quando houver e, senão, o
+  pai nacional; a árvore da TPU (download público do PDPJ) entra no repositório para os códigos valerem
+  com os descendentes. Citação não é marco: o eproc manda toda "Ciência" com os códigos de citação
+  eletrônica (12287, 12288). Reabertura volta à fase inicial da classe; a classe ANPP começa em
+  cumprimento; instrução separada da postulação. Escolhas do responsável.

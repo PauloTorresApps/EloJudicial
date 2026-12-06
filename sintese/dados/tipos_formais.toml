@@ -1,12 +1,12 @@
 # Tipos de documento formais (planos/sintese.md, S2): não vão à LLM; entram só no índice do processo.
 #
 # PROVISÓRIO (regra R3 do plano): escolhidos pelo responsável em 2026-12-05 entre os tipos mais comuns
-# dos processos do eproc do TJTO no desenvolvimento. Validar no checkpoint C3. CERTIDÃO ficou de fora de
+# dos processos do eproc do TJTO no desenvolvimento. Validado no C3 em 2026-12-05. CERTIDÃO ficou de fora de
 # propósito: algumas importam (trânsito em julgado, decurso de prazo).
 #
 # Comparação pela descrição do tipo informada pelo tribunal, em maiúsculas, sem espaços nas pontas.
 # Documentos pessoais também por minimização: documentos de identificação nunca vão ao provedor.
-provisorio = true
+provisorio = false
 descricoes = [
     "CIÊNCIA",
     "INTIMAÇÃO",
