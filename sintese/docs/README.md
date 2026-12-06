@@ -42,10 +42,12 @@ As decisões de produto pendentes (D3 a D8) estão na seção 9 do
   antigas deixam de ser reaproveitadas. Validados no C3 em 2026-12-05 (versão 2), para todas as
   competências judiciais; o significado dos valores menos óbvios vai na descrição do esquema, não no
   prompt do perfil.
-- **Falha parcial do MAP** (S4, `execucao.concluir_mapeamento`): peça decisória de nível "erro" na
-  tabela de tipos decisórios (sentença, acórdão) sem análise derruba a execução; as demais viram o
+- **Falha parcial do MAP** (S4, `execucao.concluir_mapeamento`): peça de natureza bloqueante
+  (`dados/naturezas_bloqueantes.toml`: sentença, acórdão) sem análise derruba a execução; as demais viram o
   alerta `peca_nao_analisada` (aviso) e a execução segue. Também falha se nenhuma peça analisável foi
-  analisada. Provisório até o C3.
+  analisada. Validado no C3 (2026-12-05), que estendeu o bloqueio à preparação: sentença ou acórdão não
+  ingerido, acima do teto de sigilo ou sem texto leva a execução a FALHOU já em `preparar`, com o alerta
+  `peca_essencial_indisponivel` (erro). Não adotado: bloquear também pelo ramo 193 (Julgamento) da TPU.
 - **Escalonamento do MAP** (S4): quando o `sintese-mapear` esgota as novas tentativas de esquema, a
   unidade é tentada uma vez no perfil opcional `sintese-mapear-reforco` (mesmas instruções, outro
   modelo), se ele existir. Não por identificador de modelo: o plano proíbe pedir à LLM fora de perfil.

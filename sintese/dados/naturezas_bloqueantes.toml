@@ -1,0 +1,13 @@
+# Naturezas de ato que bloqueiam a síntese (planos/sintese.md, S4 e S5).
+#
+# Validado pelo responsável no 🛑 C3 em 2026-12-05. Um documento destas naturezas (tipos_decisorios.toml)
+# que fique sem análise impede a síntese: sem ele, ela contaria o processo errado (ex.: "aguarda
+# julgamento" num processo já julgado). Vale para os três motivos: não ingerido, acima do teto de sigilo
+# (a síntese exigiria enviar um documento sigiloso ao provedor) e análise que falhou ou ficou sem texto.
+# As demais naturezas decisórias (decisão, despacho, termo de audiência, ANPP, alvará) só geram aviso, e
+# a lacuna aparece na síntese.
+#
+# Não adotado (2026-12-05): bloquear também todo documento de evento do ramo 193 (Julgamento) da TPU,
+# qualquer que seja o tipo do documento.
+provisorio = false
+naturezas = ["sentenca", "acordao"]

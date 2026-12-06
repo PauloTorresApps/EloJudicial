@@ -10,8 +10,8 @@ from django.db import transaction
 from django.db.models import F
 
 from . import fonte, indice, ordem, unidades
-from .models import Alerta, Execucao, MapeamentoUnidade, TransicaoExecucao, UnidadeAnalise
-from .tabelas import natureza_do_documento
+from .models import Alerta, DocumentoAnalisado, Execucao, MapeamentoUnidade, TransicaoExecucao, UnidadeAnalise
+from .tabelas import natureza_bloqueante
 
 Estado = Execucao.Estado
 
@@ -41,16 +41,44 @@ def preparar(execucao):
     """Retrato, alertas, índice e unidades da execução (S1.3–S2): só metadados e banco, sem LLM.
 
     O teto de sigilo da execução (execucao.teto_sigilo) é definido por quem a cria, a partir do perfil
-    (sintese/docs/0007); sem perfil com ZDR + deny, é 0.
+    (sintese/docs/0007); sem perfil com ZDR + deny, é 0. Peça de natureza bloqueante (sentença, acórdão) que
+    não virou unidade de análise (não ingerida, acima do teto, sem texto) leva a execução a FALHOU.
     """
     dados = fonte.ler(execucao.sintese.usuario, execucao.sintese.processo_id)
     ordem.montar_retrato(execucao, dados)
     unidades.montar_unidades(execucao)
     texto = indice.montar_indice(dados, list(execucao.documentos.all()), execucao.teto_sigilo)
-    Execucao.objects.filter(pk=execucao.pk).update(
-        indice=texto, indice_sha256=indice.hash_do_indice(texto), estado=Execucao.Estado.PREPARADA)
+    Execucao.objects.filter(pk=execucao.pk).update(indice=texto, indice_sha256=indice.hash_do_indice(texto))
+    faltando = _bloqueantes_sem_unidade(execucao)
+    with transaction.atomic():
+        execucao = _travar(execucao.pk)
+        if execucao.estado == Estado.PREPARANDO:
+            if faltando:
+                Alerta.objects.bulk_create(
+                    Alerta(execucao=execucao, regra='peca_essencial_indisponivel', nivel=Alerta.Nivel.ERRO,
+                           documentos=[d.id_documento], mensagem=_motivo_indisponivel(d)) for d in faltando)
+                _transicionar(execucao, Estado.PREPARANDO, Estado.FALHOU,
+                              motivo=f'{len(faltando)} peça(s) decisória(s) essencial(is) indisponível(is): '
+                                     + '; '.join(_motivo_indisponivel(d) for d in faltando))
+            else:
+                _transicionar(execucao, Estado.PREPARANDO, Estado.PREPARADA)
     execucao.refresh_from_db()
     return execucao
+
+
+def _bloqueantes_sem_unidade(execucao):
+    return [d for d in execucao.documentos.order_by('chave_ordem')
+            if natureza_bloqueante(d.natureza) and not d.unidades.exists()]
+
+
+def _motivo_indisponivel(documento):
+    Situacao = DocumentoAnalisado.Situacao
+    por_situacao = {
+        Situacao.BLOQUEADO: 'acima do teto de sigilo; a síntese exigiria enviar um documento sigiloso ao modelo de IA',
+        Situacao.NAO_INGERIDO: 'não ingerida; ingira o documento e gere a síntese de novo',
+    }
+    motivo = por_situacao.get(documento.situacao, 'sem texto extraído')
+    return f'Evento {documento.numero_exibido} ({documento.descricao or "tipo não informado"}): {motivo}'
 
 
 # --- transições -----------------------------------------------------------------------------------
@@ -110,9 +138,9 @@ def registrar_mapeamento(unidade, situacao, extracao=None, motivo=''):
 
 
 def concluir_mapeamento(execucao):
-    """Política de falha parcial por natureza do ato (provisória até o 🛑 C3, regra R3).
+    """Política de falha parcial por natureza do ato (validada no 🛑 C3).
 
-    Peça decisória de nível "erro" na tabela de tipos decisórios (sentença, acórdão) que não foi analisada
+    Peça de natureza bloqueante (sintese/dados/naturezas_bloqueantes.toml: sentença, acórdão) não analisada
     derruba a execução: a síntese sem ela seria enganosa. As demais viram alerta e a execução segue. Se
     nenhuma peça analisável foi analisada, também falha.
     """
@@ -125,8 +153,7 @@ def concluir_mapeamento(execucao):
     for m in sem_analise:
         por_documento.setdefault(m.unidade.documento, []).append(m)
     for documento, lista in por_documento.items():
-        nivel = natureza_do_documento(documento.descricao)[1]
-        critica = nivel == Alerta.Nivel.ERRO
+        critica = natureza_bloqueante(documento.natureza)
         criticas += critica
         trechos = '' if documento.unidades.count() == 1 else f' ({len(lista)} de {documento.unidades.count()} trechos)'
         alertas.append(Alerta(

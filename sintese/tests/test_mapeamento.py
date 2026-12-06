@@ -66,7 +66,8 @@ class Fluxo(BaseMap):
         self.assertEqual((e.estado, e.unidades_restantes), (Estado.MAPEADA, 0))
         self.assertEqual(self.situacoes(e), [Situacao.EXTRAIDA, Situacao.EXTRAIDA])
         self.assertEqual(list(e.transicoes.values_list('de', 'para')),
-                         [(Estado.PREPARADA, Estado.MAPEANDO), (Estado.MAPEANDO, Estado.MAPEADA)])
+                         [(Estado.PREPARANDO, Estado.PREPARADA), (Estado.PREPARADA, Estado.MAPEANDO),
+                          (Estado.MAPEANDO, Estado.MAPEADA)])
         ex = MapeamentoUnidade.objects.get(unidade__documento__id_documento=DECISAO).extracao
         self.assertEqual(ex.resultado['referencias'][0]['documento'], f'doc:{INICIAL}')
         self.assertEqual((ex.usuario, ex.versao_esquema, ex.geracao.origem), (self.ana, VERSAO_EXTRACAO_PECA,

@@ -100,3 +100,43 @@ class Unidades(BaseRetrato):
         e = self.preparar()
         self.assertEqual(self.alerta(e, 'bloco_nao_segmentado').documentos, [DECISAO])
         self.assertEqual(len(self.unidades(e)), 1)
+
+
+class NaturezasBloqueantes(Unidades):
+    """Sentença ou acórdão sem unidade de análise impede a síntese (sintese/dados/naturezas_bloqueantes.toml)."""
+
+    def sentenca(self, **campos):
+        self.processo.documentos.filter(id_documento=DECISAO).update(descricao='Sentença', **campos)
+
+    def test_decisao_nao_ingerida_so_avisa(self):
+        self.com_paginas(INICIAL, ('Petição.', 'com_texto', 'nativo'))
+        self.assertEqual(self.preparar(teto=2).estado, 'preparada')
+
+    def test_sentenca_nao_ingerida_bloqueia(self):
+        self.sentenca()
+        e = self.preparar(teto=2)
+        self.assertEqual(e.estado, 'falhou')
+        alerta = self.alerta(e, 'peca_essencial_indisponivel')
+        self.assertEqual((alerta.nivel, alerta.documentos), ('erro', [DECISAO]))
+        self.assertIn('não ingerida', alerta.mensagem)
+        self.assertIn('não ingerida', e.transicoes.get(para='falhou').motivo)
+
+    def test_sentenca_acima_do_teto_bloqueia(self):
+        self.sentenca(nivel_sigilo=2)
+        self.com_paginas(DECISAO, ('Julgo procedente.', 'com_texto', 'nativo'))
+        e = self.preparar(teto=1)
+        self.assertEqual(e.estado, 'falhou')
+        self.assertIn('acima do teto de sigilo', self.alerta(e, 'peca_essencial_indisponivel').mensagem)
+
+    def test_sentenca_sem_texto_bloqueia(self):
+        self.sentenca()
+        self.ingerir(self.ana, DECISAO, situacao='sem_texto', sha=self.hash_do_tribunal(DECISAO), evento=2,
+                     sequencia=1)
+        e = self.preparar(teto=2)
+        self.assertEqual(e.estado, 'falhou')
+        self.assertIn('sem texto', self.alerta(e, 'peca_essencial_indisponivel').mensagem)
+
+    def test_sentenca_com_texto_segue(self):
+        self.sentenca()
+        self.com_paginas(DECISAO, ('Julgo procedente.', 'com_texto', 'nativo'))
+        self.assertEqual(self.preparar(teto=2).estado, 'preparada')

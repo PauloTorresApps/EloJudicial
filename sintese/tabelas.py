@@ -1,7 +1,7 @@
 """Tabelas de domínio do módulo (sintese/dados/*.toml), lidas com o tomllib da biblioteca padrão.
 
-O conteúdo das tabelas é provisório até o checkpoint C3 do plano (regra R3): a estrutura fica no código,
-o conteúdo nos arquivos.
+A estrutura fica no código, o conteúdo nos arquivos; o conteúdo foi validado no checkpoint C3 do plano
+(regra R3) em 2026-12-05.
 """
 
 import functools
@@ -39,6 +39,11 @@ def complemento_omitido(complemento):
 def tipo_formal(descricao):
     """O documento é formal: não vai à LLM, só entra no índice (sintese/dados/tipos_formais.toml)."""
     return _normalizar(descricao) in {_normalizar(d) for d in _ler('tipos_formais')['descricoes']}
+
+
+def natureza_bloqueante(natureza):
+    """Documento desta natureza sem análise impede a síntese (sintese/dados/naturezas_bloqueantes.toml)."""
+    return bool(natureza) and natureza in _ler('naturezas_bloqueantes')['naturezas']
 
 
 def natureza_do_documento(descricao):
