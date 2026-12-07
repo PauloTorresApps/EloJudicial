@@ -37,6 +37,8 @@ class Execucao(models.Model):
         PREPARADA = 'preparada', 'Retrato e índice prontos'
         MAPEANDO = 'mapeando', 'Analisando as peças'
         MAPEADA = 'mapeada', 'Peças analisadas'
+        VINCULANDO = 'vinculando', 'Ligando as peças'
+        VINCULADA = 'vinculada', 'Peças ligadas'
         FALHOU = 'falhou', 'Falhou'
 
     sintese = models.ForeignKey(Sintese, on_delete=models.CASCADE, related_name='execucoes', verbose_name='síntese')
@@ -52,6 +54,10 @@ class Execucao(models.Model):
     unidades_restantes = models.PositiveIntegerField(
         'unidades por analisar', default=0,
         help_text='Contador do fan-in do MAP (sintese/docs/0002): a tarefa que o leva a zero avança a execução.',
+    )
+    pecas_por_vincular = models.PositiveIntegerField(
+        'peças por vincular', default=0,
+        help_text='Contador do fan-in do resíduo da vinculação (camada 4, pela LLM; sintese/docs/0002).',
     )
     indice = models.TextField('índice do processo', blank=True)
     indice_sha256 = models.CharField('SHA-256 do índice', max_length=64, blank=True)
@@ -250,3 +256,139 @@ class MapeamentoUnidade(Imutavel):
 
     def __str__(self):
         return f'Mapeamento da unidade #{self.unidade_id}'
+
+
+class MovimentoAnalisado(Imutavel):
+    """O retrato de um evento do processo numa execução, para a vinculação (S5) e as fases (S6).
+
+    Os complementos não são copiados (trazem nomes de servidores e magistrados): só os números dos eventos
+    que eles citam ("Refer. ao Evento 12"; sintese/dados/regras_vinculo.toml).
+    """
+
+    execucao = models.ForeignKey(Execucao, on_delete=models.CASCADE, related_name='movimentos', verbose_name='execução')
+    numero = models.PositiveIntegerField('evento')
+    id_movimento = models.CharField('movimento', max_length=50, blank=True)
+    data_hora = models.DateTimeField('data e hora', null=True, blank=True)
+    descricao = models.CharField('descrição', max_length=500, blank=True)
+    codigo_nacional = models.IntegerField('código nacional', null=True, blank=True)
+    codigo_pai_nacional = models.IntegerField('código nacional do pai', null=True, blank=True)
+    codigo_local = models.BigIntegerField('código local', null=True, blank=True)
+    nivel_sigilo = models.PositiveSmallIntegerField('nível de sigilo', null=True, blank=True)
+    eventos_referidos = models.JSONField('eventos referidos', default=list, blank=True)
+
+    class Meta:
+        verbose_name = 'movimento analisado'
+        verbose_name_plural = 'movimentos analisados'
+        ordering = ['numero']
+        constraints = [models.UniqueConstraint(fields=['execucao', 'numero'], name='movimento_analisado_unico')]
+
+    def __str__(self):
+        return f'Movimento analisado #{self.pk}'
+
+    @property
+    def codigo_tpu(self):
+        """O código da TPU: o nacional ou, no eproc (que o manda vazio), o nacional do pai."""
+        return self.codigo_nacional or self.codigo_pai_nacional
+
+
+class Vinculo(Imutavel):
+    """Uma peça (origem) ligada a uma peça anterior (destino), com a camada que achou a ligação (S5).
+
+    Um por (execução, origem, destino): quando duas camadas acham o mesmo par, fica a mais confiável, com
+    o tipo da relação vindo da extração (sintese/dados/regras_vinculo.toml).
+    """
+
+    class Camada(models.TextChoices):
+        ESTRUTURAL = 'estrutural', 'Referência do tribunal'
+        EXTRACAO = 'extracao', 'Análise da peça'
+        RESIDUO = 'residuo', 'Modelo de IA, entre candidatos'
+
+    class Confianca(models.TextChoices):
+        ALTA = 'alta', 'Alta'
+        MEDIA = 'media', 'Média'
+        BAIXA = 'baixa', 'Baixa'
+        LLM = 'llm', 'Modelo de IA'
+
+    execucao = models.ForeignKey(Execucao, on_delete=models.CASCADE, related_name='vinculos', verbose_name='execução')
+    origem = models.ForeignKey(DocumentoAnalisado, on_delete=models.CASCADE, related_name='vinculos_de_saida',
+                               verbose_name='origem')
+    destino = models.ForeignKey(DocumentoAnalisado, on_delete=models.CASCADE, related_name='vinculos_de_entrada',
+                                verbose_name='destino')
+    relacao = models.CharField('relação', max_length=20)
+    camada = models.CharField('camada', max_length=20, choices=Camada)
+    confianca = models.CharField('confiança', max_length=10, choices=Confianca)
+    evidencia = models.CharField('evidência', max_length=500, blank=True)
+    trecho = models.JSONField('trecho da peça', null=True, blank=True, help_text='{"pagina": N, "texto": "..."}')
+    geracao = models.ForeignKey('openrouter.Geracao', on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name='+', verbose_name='geração')
+
+    class Meta:
+        verbose_name = 'vínculo'
+        verbose_name_plural = 'vínculos'
+        ordering = ['origem__chave_ordem', 'destino__chave_ordem']
+        constraints = [
+            models.UniqueConstraint(fields=['execucao', 'origem', 'destino'], name='vinculo_unico'),
+            models.CheckConstraint(condition=~models.Q(origem=models.F('destino')), name='vinculo_nao_reflexivo'),
+        ]
+
+    def __str__(self):
+        return f'Vínculo #{self.pk}'
+
+
+class ResiduoVinculo(Imutavel):
+    """O desfecho da camada 4 (LLM entre candidatos) para uma peça sem vínculo das camadas 1–3.
+
+    Criado uma vez, ao fim (o que move o contador pecas_por_vincular); o vínculo achado fica em Vinculo.
+    """
+
+    class Situacao(models.TextChoices):
+        VINCULADA = 'vinculada', 'Vinculada'
+        SEM_VINCULO = 'sem_vinculo', 'Não se refere a peça anterior'
+        INDETERMINADA = 'indeterminada', 'Indeterminada'
+        BLOQUEADA = 'bloqueada', 'Bloqueada por sigilo'
+        FALHOU = 'falhou', 'Falhou'
+
+    execucao = models.ForeignKey(Execucao, on_delete=models.CASCADE, related_name='residuos', verbose_name='execução')
+    documento = models.ForeignKey(DocumentoAnalisado, on_delete=models.CASCADE, related_name='+',
+                                  verbose_name='documento')
+    situacao = models.CharField('situação', max_length=20, choices=Situacao)
+    candidatos = models.JSONField('candidatos (id_documento)', default=list, blank=True)
+    motivo = models.CharField('motivo', max_length=500, blank=True, help_text='Por que falhou (sem conteúdo do processo).')
+    criado_em = models.DateTimeField('em', auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'resíduo da vinculação'
+        verbose_name_plural = 'resíduos da vinculação'
+        constraints = [models.UniqueConstraint(fields=['execucao', 'documento'], name='residuo_vinculo_unico')]
+
+    def __str__(self):
+        return f'Resíduo da vinculação #{self.pk}'
+
+
+class StatusDecisao(Imutavel):
+    """A vigência de cada ato decisório ao fim do processo, pela varredura ordenada dos recursos (S5)."""
+
+    class Situacao(models.TextChoices):
+        VIGENTE = 'vigente', 'Vigente'
+        RECURSO_PENDENTE = 'recurso_pendente', 'Vigente, com recurso pendente'
+        MANTIDA = 'mantida', 'Mantida em recurso'
+        PARCIALMENTE_REFORMADA = 'parcialmente_reformada', 'Parcialmente reformada'
+        REFORMADA = 'reformada', 'Reformada'
+
+    execucao = models.ForeignKey(Execucao, on_delete=models.CASCADE, related_name='status_decisoes',
+                                 verbose_name='execução')
+    documento = models.ForeignKey(DocumentoAnalisado, on_delete=models.CASCADE, related_name='+',
+                                  verbose_name='decisão')
+    situacao = models.CharField('situação', max_length=30, choices=Situacao)
+    recurso = models.ForeignKey(DocumentoAnalisado, on_delete=models.CASCADE, null=True, blank=True,
+                                related_name='+', verbose_name='último recurso')
+    alterada_por = models.ForeignKey(DocumentoAnalisado, on_delete=models.CASCADE, null=True, blank=True,
+                                     related_name='+', verbose_name='julgamento que alterou')
+
+    class Meta:
+        verbose_name = 'vigência da decisão'
+        verbose_name_plural = 'vigência das decisões'
+        constraints = [models.UniqueConstraint(fields=['execucao', 'documento'], name='status_decisao_unico')]
+
+    def __str__(self):
+        return f'Vigência da decisão #{self.pk}'

@@ -1,0 +1,30 @@
+# Vigência das decisões pelos recursos (planos/sintese.md, S5).
+#
+# Escolhida pelo responsável em 2026-12-07: só pelo recurso. Revogação, reconsideração e embargos que
+# substituem a decisão ficam para a consolidação (S7). A varredura vai do documento mais antigo ao mais
+# recente, pelos vínculos já gravados (sintese/dados/regras_vinculo.toml):
+#   recurso R --recorre--> decisão D   : D fica com recurso pendente
+#   julgamento J --aprecia--> R        : D fica como diz o resultado de J
+# O tipo de cada documento é o tipo_de_ato da extração (esquemas.TipoDeAto) ou, sem extração, a natureza
+# pela tabela de tipos decisórios.
+provisorio = false
+
+# Atos que têm vigência.
+decisorios = ["decisao", "sentenca", "acordao"]
+
+[recurso]
+tipos = ["recurso"]
+# "responde" é o tipo padrão do vínculo estrutural (Refer. ao Evento), quando a extração não disse outro.
+relacoes = ["recorre", "impugna", "responde"]
+
+[julgamento]
+tipos = ["decisao", "sentenca", "acordao"]
+relacoes = ["aprecia", "responde"]
+
+# Resultado do julgamento → situação da decisão recorrida. Resultado fora da lista (indeterminado, etc.)
+# não muda a situação: a decisão continua com recurso pendente.
+[julgamento.resultados]
+provido = "reformada"
+parcialmente_provido = "parcialmente_reformada"
+nao_provido = "mantida"
+nao_conhecido = "mantida"

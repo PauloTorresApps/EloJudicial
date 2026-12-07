@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from django.db import IntegrityError, transaction
 
 from . import esquemas, fonte, llm
+from .comum import identificador
 from .esquemas import VERSAO_EXTRACAO_PECA, ExtracaoPeca
 from .models import Extracao, MapeamentoUnidade
 from .unidades import montar_texto
@@ -27,7 +28,6 @@ Situacao = MapeamentoUnidade.Situacao
 
 _PAGINA = re.compile(r'^\[página (\d+)\]$', re.MULTILINE)
 _ESPACOS = re.compile(r'\s+')
-_PREFIXO = re.compile(r'^\[?doc:', re.IGNORECASE)
 MAX_PROBLEMAS = 10  # na mensagem de volta ao modelo
 
 
@@ -67,18 +67,14 @@ def mensagens(unidade, texto):
 
 # --- validação semântica --------------------------------------------------------------------------
 
-def _normalizar(texto):
+def normalizar(texto):
     return _ESPACOS.sub(' ', texto).strip().casefold()
 
 
 def paginas_do_texto(texto):
     """{número da página: texto normalizado}, pelos marcadores '[página N]' de montar_texto."""
     partes = _PAGINA.split(texto)
-    return {int(partes[i]): _normalizar(partes[i + 1]) for i in range(1, len(partes) - 1, 2)}
-
-
-def identificador(referencia):
-    return _PREFIXO.sub('', referencia.strip()).rstrip(']').strip()
+    return {int(partes[i]): normalizar(partes[i + 1]) for i in range(1, len(partes) - 1, 2)}
 
 
 def problemas(extracao, unidade, paginas):
@@ -91,7 +87,7 @@ def problemas(extracao, unidade, paginas):
         if trecho.pagina not in paginas:
             erros.append(f'{caminho}.pagina: a página {trecho.pagina} não está entre as enviadas '
                          f'({unidade.pagina_inicial} a {unidade.pagina_final})')
-        elif not _normalizar(trecho.texto) or _normalizar(trecho.texto) not in paginas[trecho.pagina]:
+        elif not normalizar(trecho.texto) or normalizar(trecho.texto) not in paginas[trecho.pagina]:
             erros.append(f'{caminho}.texto: não é cópia literal do texto da página {trecho.pagina}')
 
     for i, fato in enumerate(extracao.fatos):

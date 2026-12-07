@@ -96,6 +96,7 @@ class MovimentoDoProcesso:
     complementos: tuple[str, ...]
     codigo_nacional: int | None
     codigo_local: int | None
+    codigo_pai_nacional: int | None  # no eproc TJTO o código da TPU vem só aqui (o nacional vem vazio)
     nivel_sigilo: int | None
     ids_documentos: tuple[str, ...]  # documentos juntados ou citados no evento
 
@@ -166,7 +167,7 @@ def ler(usuario, processo_id):
         MovimentoDoProcesso(
             numero=mv.numero, id_movimento=mv.id, data_hora=mv.data_hora, descricao=mv.descricao,
             complementos=tuple(mv.complementos), codigo_nacional=mv.codigo_nacional, codigo_local=mv.codigo_local,
-            nivel_sigilo=mv.nivel_sigilo, ids_documentos=tuple(d.id for d in mv.documentos),
+            codigo_pai_nacional=mv.codigo_pai_nacional, nivel_sigilo=mv.nivel_sigilo, ids_documentos=tuple(d.id for d in mv.documentos),
         )
         for mv in sorted(p.movimentos, key=lambda mv: mv.numero)
     )

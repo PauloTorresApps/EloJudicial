@@ -5,6 +5,7 @@ A estrutura fica no código, o conteúdo nos arquivos; o conteúdo foi validado 
 """
 
 import functools
+import re
 import tomllib
 from pathlib import Path
 
@@ -49,3 +50,31 @@ def natureza_bloqueante(natureza):
 def natureza_do_documento(descricao):
     """('sentenca' | 'acordao' | 'decisao', nível do alerta) ou ('', '') se o tipo não é decisório."""
     return _naturezas().get(_normalizar(descricao), ('', ''))
+
+
+# --- vinculação e vigência (S5) -------------------------------------------------------------------
+
+def regras_vinculo():
+    """A tabela inteira (sintese/dados/regras_vinculo.toml); as camadas ficam em sintese.vinculos."""
+    return _ler('regras_vinculo')
+
+
+@functools.cache
+def _padroes_estruturais():
+    estrutural = regras_vinculo()['estrutural']
+    return re.compile(estrutural['padrao_trecho']), re.compile(estrutural['padrao_evento'])
+
+
+def eventos_referidos(complementos):
+    """Os números dos eventos citados nos complementos ("Refer. aos Eventos: 75 e 77"), em ordem e sem repetir."""
+    trecho, evento = _padroes_estruturais()
+    numeros = []
+    for complemento in complementos:
+        for achado in trecho.finditer(complemento or ''):
+            numeros.extend(int(n) for n in evento.findall(achado.group(0)) if int(n) not in numeros)
+    return numeros
+
+
+def vigencia():
+    """A regra da vigência das decisões pelos recursos (sintese/dados/vigencia.toml)."""
+    return _ler('vigencia')

@@ -1,0 +1,272 @@
+"""Vinculação e vigência (planos/sintese.md, S5), com o cliente do OpenRouter simulado: nada sai da máquina."""
+from datetime import timedelta
+from unittest import mock
+
+from django.test import SimpleTestCase
+
+from judicial.models import DocumentoProcesso, Movimento
+from sintese import execucao as fluxo
+from sintese import tasks
+from sintese.models import Alerta, Execucao, MovimentoAnalisado, ResiduoVinculo, StatusDecisao, Vinculo
+from sintese.tabelas import eventos_referidos
+from sintese.tests.test_fonte import DECISAO, INICIAL
+from sintese.tests.test_llm import resposta
+from sintese.tests.test_mapeamento import BaseMap
+
+Estado, Camada, Situacao = Execucao.Estado, Vinculo.Camada, StatusDecisao.Situacao
+TEXTO_PETICAO = 'Vem a defesa se manifestar sobre a decisão anterior.'
+
+
+def peca(tipo='peticao', referencias=(), resultado='nao_se_aplica', trecho=TEXTO_PETICAO, resumo='Resumo.'):
+    """A resposta do MAP; `referencias`: [(id_documento, relação)], com o trecho = `trecho`."""
+    return resposta({
+        'tipo_de_ato': tipo, 'autor': 'advocacia', 'resumo': resumo, 'resultado': resultado, 'fatos': [],
+        'itens': [], 'incertezas': [],
+        'referencias': [{'documento': f'doc:{d}', 'relacao': r, 'trecho': {'pagina': 1, 'texto': trecho}}
+                        for d, r in referencias]})
+
+
+def residuo(situacao='vinculado', documento=DECISAO, relacao='responde', trecho=TEXTO_PETICAO):
+    vinculado = situacao == 'vinculado'
+    return resposta({'situacao': situacao, 'documento': f'doc:{documento}' if vinculado else None,
+                     'relacao': relacao if vinculado else None,
+                     'trecho': {'pagina': 1, 'texto': trecho} if vinculado else None, 'justificativa': 'Porque.'})
+
+
+class Referencias(SimpleTestCase):
+    def test_formatos_do_eproc(self):
+        casos = {
+            'Refer.  ao Evento 12': [12],
+            'Refer. ao Evento: 13': [13],
+            'Refer. Evento 117': [117],
+            'Refer.  ao Evento 23 e   ao Evento 24': [23, 24],
+            'Refer. aos Eventos: 75 e 77': [75, 77],
+            'no dia 03/03/2026 - Refer. aos Eventos: 239, 240, 241': [239, 240, 241],
+            'Refer. aos Eventos: 154 e 155 - Ciência Tácita': [154, 155],
+            'Refer.': [],
+            'Prazo: 10 dias': [],
+        }
+        for complemento, esperado in casos.items():
+            with self.subTest(complemento=complemento):
+                self.assertEqual(eventos_referidos([complemento]), esperado)
+
+    def test_varios_complementos_sem_repetir(self):
+        self.assertEqual(eventos_referidos(['Refer. ao Evento 3', 'Refer. aos Eventos: 3 e 5']), [3, 5])
+
+
+class BaseVinculo(BaseMap):
+    encadear = True
+
+    def evento(self, numero, descricao=None, complementos=(), codigo_tpu=None, texto=None):
+        """Acrescenta o evento `numero` (depois dos dois do processo de exemplo), com um documento opcional."""
+        inicio = self.processo.movimentos.get(id_movimento='2').data_hora
+        Movimento.objects.create(processo=self.processo, id_movimento=str(numero), descricao=f'Evento {numero}',
+                                 complementos=list(complementos), codigo_pai_nacional=codigo_tpu,
+                                 data_hora=inicio + timedelta(days=numero))
+        if descricao is None:
+            return None
+        id_documento = f'd{numero}'
+        DocumentoProcesso.objects.create(processo=self.processo, id_documento=id_documento, id_movimento=str(numero),
+                                         rotulo='DOC1', descricao=descricao, nivel_sigilo=0)
+        if texto:
+            self.com_paginas(id_documento, texto)
+        return id_documento
+
+    def vinculos(self, e):
+        return [(v.origem.id_documento, v.destino.id_documento, v.relacao, v.camada)
+                for v in Vinculo.objects.filter(execucao=e).select_related('origem', 'destino')]
+
+    def status(self, e):
+        return {s.documento.id_documento: s.situacao for s in StatusDecisao.objects.filter(execucao=e)}
+
+
+class Estrutural(BaseVinculo):
+    def test_retrato_guarda_os_eventos_citados_e_o_codigo_tpu(self):
+        self.evento(3, complementos=['Refer. ao Evento 2', 'Refer. ao Evento 9'], codigo_tpu=106)
+        e, _ = self.gerar()
+        mv = MovimentoAnalisado.objects.get(execucao=e, numero=3)
+        self.assertEqual((mv.eventos_referidos, mv.codigo_tpu), ([2], 106))  # o 9 é posterior: ignorado
+
+    def test_refer_liga_a_peca_ao_evento_citado(self):
+        d3 = self.evento(3, 'PETIÇÃO', ['Refer. ao Evento 2'], texto=TEXTO_PETICAO)
+        e, simulado = self.gerar(peca())
+        self.assertEqual(e.estado, Estado.VINCULADA)
+        self.assertEqual(self.vinculos(e), [(d3, DECISAO, 'responde', Camada.ESTRUTURAL)])
+        v = Vinculo.objects.get(execucao=e)
+        self.assertEqual((v.confianca, v.evidencia, v.trecho), ('alta', 'Refer. ao evento 2', None))
+        self.assertEqual(simulado.call_count, 1)  # só o MAP: com vínculo, a peça não vai ao resíduo
+
+    def test_tipo_da_extracao_prevalece(self):
+        d3 = self.evento(3, 'PETIÇÃO', ['Refer. ao Evento 2'], texto=TEXTO_PETICAO)
+        e, _ = self.gerar(peca('recurso', [(DECISAO, 'recorre')]))
+        self.assertEqual(self.vinculos(e), [(d3, DECISAO, 'recorre', Camada.ESTRUTURAL)])
+        v = Vinculo.objects.get(execucao=e)
+        self.assertEqual(v.evidencia, 'Refer. ao evento 2; confirmada pela análise da peça; '
+                                      'regra processual: recurso recorre decisao')
+        self.assertEqual(v.trecho, {'pagina': 1, 'texto': TEXTO_PETICAO})
+
+    def test_cadeia_por_evento_sem_documento(self):
+        self.evento(3, complementos=['Refer. ao Evento 2'])  # intimação: evento sem documento
+        d4 = self.evento(4, 'PETIÇÃO', ['Refer. ao Evento 3'], texto=TEXTO_PETICAO)
+        e, _ = self.gerar(peca())
+        self.assertEqual(self.vinculos(e), [(d4, DECISAO, 'responde', Camada.ESTRUTURAL)])
+        self.assertEqual(Vinculo.objects.get(execucao=e).evidencia, 'Refer. ao evento 3, seguindo 1 referência(s)')
+
+    def test_cadeia_para_depois_do_limite_de_saltos(self):
+        for n in range(3, 7):  # 3 → 2, 4 → 3, 5 → 4, 6 → 5: do 6 até a decisão são 4 saltos
+            self.evento(n, complementos=[f'Refer. ao Evento {n - 1}'])
+        self.evento(7, 'PETIÇÃO', ['Refer. ao Evento 6'], texto=TEXTO_PETICAO)
+        e, _ = self.gerar(peca(), residuo('sem_vinculo'))
+        self.assertEqual(self.vinculos(e), [])
+
+    def test_documento_formal_nao_e_origem_mas_serve_de_elo(self):
+        self.evento(3, 'CIÊNCIA', ['Refer. ao Evento 2'], texto='Ciente.')
+        self.evento(4, 'INTIMAÇÃO', ['Refer. ao Evento 2'])
+        d5 = self.evento(5, 'PETIÇÃO', ['Refer. ao Evento 4'], texto=TEXTO_PETICAO)
+        e, _ = self.gerar(peca())
+        self.assertEqual(self.vinculos(e), [(d5, DECISAO, 'responde', Camada.ESTRUTURAL)])
+
+    def test_mandado_devolvido_cumpre_o_mandado(self):
+        d3 = self.evento(3, 'MANDADO')  # expedido: sem "Refer.", a cadeia termina nele
+        d4 = self.evento(4, 'CERTIDÃO', ['Refer. ao Evento 3'], codigo_tpu=106, texto='Certifico que intimei.')
+        e, _ = self.gerar(peca('certidao', trecho='Certifico que intimei.'))
+        self.assertEqual(self.vinculos(e), [(d4, d3, 'cumpre', Camada.ESTRUTURAL)])
+
+
+class Extracao(BaseVinculo):
+    def test_referencia_da_extracao(self):
+        self.com_paginas(INICIAL, 'Requer a liberdade do acusado.')
+        self.com_paginas(DECISAO, TEXTO_PETICAO)
+        e, _ = self.gerar(peca('inicial', trecho='Requer a liberdade do acusado.'),
+                          peca('decisao', [(INICIAL, 'aprecia')], 'deferido'))
+        self.assertEqual(self.vinculos(e), [(DECISAO, INICIAL, 'aprecia', Camada.EXTRACAO)])
+        v = Vinculo.objects.get(execucao=e)
+        self.assertEqual((v.confianca, v.evidencia), ('media', 'citada na peça'))
+
+
+class Residuo(BaseVinculo):
+    def test_peca_sem_vinculo_vai_ao_modelo_com_os_candidatos(self):
+        d3 = self.evento(3, 'PETIÇÃO', texto=TEXTO_PETICAO)
+        e, simulado = self.gerar(peca(), residuo())
+        self.assertEqual((e.estado, e.pecas_por_vincular), (Estado.VINCULADA, 0))
+        self.assertEqual(self.vinculos(e), [(d3, DECISAO, 'responde', Camada.RESIDUO)])
+        v = Vinculo.objects.get(execucao=e)
+        self.assertEqual((v.confianca, v.geracao.origem), ('llm', f'sintese:{e.pk}:vincular'))
+        r = ResiduoVinculo.objects.get(execucao=e)
+        self.assertEqual((r.situacao, r.candidatos), (ResiduoVinculo.Situacao.VINCULADA, [DECISAO, INICIAL]))
+        indice, texto, candidatos = [m['content'] for m in self.corpo(simulado, 1)['messages'][-3:]]
+        self.assertTrue(indice.startswith('ÍNDICE DO PROCESSO'))
+        self.assertIn(f'PEÇA EM ANÁLISE: evento 3.1 [doc:{d3}]', texto)
+        self.assertIn(f'[doc:{DECISAO}] evento 2.1', candidatos)
+
+    def test_resumo_do_candidato_analisado_vai_junto(self):
+        self.com_paginas(DECISAO, 'Recebo a denúncia.')
+        self.evento(3, 'PETIÇÃO', texto=TEXTO_PETICAO)
+        e, simulado = self.gerar(peca('decisao', resultado='deferido', trecho='Recebo a denúncia.',
+                                      resumo='Recebeu a denúncia.'), peca(), residuo('sem_vinculo'), residuo())
+        self.assertIn('Resumo: Recebeu a denúncia.', self.corpo(simulado, 3)['messages'][-1]['content'])
+
+    def test_indeterminado_vira_alerta(self):
+        d3 = self.evento(3, 'PETIÇÃO', texto=TEXTO_PETICAO)
+        e, _ = self.gerar(peca(), residuo('indeterminado'))
+        self.assertEqual((e.estado, self.vinculos(e)), (Estado.VINCULADA, []))
+        alerta = e.alertas.get(regra='vinculo_indeterminado')
+        self.assertEqual((alerta.nivel, alerta.documentos), (Alerta.Nivel.AVISO, [d3]))
+
+    def test_sem_vinculo_nao_gera_alerta(self):
+        self.evento(3, 'PETIÇÃO', texto=TEXTO_PETICAO)
+        e, _ = self.gerar(peca(), residuo('sem_vinculo'))
+        self.assertFalse(e.alertas.filter(regra='vinculo_indeterminado').exists())
+
+    def test_documento_fora_dos_candidatos_ou_trecho_inventado_pede_de_novo(self):
+        self.evento(3, 'PETIÇÃO', texto=TEXTO_PETICAO)
+        e, simulado = self.gerar(peca(), residuo(documento='inventado'), residuo(trecho='Texto que não está lá.'),
+                                 residuo())
+        self.assertEqual(simulado.call_count, 4)
+        erro = self.corpo(simulado, 3)['messages'][-1]['content']
+        self.assertIn('trecho.texto: não é cópia literal', erro)
+        self.assertEqual(Vinculo.objects.get(execucao=e).destino.id_documento, DECISAO)
+
+    def test_falha_do_modelo_nao_derruba_a_execucao(self):
+        d3 = self.evento(3, 'PETIÇÃO', texto=TEXTO_PETICAO)
+        e, _ = self.gerar(peca(), *[resposta('não é JSON')] * 3)
+        self.assertEqual(e.estado, Estado.VINCULADA)
+        alerta = e.alertas.get(regra='vinculo_indeterminado')
+        self.assertEqual((alerta.nivel, alerta.documentos), (Alerta.Nivel.INFO, [d3]))
+
+    def test_peca_sem_anteriores_nao_vai_ao_modelo(self):
+        self.com_paginas(INICIAL, 'Requer a liberdade do acusado.')
+        e, simulado = self.gerar(peca('inicial', trecho='Requer a liberdade do acusado.'))
+        self.assertEqual((e.estado, simulado.call_count), (Estado.VINCULADA, 1))
+
+    def test_regra_processual_poe_o_destino_primeiro_na_lista(self):
+        self.com_paginas(INICIAL, 'Requer a liberdade do acusado.')
+        self.evento(3, 'CERTIDÃO', texto='Certifico o decurso.')
+        d4 = self.evento(4, 'CONTESTAÇÃO', texto=TEXTO_PETICAO)
+        e, _ = self.gerar(peca('inicial', trecho='Requer a liberdade do acusado.'),
+                          peca('certidao', trecho='Certifico o decurso.'), peca('resposta'),
+                          residuo('sem_vinculo'), residuo())
+        candidatos = ResiduoVinculo.objects.get(execucao=e, documento__id_documento=d4).candidatos
+        self.assertEqual(candidatos, [INICIAL, 'd3', DECISAO])
+
+
+class FanIn(BaseVinculo):
+    def test_entrega_duplicada_conta_uma_vez(self):
+        self.evento(3, 'PETIÇÃO', texto=TEXTO_PETICAO)
+        self.evento(4, 'PETIÇÃO', texto=TEXTO_PETICAO)
+        with mock.patch.object(tasks.vincular_execucao, 'delay'):
+            e, _ = self.gerar(peca(), peca())
+        e.refresh_from_db()
+        self.assertEqual(e.estado, Estado.MAPEADA)
+        pendentes = fluxo.iniciar_vinculacao(e)
+        d3, d4 = (e.documentos.get(pk=pk) for pk in pendentes)
+        self.assertTrue(fluxo.registrar_residuo(d3, ResiduoVinculo.Situacao.SEM_VINCULO, pendentes[d3.pk]))
+        self.assertFalse(fluxo.registrar_residuo(d3, ResiduoVinculo.Situacao.SEM_VINCULO, pendentes[d3.pk]))
+        e.refresh_from_db()
+        self.assertEqual((e.pecas_por_vincular, e.estado), (1, Estado.VINCULANDO))
+        self.assertTrue(fluxo.registrar_residuo(d4, ResiduoVinculo.Situacao.SEM_VINCULO, pendentes[d4.pk]))
+        e.refresh_from_db()
+        self.assertEqual((e.pecas_por_vincular, e.estado), (0, Estado.VINCULADA))
+
+    def test_tarefa_de_execucao_que_nao_esta_mapeada(self):
+        e = fluxo.preparar(self.execucao())
+        tasks.vincular_execucao.delay(e.pk)
+        e.refresh_from_db()
+        self.assertEqual(e.estado, Estado.PREPARADA)
+
+
+class Vigencia(BaseVinculo):
+    def recurso_e_julgamento(self, resultado):
+        self.com_paginas(DECISAO, 'Condeno o réu.')
+        d3 = self.evento(3, 'APELAÇÃO', texto='Recorre da decisão.')
+        respostas = [peca('decisao', resultado='procedente', trecho='Condeno o réu.'),
+                     peca('recurso', [(DECISAO, 'recorre')], trecho='Recorre da decisão.')]
+        if resultado:
+            self.evento(4, 'ACÓRDÃO', texto='Dou provimento.')
+            respostas.append(peca('acordao', [(d3, 'aprecia')], resultado, trecho='Dou provimento.'))
+        respostas.append(residuo('sem_vinculo'))  # a decisão (antes dela só a inicial) vai ao resíduo
+        return self.gerar(*respostas)[0]
+
+    def test_recurso_provido_reforma(self):
+        e = self.recurso_e_julgamento('provido')
+        self.assertEqual(self.status(e), {DECISAO: Situacao.REFORMADA, 'd4': Situacao.VIGENTE})
+        s = StatusDecisao.objects.get(execucao=e, documento__id_documento=DECISAO)
+        self.assertEqual((s.recurso.id_documento, s.alterada_por.id_documento), ('d3', 'd4'))
+
+    def test_parcialmente_provido(self):
+        e = self.recurso_e_julgamento('parcialmente_provido')
+        self.assertEqual(self.status(e)[DECISAO], Situacao.PARCIALMENTE_REFORMADA)
+
+    def test_nao_provido_mantem(self):
+        e = self.recurso_e_julgamento('nao_provido')
+        self.assertEqual(self.status(e)[DECISAO], Situacao.MANTIDA)
+
+    def test_recurso_sem_julgamento_fica_pendente(self):
+        e = self.recurso_e_julgamento(None)
+        s = StatusDecisao.objects.get(execucao=e, documento__id_documento=DECISAO)
+        self.assertEqual((s.situacao, s.recurso.id_documento, s.alterada_por), (Situacao.RECURSO_PENDENTE, 'd3', None))
+
+    def test_decisao_nao_ingerida_tambem_tem_vigencia(self):
+        """Sem extração, o tipo vem da natureza pela tabela de tipos decisórios."""
+        e, _ = self.gerar()
+        self.assertEqual(self.status(e), {DECISAO: Situacao.VIGENTE})

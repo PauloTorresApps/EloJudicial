@@ -9,8 +9,9 @@ from django.conf import settings
 from django.db import transaction
 from django.db.models import F
 
-from . import fonte, indice, ordem, unidades
-from .models import Alerta, DocumentoAnalisado, Execucao, MapeamentoUnidade, TransicaoExecucao, UnidadeAnalise
+from . import fonte, indice, ordem, unidades, vigencia, vinculos
+from .models import (Alerta, DocumentoAnalisado, Execucao, MapeamentoUnidade, ResiduoVinculo, TransicaoExecucao,
+                     UnidadeAnalise)
 from .tabelas import natureza_bloqueante
 
 Estado = Execucao.Estado
@@ -170,3 +171,60 @@ def concluir_mapeamento(execucao):
         _transicionar(execucao, Estado.MAPEANDO, Estado.MAPEADA)
         return
     _transicionar(execucao, Estado.MAPEANDO, Estado.FALHOU, motivo=motivo)
+
+
+# --- vinculação e vigência: fan-in do resíduo (S5) ------------------------------------------------
+
+def iniciar_vinculacao(execucao):
+    """MAPEADA → VINCULANDO: grava os vínculos das camadas 1–3 (sintese.vinculos) e põe o contador no número
+    de peças que vão à camada 4. Devolve {documento.pk: [id_documento dos candidatos]}; sem nenhuma, conclui
+    na hora. Chame dentro de uma transação e enfileire em on_commit."""
+    with transaction.atomic():
+        execucao = _travar(execucao.pk)
+        _transicionar(execucao, Estado.MAPEADA, Estado.VINCULANDO)
+        pendentes = vinculos.vincular(execucao)
+        Execucao.objects.filter(pk=execucao.pk).update(pecas_por_vincular=len(pendentes))
+        if not pendentes:
+            concluir_vinculacao(execucao)
+    return pendentes
+
+
+def registrar_residuo(documento, situacao, candidatos, vinculo=None, motivo=''):
+    """Grava o desfecho da camada 4 para a peça (e o vínculo, se achado) e decrementa o contador; o último
+    conclui. Idempotente: a segunda entrega da mesma peça não conta de novo. Devolve True se contou."""
+    with transaction.atomic():
+        execucao = _travar(documento.execucao_id)
+        if execucao.estado != Estado.VINCULANDO:
+            return False
+        _, criado = ResiduoVinculo.objects.get_or_create(
+            execucao=execucao, documento=documento,
+            defaults={'situacao': situacao, 'candidatos': list(candidatos), 'motivo': motivo[:500]})
+        if not criado:
+            return False
+        if vinculo is not None:
+            vinculo.save()
+        Execucao.objects.filter(pk=execucao.pk).update(pecas_por_vincular=F('pecas_por_vincular') - 1)
+        execucao.refresh_from_db(fields=['pecas_por_vincular'])
+        if execucao.pecas_por_vincular == 0:
+            concluir_vinculacao(execucao)
+    return True
+
+
+def concluir_vinculacao(execucao):
+    """Vigência das decisões (sintese.vigencia), alertas das peças que a camada 4 não ligou, e VINCULADA.
+    A vinculação nunca derruba a execução: o que não foi ligado vira alerta."""
+    vigencia.aplicar(execucao)
+    Residuo = ResiduoVinculo.Situacao
+    alertas = []
+    for r in ResiduoVinculo.objects.filter(execucao=execucao).exclude(
+            situacao__in=(Residuo.VINCULADA, Residuo.SEM_VINCULO)).select_related('documento').order_by('documento__chave_ordem'):
+        d = r.documento
+        if r.situacao == Residuo.INDETERMINADA:
+            nivel, texto = Alerta.Nivel.AVISO, 'o modelo de IA não conseguiu dizer a que peça anterior ela se refere'
+        else:
+            nivel, texto = Alerta.Nivel.INFO, f'não foi possível procurar a peça a que ela se refere. {r.motivo}'.strip()
+        alertas.append(Alerta(execucao=execucao, regra='vinculo_indeterminado', nivel=nivel,
+                              documentos=[d.id_documento],
+                              mensagem=f'Evento {d.numero_exibido} ({d.descricao or "tipo não informado"}): {texto}'))
+    Alerta.objects.bulk_create(alertas)
+    _transicionar(execucao, Estado.VINCULANDO, Estado.VINCULADA)

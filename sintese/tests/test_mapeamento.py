@@ -30,6 +30,15 @@ DECIDE = resposta(extracao(referencias=[f'doc:{INICIAL}']))
 
 
 class BaseMap(BaseLLM):
+    encadear = False  # os testes do MAP param em MAPEADA; os da vinculação (test_vinculos) seguem adiante
+
+    def setUp(self):
+        super().setUp()
+        if not self.encadear:
+            p = mock.patch.object(tasks.vincular_execucao, 'delay')
+            self.vinculacao_enfileirada = p.start()
+            self.addCleanup(p.stop)
+
     def com_paginas(self, id_documento, *textos):
         documento = self.processo.documentos.get(id_documento=id_documento)
         arquivo = self.ingerir(self.ana, id_documento, sha=self.hash_do_tribunal(id_documento),

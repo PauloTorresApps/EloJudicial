@@ -1,5 +1,5 @@
 """Retrato do processo numa execução (planos/sintese.md, S1.3 e S1.4): um DocumentoAnalisado por documento,
-na ordem do processo, e os alertas de numeração, integridade, sigilo e cobertura.
+na ordem do processo, um MovimentoAnalisado por evento e os alertas de numeração, integridade, sigilo e cobertura.
 
 Determinístico (regra R1): a ordem vem dos metadados do tribunal (judicial/docs/0007), nunca da LLM.
 """
@@ -8,8 +8,8 @@ from django.db import transaction
 
 from . import fonte as _fonte
 from .comum import numero_exibido
-from .models import Alerta, DocumentoAnalisado
-from .tabelas import natureza_do_documento
+from .models import Alerta, DocumentoAnalisado, MovimentoAnalisado
+from .tabelas import eventos_referidos, natureza_do_documento
 
 Situacao = DocumentoAnalisado.Situacao
 Nivel = Alerta.Nivel
@@ -63,8 +63,19 @@ def montar_retrato(execucao, fonte):
                    for regra, mensagem in fonte.alertas_numeracao)
     alertas.extend(_documentos_excluidos(execucao, fonte))
 
+    movimentos = [
+        MovimentoAnalisado(
+            execucao=execucao, numero=mv.numero, id_movimento=mv.id_movimento, data_hora=mv.data_hora,
+            descricao=mv.descricao[:500], codigo_nacional=mv.codigo_nacional,
+            codigo_pai_nacional=mv.codigo_pai_nacional, codigo_local=mv.codigo_local, nivel_sigilo=mv.nivel_sigilo,
+            eventos_referidos=[n for n in eventos_referidos(mv.complementos) if n < mv.numero],
+        )
+        for mv in fonte.movimentos
+    ]
+
     with transaction.atomic():
         DocumentoAnalisado.objects.bulk_create(documentos)
+        MovimentoAnalisado.objects.bulk_create(movimentos)
         Alerta.objects.bulk_create(alertas)
 
 

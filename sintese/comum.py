@@ -6,6 +6,7 @@ uma restrição de unicidade: ele cria dentro de um atomic e, se outro worker cr
 """
 
 import math
+import re
 
 from django.db import models
 
@@ -51,3 +52,11 @@ CARACTERES_POR_TOKEN = 3
 def estimar_tokens(texto):
     """Estimativa conservadora (para mais) dos tokens de um texto, sem tokenizador."""
     return math.ceil(len(texto or '') / CARACTERES_POR_TOKEN)
+
+
+_PREFIXO_DOC = re.compile(r'^\[?doc:', re.IGNORECASE)
+
+
+def identificador(referencia):
+    """O id_documento de uma citação '[doc:<id>]', 'doc:<id>' ou '<id>' feita pela LLM."""
+    return _PREFIXO_DOC.sub('', referencia.strip()).rstrip(']').strip()

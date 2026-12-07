@@ -69,3 +69,29 @@ As decisões de produto pendentes (D3 a D8) estão na seção 9 do
   Evento(s)" dos complementos, atravessando intimações sem documento (até 3 saltos); no desenvolvimento,
   958 referências e 1226 eventos citados, todos existentes e anteriores. Regex do PJe adiada até haver
   processo do PJe para conferir (R3).
+- **Vinculação** (S5, 2026-12-07; `vinculos.py`, camadas 1–3, sem LLM; `residuo.py`, camada 4): a
+  camada 4 saiu de `vinculos.py` para `residuo.py`, para as camadas determinísticas ficarem fora da regra de
+  exceção do teste de arquitetura (R1). Os complementos dos eventos não são copiados para o retrato: o
+  `MovimentoAnalisado` guarda só os números dos eventos citados (e só os anteriores) e o código TPU
+  (`codigo_tpu`: o nacional ou, no eproc, o pai nacional). Escolhas da implementação, a conferir:
+  - a origem é a peça principal do evento (o primeiro documento não formal); documento formal nunca é
+    origem. Como destino, o formal serve de elo quando o evento dele cita outro e, quando não cita, ele
+    mesmo é o destino: é o que dá "certidão do mandado devolvido cumpre o mandado" (no desenvolvimento,
+    "Expedido Mandado" e "Expedida intimação" nunca trazem "Refer.");
+  - a regra processual (camada 3) confirma qualquer vínculo das camadas 1–2 com o mesmo destino (só
+    acrescenta a evidência); sem confirmação, o destino vai primeiro na lista de candidatos da camada 4;
+  - vão à camada 4 só as peças analisadas pelo MAP (o texto vai ao modelo) que não têm vínculo e têm
+    alguma peça anterior. O modelo vê o começo da peça (a primeira unidade analisada) e, de cada
+    candidato, a linha do índice e o resumo da extração. A resposta tem, além de `vinculado` e
+    `indeterminado`, `sem_vinculo` (a peça não se refere a peça anterior, como a inicial), que não vira
+    alerta; `indeterminado` vira o alerta `vinculo_indeterminado` (aviso) e a falha da chamada, o mesmo
+    alerta como informação. A vinculação nunca derruba a execução;
+  - a camada 4 não tem cache entre execuções (a 0006 é só das extrações): cada execução paga de novo as
+    peças sem vínculo;
+  - sem vínculo pelo documento principal (anexos): nenhum processo do desenvolvimento tem anexos (D7).
+- **Vigência** (S5, 2026-12-07, `dados/vigencia.toml`): só pelo recurso, escolha do responsável. Decisão
+  recorrida fica com recurso pendente; o julgamento do recurso a deixa reformada, parcialmente reformada ou
+  mantida, pelo resultado da extração. Revogação, reconsideração e embargos ficam para a S7. Escolhas da
+  implementação: aceitam-se como "recorre" também `impugna` e o `responde` do vínculo estrutural, e como
+  "aprecia" também o `responde` estrutural, porque o tipo padrão do "Refer." é `responde`.
+- **Autos apartados** (S5): adiados para a S8 (verificação), por escolha do responsável em 2026-12-07.
