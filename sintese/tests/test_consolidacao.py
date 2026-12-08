@@ -1,0 +1,153 @@
+"""Consolidação por fase e montagem (planos/sintese.md, S7), com o cliente do OpenRouter simulado."""
+from django.test import SimpleTestCase
+
+from sintese import estado
+from sintese.esquemas import DeltaFase, ItemNovo, Mudanca
+from sintese.models import EstadoFase, Execucao, NarrativaFase, VersaoSintese
+from sintese.tests.test_fonte import DECISAO, INICIAL
+from sintese.tests.test_llm import resposta
+from sintese.tests.test_vinculos import BaseVinculo, peca, residuo
+
+Estado = Execucao.Estado
+AUDIENCIA_INSTRUCAO = 12749
+TEXTO_DECISAO = 'Defiro a liberdade provisória.'
+TEXTO_AUDIENCIA = 'Ouvidas as testemunhas.'
+
+
+def item(chave='pedido-liberdade', situacao='pendente', documentos=(DECISAO,), categoria='pedido'):
+    return {'categoria': categoria, 'chave': chave, 'descricao': 'Liberdade provisória', 'situacao': situacao,
+            'envolvido': 'defesa', 'prazo_dias': None, 'documentos': [f'doc:{d}' for d in documentos]}
+
+
+def delta(novos=(), mudancas=()):
+    return resposta({'novos': list(novos), 'mudancas': list(mudancas), 'incertezas': []})
+
+
+def mudanca(chave='pedido-liberdade', situacao='deferido', documentos=('d3',)):
+    return {'chave': chave, 'situacao': situacao, 'documentos': [f'doc:{d}' for d in documentos], 'observacao': None}
+
+
+def narrativa(*paragrafos):
+    return resposta({'paragrafos': list(paragrafos) or [f'O juízo deferiu a liberdade [doc:{DECISAO}].']})
+
+
+class BaseConsolidacao(BaseVinculo):
+    consolidar = True
+
+    def uma_fase(self, *respostas_da_consolidacao):
+        """Só a decisão ingerida: MAP, resíduo (a decisão não tem vínculo; a inicial vem antes) e a fase 1."""
+        self.com_paginas(DECISAO, TEXTO_DECISAO)
+        return self.gerar(peca('decisao', resultado='deferido', trecho=TEXTO_DECISAO), residuo('sem_vinculo'),
+                          *respostas_da_consolidacao)
+
+
+class Fluxo(BaseConsolidacao):
+    def test_da_fase_a_versao_da_sintese(self):
+        e, simulado = self.uma_fase(delta([item(situacao='deferido')]), narrativa())
+        self.assertEqual(e.estado, Estado.CONSOLIDADA)
+        self.assertEqual(list(e.transicoes.values_list('para', flat=True))[-2:], [Estado.CONSOLIDANDO, Estado.CONSOLIDADA])
+        ef = EstadoFase.objects.get(execucao=e)
+        self.assertEqual(ef.situacao, EstadoFase.Situacao.CONSOLIDADA)
+        self.assertEqual(ef.estado['itens']['pedido-liberdade']['documentos'], [DECISAO])
+        self.assertEqual(ef.estado['decisoes'], {DECISAO: 'vigente'})
+        self.assertEqual(ef.geracao.origem, f'sintese:{e.pk}:consolidar')
+        n = NarrativaFase.objects.get(execucao=e)
+        self.assertEqual((n.origem, n.texto), (NarrativaFase.Origem.LLM, f'O juízo deferiu a liberdade [doc:{DECISAO}].'))
+        texto = VersaoSintese.objects.get(execucao=e).markdown
+        self.assertIn('## Situação atual', texto)
+        self.assertIn(f'- **deferido**: Liberdade provisória (defesa) [doc:{DECISAO}]', texto)
+        self.assertIn(f'- Evento 2.1 (decisão/despacho): **vigente** [doc:{DECISAO}]', texto)
+        self.assertIn('### 1. Postulação, eventos 1 a 2', texto)
+        # o que foi ao modelo: o estado anterior e o que o MAP extraiu, não o texto da peça
+        consolidar = [m['content'] for m in self.corpo(simulado, 2)['messages']]
+        self.assertIn('ESTADO AO FIM DA FASE ANTERIOR', consolidar[-2])
+        self.assertIn(f'[doc:{DECISAO}] evento 2.1', consolidar[-1])
+        self.assertIn('vigência: vigente', consolidar[-1])
+        self.assertNotIn(TEXTO_DECISAO, consolidar[-1])
+
+    def test_fase_sem_pecas_analisadas_nao_chama_o_modelo(self):
+        e, simulado = self.gerar()
+        simulado.assert_not_called()
+        self.assertEqual(e.estado, Estado.CONSOLIDADA)
+        self.assertEqual(EstadoFase.objects.get(execucao=e).situacao, EstadoFase.Situacao.SEM_PECAS)
+        self.assertIn(f'- Evento 1.1: PETIÇÃO INICIAL [doc:{INICIAL}]', VersaoSintese.objects.get(execucao=e).markdown)
+
+    def test_delta_invalido_pede_de_novo(self):
+        e, simulado = self.uma_fase(delta([item(situacao='vigente', documentos=('inexistente',))]),
+                                    delta([item()]), narrativa())
+        erro = self.corpo(simulado, 3)['messages'][-1]['content']
+        self.assertIn('vigente não vale para pedido', erro)
+        self.assertIn('inexistente não existe no índice', erro)
+        self.assertEqual(e.estado, Estado.CONSOLIDADA)
+
+    def test_consolidacao_sem_resposta_valida_derruba_a_execucao(self):
+        e, _ = self.uma_fase(*[resposta('não é JSON')] * 3)
+        self.assertEqual(e.estado, Estado.FALHOU)
+        self.assertIn('Fase 1', e.transicoes.get(para=Estado.FALHOU).motivo)
+
+    def test_narrativa_sem_citacao_vira_texto_automatico_com_alerta(self):
+        e, _ = self.uma_fase(delta([item()]), *[narrativa('O juízo decidiu.')] * 3)
+        self.assertEqual(e.estado, Estado.CONSOLIDADA)
+        n = NarrativaFase.objects.get(execucao=e)
+        self.assertEqual(n.origem, NarrativaFase.Origem.AUTOMATICA)
+        self.assertIn(f'[doc:{DECISAO}]', n.texto)
+        self.assertTrue(e.alertas.filter(regra='narrativa_automatica').exists())
+
+
+class DuasFases(BaseConsolidacao):
+    def test_mudanca_na_fase_seguinte_pela_chave(self):
+        self.com_paginas(DECISAO, TEXTO_DECISAO)
+        self.evento(3, 'TERMO DE AUDIÊNCIA', codigo_tpu=AUDIENCIA_INSTRUCAO, texto=TEXTO_AUDIENCIA)
+        e, simulado = self.gerar(
+            peca('decisao', resultado='deferido', trecho=TEXTO_DECISAO),
+            peca('termo_ou_ata', trecho=TEXTO_AUDIENCIA),
+            residuo('sem_vinculo'), residuo('sem_vinculo'),
+            delta([item()]), narrativa(),
+            delta(mudancas=[mudanca()]), narrativa(f'Realizada a audiência [doc:d3].'))
+        self.assertEqual(e.estado, Estado.CONSOLIDADA)
+        fase1, fase2 = EstadoFase.objects.filter(execucao=e).order_by('fase__ordem')
+        self.assertEqual(fase1.estado['itens']['pedido-liberdade']['situacao'], 'pendente')
+        final = fase2.estado['itens']['pedido-liberdade']
+        self.assertEqual((final['situacao'], final['documentos']), ('deferido', [DECISAO, 'd3']))
+        self.assertEqual([h['fase'] for h in final['historico']], [1, 2])
+        self.assertIn('pedido-liberdade', self.corpo(simulado, 6)['messages'][-2]['content'])  # estado da fase 1
+        texto = VersaoSintese.objects.get(execucao=e).markdown
+        self.assertIn('**deferido**: Liberdade provisória', texto)
+        self.assertIn('### 2. Instrução, eventos 3 a 3', texto)
+
+
+class Aplicacao(SimpleTestCase):
+    anterior = {'itens': {'pedido-x': {'categoria': 'pedido', 'situacao': 'pendente', 'documentos': ['a'],
+                                       'historico': []}}, 'decisoes': {}}
+
+    def novo(self, **campos):
+        dados = dict(categoria='determinacao', chave='intimar-reu', descricao='Intimar o réu', situacao='pendente',
+                     envolvido='réu', prazo_dias=5, documentos=['doc:b'])
+        return ItemNovo(**{**dados, **campos})
+
+    def problemas(self, delta):
+        return estado.problemas(delta, self.anterior, da_fase={'b'}, ate_a_fase={'a', 'b'})
+
+    def test_delta_valido(self):
+        d = DeltaFase([self.novo()], [Mudanca('pedido-x', 'deferido', ['[doc:b]'], 'Decidido.')], [])
+        self.assertEqual(self.problemas(d), [])
+        novo = estado.aplicar(self.anterior, d, 2)
+        self.assertEqual(novo['itens']['pedido-x']['situacao'], 'deferido')
+        self.assertEqual(novo['itens']['pedido-x']['documentos'], ['a', 'b'])
+        self.assertEqual(novo['itens']['intimar-reu']['desde_fase'], 2)
+        self.assertEqual(self.anterior['itens']['pedido-x']['situacao'], 'pendente')  # o anterior não muda
+
+    def test_problemas(self):
+        d = DeltaFase([self.novo(chave='pedido-x'), self.novo(chave='Com Espaço', descricao='Intimar [doc:b].')],
+                      [Mudanca('nao-existe', 'deferido', ['doc:b'], None), Mudanca('pedido-x', 'cumprida', ['doc:a'], None)],
+                      [])
+        erros = ' | '.join(self.problemas(d))
+        self.assertIn('"pedido-x" já existe', erros)
+        self.assertIn('use minúsculas', erros)
+        self.assertIn('não cite [doc:...] na descrição', erros)
+        self.assertIn('"nao-existe" não existe', erros)
+        self.assertIn('cumprida não vale para pedido', erros)
+        self.assertIn('a não é peça desta fase', erros)
+
+    def test_citacoes(self):
+        self.assertEqual(estado.citacoes('Fez [doc:1] e [doc:2], de novo [doc:1].'), ['1', '2'])

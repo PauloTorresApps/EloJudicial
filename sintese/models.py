@@ -39,6 +39,8 @@ class Execucao(models.Model):
         MAPEADA = 'mapeada', 'Peças analisadas'
         VINCULANDO = 'vinculando', 'Ligando as peças'
         VINCULADA = 'vinculada', 'Peças ligadas'
+        CONSOLIDANDO = 'consolidando', 'Redigindo as fases'
+        CONSOLIDADA = 'consolidada', 'Síntese redigida'
         FALHOU = 'falhou', 'Falhou'
 
     sintese = models.ForeignKey(Sintese, on_delete=models.CASCADE, related_name='execucoes', verbose_name='síntese')
@@ -430,3 +432,82 @@ class Fase(Imutavel):
         if evento is None or self.evento_inicial is None:
             return self.evento_final is None
         return self.evento_inicial <= evento and (self.evento_final is None or evento <= self.evento_final)
+
+
+class EstadoFase(Imutavel):
+    """O estado do processo ao fim de uma fase (S7): o anterior com o delta da fase aplicado pelo código.
+
+    Base da recomposição (S10). `estado`: {"itens": {chave: item}, "decisoes": {id_documento: vigência}}.
+    """
+
+    class Situacao(models.TextChoices):
+        CONSOLIDADA = 'consolidada', 'Consolidada pelo modelo de IA'
+        SEM_PECAS = 'sem_pecas', 'Sem peças analisadas (estado repetido)'
+
+    execucao = models.ForeignKey(Execucao, on_delete=models.CASCADE, related_name='estados', verbose_name='execução')
+    fase = models.OneToOneField('Fase', on_delete=models.CASCADE, related_name='estado', verbose_name='fase')
+    situacao = models.CharField('situação', max_length=20, choices=Situacao)
+    delta = models.JSONField('delta', default=dict, blank=True)
+    estado = models.JSONField('estado ao fim da fase', default=dict)
+    geracao = models.ForeignKey('openrouter.Geracao', on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name='+', verbose_name='geração')
+    criado_em = models.DateTimeField('em', auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'estado da fase'
+        verbose_name_plural = 'estados das fases'
+
+    def __str__(self):
+        return f'Estado da fase #{self.fase_id}'
+
+
+class NarrativaFase(Imutavel):
+    """A narrativa de uma fase, com as citações [doc:<id_documento>]. Versionada: correção é nova versão."""
+
+    class Origem(models.TextChoices):
+        LLM = 'llm', 'Modelo de IA'
+        AUTOMATICA = 'automatica', 'Texto automático (sem peças ou sem resposta do modelo)'
+
+    execucao = models.ForeignKey(Execucao, on_delete=models.CASCADE, related_name='narrativas', verbose_name='execução')
+    fase = models.ForeignKey('Fase', on_delete=models.CASCADE, related_name='narrativas', verbose_name='fase')
+    versao = models.PositiveIntegerField('versão', default=1)
+    texto = models.TextField('texto')
+    origem = models.CharField('origem', max_length=20, choices=Origem)
+    geracao = models.ForeignKey('openrouter.Geracao', on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name='+', verbose_name='geração')
+    criada_em = models.DateTimeField('em', auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'narrativa da fase'
+        verbose_name_plural = 'narrativas das fases'
+        constraints = [models.UniqueConstraint(fields=['fase', 'versao'], name='narrativa_unica_por_versao')]
+
+    def __str__(self):
+        return f'Narrativa da fase #{self.fase_id} v{self.versao}'
+
+
+class VersaoSintese(Imutavel):
+    """A síntese montada (Markdown, com as citações [doc:<id_documento>]). Imutável: edição é nova versão."""
+
+    class Origem(models.TextChoices):
+        GERADA = 'gerada', 'Gerada'
+        EDITADA = 'editada', 'Editada pelo usuário'
+
+    execucao = models.ForeignKey(Execucao, on_delete=models.CASCADE, related_name='versoes', verbose_name='execução')
+    numero = models.PositiveIntegerField('número')
+    markdown = models.TextField('texto (Markdown)')
+    origem = models.CharField('origem', max_length=20, choices=Origem)
+    versao_base = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+                                    verbose_name='versão base')
+    ultimo_documento = models.CharField('último documento considerado', max_length=100, blank=True)
+    sigilo_maximo = models.PositiveSmallIntegerField('sigilo máximo das fontes', null=True, blank=True)
+    criada_em = models.DateTimeField('em', auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'versão da síntese'
+        verbose_name_plural = 'versões da síntese'
+        ordering = ['numero']
+        constraints = [models.UniqueConstraint(fields=['execucao', 'numero'], name='versao_sintese_unica')]
+
+    def __str__(self):
+        return f'Versão {self.numero} da execução #{self.execucao_id}'

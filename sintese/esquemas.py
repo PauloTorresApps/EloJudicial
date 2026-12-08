@@ -212,3 +212,72 @@ class VinculoResidual:
     relacao: Relacao | None
     trecho: Trecho | None
     justificativa: str
+
+
+# --- Consolidação: estado e narrativa por fase (S7) -----------------------------------------------
+# Itens do estado escolhidos pelo responsável em 2026-12-07 (proposta completa). Mudar um campo ou um valor
+# é mudar a versão.
+
+VERSAO_CONSOLIDACAO = 1
+
+Categoria = Literal['pedido', 'determinacao', 'medida', 'obrigacao', 'questao']
+SituacaoDoItem = Literal[
+    'pendente', 'deferido', 'indeferido', 'parcialmente_deferido', 'prejudicado',  # pedido
+    'cumprida', 'descumprida', 'sem_efeito',  # determinação (e pendente)
+    'vigente', 'revogada', 'extinta',  # medida (e cumprida)
+    'em_aberto', 'em_cumprimento',  # obrigação (e cumprida, extinta)
+    'aberta', 'resolvida',  # questão
+]
+SITUACOES_POR_CATEGORIA = {
+    'pedido': {'pendente', 'deferido', 'indeferido', 'parcialmente_deferido', 'prejudicado'},
+    'determinacao': {'pendente', 'cumprida', 'descumprida', 'sem_efeito'},
+    'medida': {'vigente', 'revogada', 'cumprida', 'extinta'},
+    'obrigacao': {'em_aberto', 'em_cumprimento', 'cumprida', 'extinta'},
+    'questao': {'aberta', 'resolvida'},
+}
+
+
+@dataclass
+class ItemNovo:
+    """Item que surge nesta fase. categoria: pedido (feito por uma parte, o MP ou terceiro); determinacao
+    (ordem do juízo a alguém, com prazo se houver); medida (cautelar, protetiva, prisão, tutela provisória);
+    obrigacao (pagar, fazer, não fazer, cumprir pena ou condição); questao (ponto controvertido ou pendência
+    que não é pedido nem ordem). chave: identificador curto e estável, em minúsculas com hífens, único no
+    estado. situacao: uma das válidas para a categoria (pedido: pendente, deferido, indeferido,
+    parcialmente_deferido, prejudicado; determinacao: pendente, cumprida, descumprida, sem_efeito; medida:
+    vigente, revogada, cumprida, extinta; obrigacao: em_aberto, em_cumprimento, cumprida, extinta; questao:
+    aberta, resolvida). envolvido: quem pediu (pedido) ou a quem se dirige (determinação, medida,
+    obrigação). documentos: os [doc:<id>] que sustentam o item."""
+    categoria: Categoria
+    chave: str
+    descricao: str
+    situacao: SituacaoDoItem
+    envolvido: str | None
+    prazo_dias: int | None
+    documentos: list[str]
+
+
+@dataclass
+class Mudanca:
+    """Mudança de situação de um item que já está no estado anterior ou que surgiu nesta fase, pela chave.
+    documentos: a peça desta fase que causou a mudança."""
+    chave: str
+    situacao: SituacaoDoItem
+    documentos: list[str]
+    observacao: str | None
+
+
+@dataclass
+class DeltaFase:
+    """O que mudou no estado do processo durante a fase: itens novos e mudanças de situação. Só o que as
+    peças da fase mostram; o que não mudou não entra."""
+    novos: list[ItemNovo]
+    mudancas: list[Mudanca]
+    incertezas: list[str]
+
+
+@dataclass
+class NarrativaDaFase:
+    """Narrativa da fase em português, em ordem cronológica, em parágrafos curtos. Cada afirmação sobre um
+    ato cita a peça como [doc:<id>]."""
+    paragrafos: list[str]

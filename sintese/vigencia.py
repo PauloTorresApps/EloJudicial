@@ -16,17 +16,20 @@ from .vinculos import Pecas
 Situacao = StatusDecisao.Situacao
 
 
-def calcular(pecas, vinculos):
-    """{decisão: (situação, último recurso, julgamento que alterou)} para cada ato decisório."""
+def calcular(pecas, vinculos, ate=None):
+    """{decisão: (situação, último recurso, julgamento que alterou)} para cada ato decisório.
+
+    `ate`: só os documentos até esta posição (chave_ordem), para a vigência ao fim de uma fase (S7)."""
     regra = vigencia()
     recurso, julgamento = regra['recurso'], regra['julgamento']
-    estado = {d.pk: [Situacao.VIGENTE, None, None] for d in pecas.documentos if pecas.tipo(d) in regra['decisorios']}
+    documentos = [d for d in pecas.documentos if ate is None or d.chave_ordem <= ate]
+    estado = {d.pk: [Situacao.VIGENTE, None, None] for d in documentos if pecas.tipo(d) in regra['decisorios']}
     por_origem = {}
     for v in vinculos:
         por_origem.setdefault(v.origem_id, []).append(v)
     recorridas = {}  # recurso.pk → [decisões recorridas]
 
-    for documento in pecas.documentos:
+    for documento in documentos:
         tipo = pecas.tipo(documento)
         for v in sorted(por_origem.get(documento.pk, []), key=lambda v: v.destino.chave_ordem):
             if tipo in recurso['tipos'] and v.relacao in recurso['relacoes'] and v.destino_id in estado:
@@ -41,7 +44,7 @@ def calcular(pecas, vinculos):
                     continue
                 for decisao in recorridas[v.destino_id]:
                     estado[decisao] = [Situacao(nova), v.destino, documento]
-    por_pk = {d.pk: d for d in pecas.documentos}
+    por_pk = {d.pk: d for d in documentos}
     return {por_pk[pk]: tuple(valores) for pk, valores in estado.items()}
 
 

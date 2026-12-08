@@ -13,8 +13,8 @@ from django.conf import settings
 from django.db import transaction
 
 from . import execucao as fluxo
-from . import llm, mapeamento, residuo
-from .models import DocumentoAnalisado, Execucao, MapeamentoUnidade, ResiduoVinculo, UnidadeAnalise
+from . import consolidacao, llm, mapeamento, residuo
+from .models import DocumentoAnalisado, EstadoFase, Execucao, Fase, MapeamentoUnidade, ResiduoVinculo, UnidadeAnalise
 
 logger = logging.getLogger(__name__)
 Situacao = MapeamentoUnidade.Situacao
@@ -73,6 +73,7 @@ def vincular_execucao(execucao_id):
         with transaction.atomic():
             pendentes = fluxo.iniciar_vinculacao(execucao)
             transaction.on_commit(lambda: [vincular_peca.delay(pk, candidatos) for pk, candidatos in pendentes.items()])
+            _seguir_se_vinculada(execucao_id)
     except fluxo.TransicaoInvalida:  # outra entrega da mesma mensagem chegou antes
         return
 
@@ -100,4 +101,62 @@ def vincular_peca(self, documento_id, candidatos):
         logger.exception('documento=%s: erro na vinculação', documento_id)
         desfecho = residuo.Desfecho(ResiduoVinculo.Situacao.FALHOU, motivo='Erro interno na vinculação.')
     logger.info('execucao=%s documento=%s: vínculo %s', documento.execucao_id, documento_id, desfecho.situacao)
-    fluxo.registrar_residuo(documento, desfecho.situacao, candidatos, desfecho.vinculo, desfecho.motivo)
+    if fluxo.registrar_residuo(documento, desfecho.situacao, candidatos, desfecho.vinculo, desfecho.motivo):
+        _seguir_se_vinculada(documento.execucao_id)
+
+
+# --- consolidação (S7) ----------------------------------------------------------------------------
+
+def _seguir_se_vinculada(execucao_id):
+    """Encadeia a consolidação quando a vinculação terminou (a tarefa é idempotente)."""
+    if Execucao.objects.filter(pk=execucao_id, estado=Execucao.Estado.VINCULADA).exists():
+        transaction.on_commit(lambda: consolidar_execucao.delay(execucao_id))
+
+
+@shared_task(name='sintese.consolidar_execucao', soft_time_limit=5 * 60, time_limit=6 * 60)
+def consolidar_execucao(execucao_id):
+    """VINCULADA → CONSOLIDANDO e, depois do commit, a primeira fase. As fases vão uma de cada vez: o estado
+    de cada uma é a base da seguinte."""
+    execucao = Execucao.objects.filter(pk=execucao_id, estado=Execucao.Estado.VINCULADA).first()
+    if execucao is None:
+        return
+    try:
+        with transaction.atomic():
+            ordem = fluxo.iniciar_consolidacao(execucao)
+            if ordem is not None:
+                transaction.on_commit(lambda: consolidar_fase.delay(execucao_id, ordem))
+    except fluxo.TransicaoInvalida:
+        return
+
+
+# Pior caso: duas chamadas (consolidar e narrar), cada uma OPENROUTER_TIMEOUT (180 s) × 3 tentativas de esquema.
+@shared_task(bind=True, name='sintese.consolidar_fase', soft_time_limit=25 * 60, time_limit=27 * 60, max_retries=None)
+def consolidar_fase(self, execucao_id, ordem):
+    fase = Fase.objects.select_related('execucao__sintese').filter(execucao_id=execucao_id, ordem=ordem).first()
+    if (fase is None or fase.execucao.estado != Execucao.Estado.CONSOLIDANDO
+            or EstadoFase.objects.filter(fase=fase).exists()):
+        return
+    configuracao = settings.SINTESE['MAP']
+    try:
+        resultado = consolidacao.consolidar_fase(fase.execucao, fase, fluxo.estado_anterior(fase))
+    except llm.ErroTransitorio as exc:
+        if self.request.retries < configuracao['NOVAS_TENTATIVAS_TRANSITORIAS']:
+            raise self.retry(countdown=configuracao['ESPERA_TRANSITORIA_S'] * 2 ** self.request.retries) from None
+        fluxo.falhar_consolidacao(execucao_id, f'Fase {ordem}: serviço de IA indisponível ({exc}).')
+        return
+    except consolidacao.ConsolidacaoFalhou as exc:
+        fluxo.falhar_consolidacao(execucao_id, str(exc))
+        return
+    except SoftTimeLimitExceeded:
+        fluxo.falhar_consolidacao(execucao_id, f'Fase {ordem}: passou do tempo limite.')
+        return
+    except Exception:
+        logger.exception('execucao=%s fase=%s: erro na consolidação', execucao_id, ordem)
+        fluxo.falhar_consolidacao(execucao_id, f'Fase {ordem}: erro interno na consolidação.')
+        return
+    logger.info('execucao=%s fase=%s: %s, narrativa %s', execucao_id, ordem, resultado.situacao,
+                resultado.origem_narrativa)
+    with transaction.atomic():
+        seguinte = fluxo.registrar_fase(fase, resultado)
+        if seguinte is not None:
+            transaction.on_commit(lambda: consolidar_fase.delay(execucao_id, seguinte))

@@ -105,3 +105,21 @@ As decisões de produto pendentes (D3 a D8) estão na seção 9 do
   classe; dois marcos no mesmo evento, vale o primeiro; documento sem evento cai na última fase. No
   desenvolvimento (190 processos): inquérito → investigação; ação penal → postulação → instrução; três
   processos reativados depois da baixa voltam à fase inicial da classe.
+- **Consolidação** (S7, 2026-12-07; `consolidacao.py` com LLM, `estado.py` e `montagem.py` sem LLM): o
+  estado tem cinco listas (pedidos, determinações, medidas, obrigações ou condenações, questões em aberto),
+  escolhidas pelo responsável em 2026-12-07; cada item tem chave estável, situação válida para a categoria
+  (`esquemas.SITUACOES_POR_CATEGORIA`), os documentos e o histórico por fase. Escolhas da implementação:
+  - a LLM devolve só o delta (itens novos e mudanças por chave); o código confere (chave nova não repete,
+    situação válida, documento existente e não posterior à fase; mudança citando peça da própria fase) e
+    aplica. As decisões não são itens: a vigência da S5, calculada até o fim de cada fase, vai no estado e
+    no contexto, e prevalece;
+  - ao modelo vão as extrações do MAP (tipo, autor, resultado, resumo, itens), os vínculos e a vigência das
+    peças da fase, e o resumo das peças anteriores ligadas a elas pelo grafo; o texto bruto das peças não vai;
+  - fase sem peça analisada não chama a LLM: repete o estado e lista as peças; falha do delta derruba a
+    execução (as fases seguintes dependem dele); falha da narrativa (sem citação em algum parágrafo,
+    citação inexistente ou posterior à fase) vira a lista das peças com o alerta `narrativa_automatica`;
+  - as fases rodam uma de cada vez (`consolidar_fase`, encadeada em `on_commit`); a versão 1 da síntese
+    sai de `templates/sintese/sintese.md`, com a situação atual só do estado final e as citações ainda como
+    `[doc:<id>]` (a tela da S9 as troca pelo número do evento);
+  - sem cache da consolidação entre execuções; sem limite de tamanho do contexto de uma fase (uma fase
+    com centenas de peças pode passar do contexto do modelo: medir antes de dividir).

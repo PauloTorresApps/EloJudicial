@@ -9,9 +9,9 @@ from django.conf import settings
 from django.db import transaction
 from django.db.models import F
 
-from . import fases, fonte, indice, ordem, unidades, vigencia, vinculos
-from .models import (Alerta, DocumentoAnalisado, Execucao, MapeamentoUnidade, ResiduoVinculo, TransicaoExecucao,
-                     UnidadeAnalise)
+from . import estado, fases, fonte, indice, montagem, ordem, unidades, vigencia, vinculos
+from .models import (Alerta, DocumentoAnalisado, EstadoFase, Execucao, MapeamentoUnidade, NarrativaFase, ResiduoVinculo,
+                     TransicaoExecucao, UnidadeAnalise)
 from .tabelas import natureza_bloqueante
 
 Estado = Execucao.Estado
@@ -229,3 +229,64 @@ def concluir_vinculacao(execucao):
                               mensagem=f'Evento {d.numero_exibido} ({d.descricao or "tipo não informado"}): {texto}'))
     Alerta.objects.bulk_create(alertas)
     _transicionar(execucao, Estado.VINCULANDO, Estado.VINCULADA)
+
+
+# --- consolidação: fases em sequência (S7) --------------------------------------------------------
+
+def iniciar_consolidacao(execucao):
+    """VINCULADA → CONSOLIDANDO. Devolve a ordem da primeira fase a consolidar (None: montou na hora).
+    Chame dentro de uma transação e enfileire em on_commit."""
+    with transaction.atomic():
+        execucao = _travar(execucao.pk)
+        _transicionar(execucao, Estado.VINCULADA, Estado.CONSOLIDANDO)
+        primeira = execucao.fases.order_by('ordem').first()
+        if primeira is None:
+            concluir_consolidacao(execucao)
+            return None
+        return primeira.ordem
+
+
+def estado_anterior(fase):
+    """O estado ao fim da fase anterior (vazio na primeira)."""
+    anterior = EstadoFase.objects.filter(execucao_id=fase.execucao_id, fase__ordem__lt=fase.ordem).order_by(
+        '-fase__ordem').first()
+    return anterior.estado if anterior else estado.vazio()
+
+
+def registrar_fase(fase, resultado):
+    """Grava o estado e a narrativa da fase; devolve a ordem da próxima fase, ou None se concluiu.
+    Idempotente: se a fase já tem estado, não grava de novo (e devolve None)."""
+    with transaction.atomic():
+        execucao = _travar(fase.execucao_id)
+        if execucao.estado != Estado.CONSOLIDANDO:
+            return None
+        _, criado = EstadoFase.objects.get_or_create(
+            fase=fase, defaults={'execucao': execucao, 'situacao': resultado.situacao, 'delta': resultado.delta,
+                                 'estado': resultado.estado, 'geracao': resultado.geracao_estado})
+        if not criado:
+            return None
+        NarrativaFase.objects.create(execucao=execucao, fase=fase, texto=resultado.narrativa,
+                                     origem=resultado.origem_narrativa, geracao=resultado.geracao_narrativa)
+        if resultado.alerta:
+            Alerta.objects.create(execucao=execucao, regra='narrativa_automatica', nivel=Alerta.Nivel.AVISO,
+                                  mensagem=f'Fase {fase.ordem}: o modelo de IA não redigiu a narrativa; a síntese '
+                                           f'traz só a lista das peças. {resultado.alerta}'[:2000])
+        seguinte = execucao.fases.filter(ordem__gt=fase.ordem).order_by('ordem').first()
+        if seguinte is None:
+            concluir_consolidacao(execucao)
+            return None
+        return seguinte.ordem
+
+
+def concluir_consolidacao(execucao):
+    """Monta a versão 1 da síntese por template e passa a CONSOLIDADA (a execução já travada)."""
+    dados = fonte.ler(execucao.sintese.usuario, execucao.sintese.processo_id).dados
+    montagem.gerar_versao(execucao, dados)
+    _transicionar(execucao, Estado.CONSOLIDANDO, Estado.CONSOLIDADA)
+
+
+def falhar_consolidacao(execucao_id, motivo):
+    with transaction.atomic():
+        execucao = _travar(execucao_id)
+        if execucao.estado == Estado.CONSOLIDANDO:
+            _transicionar(execucao, Estado.CONSOLIDANDO, Estado.FALHOU, motivo=motivo)
