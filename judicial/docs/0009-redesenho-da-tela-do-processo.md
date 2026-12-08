@@ -20,6 +20,12 @@
 3. **Estilos em `core/static/elojudicial/tema.css`** (classes `elo-*` com os tokens `--elo-*`, claro e
    escuro), como no Painel: o CSS do Unfold vem compilado só com as classes que ele usa.
 4. **Fora do redesenho**, por não haver dado ou função hoje: a coluna "Movimentado por" (o MNI não
-   traz o responsável pelo evento no que guardamos), o filtro "Só com documentos", o botão de
+   traz o responsável pelo evento no que guardamos), o botão de
    copiar a chave de consulta (a chave não vem do tribunal: é o usuário que a informa) e a troca do
    "Atualizar" por "Sincronizar agora" (o botão continua com o nome e o comportamento atuais).
+5. **Filtro "Só com documentos"** (acrescentado depois, a pedido do responsável): no navegador, como a
+   pesquisa e a paginação (`eventos.js`), sem consultar o tribunal. Conta como evento com documentos
+   o que tem documentos na lista ou só os identificadores deles (`total_documentos`), marcado no
+   servidor com `data-documentos` na linha. Combina com a pesquisa e volta à página 1; só aparece se
+   algum evento tiver documentos. Não muda a seleção para a ingestão: os documentos marcados em
+   eventos escondidos continuam marcados e são enviados.

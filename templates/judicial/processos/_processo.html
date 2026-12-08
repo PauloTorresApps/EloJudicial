@@ -155,9 +155,16 @@
 <section id="eventos" class="elo-cartao" aria-labelledby="titulo-eventos" x-data="eventosPaginados()">
     <div class="elo-eventos-topo">
         <h2 id="titulo-eventos" class="elo-eventos-titulo">Eventos <span class="elo-pilula elo-pilula--contador">{{ total }}</span></h2>
-        <div class="elo-busca">
-            <span class="material-symbols-outlined" aria-hidden="true">search</span>
-            <input type="search" x-model="busca" placeholder="Pesquisar nos eventos" aria-label="Pesquisar nos eventos" class="elo-campo">
+        <div class="elo-eventos-filtros">
+            <div class="elo-busca">
+                <span class="material-symbols-outlined" aria-hidden="true">search</span>
+                <input type="search" x-model="busca" placeholder="Pesquisar nos eventos" aria-label="Pesquisar nos eventos" class="elo-campo">
+            </div>
+            {# Só aparece se algum evento tiver documentos (eventos.js lê o data-documentos das linhas). #}
+            <label class="elo-opcao" x-cloak x-show="temDocumentos">
+                <input type="checkbox" x-model="soComDocumentos">
+                Só com documentos
+            </label>
         </div>
     </div>
 
@@ -196,7 +203,7 @@
                 {# spaceless: processos com milhares de eventos; a indentação seria metade do HTML (e nós de texto no DOM). #}
                 <tbody x-ref="corpo" x-on:change="contarSelecao($event.target)">{% spaceless %}
                     {% for mov in p.movimentos %}
-                        <tr>
+                        <tr{% if mov.total_documentos %} data-documentos{% endif %}>
                             <td class="elo-evento-numero">{{ mov.numero }}</td>
                             <td class="elo-evento-data">
                                 {% if mov.data_hora %}<time datetime="{{ mov.data_hora|date:'c' }}"><span>{{ mov.data_hora|date:"d/m/Y" }}</span><span>{{ mov.data_hora|date:"H:i:s" }}</span></time>{% else %}—{% endif %}
@@ -239,7 +246,7 @@
             </table>
         </div>
         </form>
-        <p x-cloak x-show="!total" class="elo-eventos-vazio">Nenhum evento encontrado para esta pesquisa.</p>
+        <p x-cloak x-show="!total" class="elo-eventos-vazio"><span x-text="soComDocumentos && !busca.trim() ? 'Nenhum evento com documentos.' : 'Nenhum evento encontrado para esta pesquisa.'">Nenhum evento encontrado para esta pesquisa.</span></p>
 
         <div x-cloak x-show="total" class="elo-eventos-rodape">
             <p class="elo-eventos-resumo" x-text="resumo"></p>

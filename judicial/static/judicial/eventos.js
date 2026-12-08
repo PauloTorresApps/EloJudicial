@@ -21,11 +21,15 @@ function guardarEventosPorPagina(valor) {
 /**
  * Decide quais linhas aparecem. Função pura (testável sem navegador).
  * textos: texto de cada linha, em minúsculas; porPagina: 0 = todas.
+ * comDocumentos: se a linha tem documentos (uma entrada por linha), usado só com soComDocumentos.
  */
-function paginarEventos(textos, busca, porPagina, pagina) {
+function paginarEventos(textos, busca, porPagina, pagina, comDocumentos = [], soComDocumentos = false) {
     const termo = (busca || '').trim().toLowerCase();
     const encontrados = [];
-    textos.forEach((texto, i) => { if (!termo || texto.includes(termo)) encontrados.push(i); });
+    textos.forEach((texto, i) => {
+        if (soComDocumentos && !comDocumentos[i]) return;
+        if (!termo || texto.includes(termo)) encontrados.push(i);
+    });
 
     const total = encontrados.length;
     const totalPaginas = porPagina > 0 ? Math.max(1, Math.ceil(total / porPagina)) : 1;
@@ -47,6 +51,8 @@ function resumoSelecao(selecionados, total) {
 function eventosPaginados() {
     return {
         busca: '',
+        soComDocumentos: false,
+        temDocumentos: false,
         porPagina: eventosPorPaginaSalvo(),
         pagina: 1,
         total: 0,
@@ -58,11 +64,16 @@ function eventosPaginados() {
         totalArquivos: 0,
 
         init() {
-            this.linhas = Array.from(this.$refs.corpo.rows, (tr) => ({ tr, texto: tr.textContent.toLowerCase() }));
+            // data-documentos: o evento tem documentos (marcado no servidor, _processo.html).
+            this.linhas = Array.from(this.$refs.corpo.rows, (tr) => ({
+                tr, texto: tr.textContent.toLowerCase(), documentos: tr.hasAttribute('data-documentos'),
+            }));
+            this.temDocumentos = this.linhas.some((l) => l.documentos);
             const toggles = this.$refs.corpo.querySelectorAll('input[name="documentos"]');
             this.totalArquivos = toggles.length;
             this.arquivosSelecionados = Array.from(toggles).filter((t) => t.checked).length;
             this.$watch('busca', () => { this.pagina = 1; this.aplicar(); });
+            this.$watch('soComDocumentos', () => { this.pagina = 1; this.aplicar(); });
             this.$watch('porPagina', (valor) => {
                 guardarEventosPorPagina(valor);
                 this.pagina = 1;
@@ -72,7 +83,8 @@ function eventosPaginados() {
         },
 
         aplicar() {
-            const r = paginarEventos(this.linhas.map((l) => l.texto), this.busca, this.porPagina, this.pagina);
+            const r = paginarEventos(this.linhas.map((l) => l.texto), this.busca, this.porPagina, this.pagina,
+                                     this.linhas.map((l) => l.documentos), this.soComDocumentos);
             this.linhas.forEach((l, i) => { l.tr.hidden = !r.visiveis[i]; });
             this.pagina = r.pagina;
             this.total = r.total;
@@ -109,8 +121,8 @@ function eventosPaginados() {
         },
 
         get resumo() {
-            const nome = this.busca.trim() ? 'encontrado' : 'evento';
-            const plural = this.total === 1 ? nome : nome + 's';
+            const nome = this.busca.trim() ? 'encontrado' : (this.soComDocumentos ? 'evento com documentos' : 'evento');
+            const plural = this.total === 1 ? nome : nome.replace(/^(\S+)/, '$1s');
             if (!this.total) return '';
             if (this.porPagina === 0 || this.totalPaginas === 1) return `${this.total} ${plural}`;
             return `Mostrando ${this.inicio}–${this.fim} de ${this.total} ${plural}`;

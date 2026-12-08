@@ -442,6 +442,16 @@ class PaginacaoEventosTests(Base):
         resp = self.dados_com_eventos(10)
         self.assertNotContains(resp, 'x-model.number="porPagina"')
 
+    def test_filtro_so_com_documentos_e_linhas_marcadas(self):
+        self.informar_senha()
+        resultado = mni.ClienteMNI300.interpretar_processo(RESPOSTA_PROCESSO)
+        resp = self.dados_do_processo(resultado)
+        self.assertContains(resp, 'x-model="soComDocumentos"')
+        # Eventos 3 e 1 têm documentos; o 2 não ("Evento não gerou documento").
+        html = resp.content.decode()
+        corpo = html[html.index('x-ref="corpo"'):html.index('</tbody>')]
+        self.assertEqual((corpo.count('<tr data-documentos>'), corpo.count('<tr>')), (2, 1))
+
     def test_pagina_do_processo_carrega_o_script(self):
         self.informar_senha()
         self.assertContains(self.client.get(self.url_processo(self.amb1)), 'judicial/eventos.js')
