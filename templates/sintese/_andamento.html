@@ -1,14 +1,9 @@
 {# Acompanhamento da execução. Enquanto ela anda, consulta o servidor a cada 3 s; na etapa que espera o usuário, o servidor recarrega a página (HX-Refresh). #}
-<div id="andamento" class="flex flex-col gap-2"
+<div id="andamento"
      {% if em_andamento %}hx-get="{% url 'sintese:andamento' execucao.pk %}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
-    <div class="flex flex-wrap gap-x-4 gap-y-1 items-center text-sm">
-        <span class="flex gap-1 items-center font-semibold text-important">
-            {% if em_andamento %}<span class="animate-spin material-symbols-outlined text-sm">progress_activity</span>{% endif %}
-            {{ execucao.get_estado_display }}
-        </span>
-        {% if unidades %}<span class="text-subtle tabular-nums">peças analisadas: {{ mapeadas }}/{{ unidades }}</span>{% endif %}
-        {% if residuos or pecas_por_vincular %}<span class="text-subtle tabular-nums">ligações pelo modelo: {{ residuos }}{% if pecas_por_vincular %} ({{ pecas_por_vincular }} na fila){% endif %}</span>{% endif %}
-        {% if fases_total %}<span class="text-subtle tabular-nums">fases redigidas: {{ fases_prontas }}/{{ fases_total }}</span>{% endif %}
-        <span class="text-subtle tabular-nums" title="Soma das chamadas ao modelo de IA desta execução">custo até agora: US$ {{ custo|floatformat:4 }}</span>
-    </div>
+    <p class="elo-resumo-status{% if em_andamento %} is-consultando{% endif %}" role="status">
+        {% if em_andamento %}<span class="animate-spin material-symbols-outlined" aria-hidden="true">progress_activity</span>{% endif %}
+        {{ execucao.get_estado_display }} · custo até agora: US$ {{ custo|floatformat:4 }}
+    </p>
+    {% if etapas %}{% include "sintese/_etapas.html" %}{% endif %}
 </div>

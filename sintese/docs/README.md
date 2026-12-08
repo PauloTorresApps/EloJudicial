@@ -19,6 +19,7 @@ O plano de implementação, com os marcos, as regras (R1–R15) e as decisões d
 | [0006](0006-cache-por-usuario-e-retrato-do-perfil.md) | Cache das extrações por usuário e por retrato do perfil | Proposta | 2026-12-04 |
 | [0007](0007-teto-de-sigilo-com-zdr.md) | Teto de sigilo ≤ 2 só para perfis com ZDR + deny, com falha fechada | Aceita | 2026-12-04 |
 | [0008](0008-llm-pelo-openrouter-com-perfis-por-etapa.md) | LLM só pelo `openrouter`, um perfil por etapa, esquema de saída fora do prompt | Aceita | 2026-12-04 |
+| [0009](0009-acompanhamento-visual-das-etapas.md) | Acompanhamento visual das etapas, peça por peça (em processamento marcado no cache) | Aceita | 2026-12-08 |
 
 ## Decisões em aberto
 

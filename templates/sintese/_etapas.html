@@ -1,0 +1,33 @@
+{% comment %}
+Etapas da execução e, nas que vão ao modelo de IA, cada peça ou fase (sintese/progresso.py; sintese/docs/0009).
+Renderizado de novo a cada consulta do andamento (htmx). O que o usuário abriu ou fechou e a rolagem de cada lista
+ficam no x-data da seção da página (execucao.html), fora do trecho trocado. Sem rolagem do usuário, a lista
+acompanha a peça em processamento.
+{% endcomment %}
+<ol class="elo-etapas" aria-label="Etapas da síntese">
+    {% for etapa in etapas %}
+        <li class="elo-etapa elo-etapa--{{ etapa.situacao }}">
+            {% if etapa.itens %}
+                <details x-bind:open="aberta('{{ etapa.chave }}', {{ etapa.aberta|yesno:'true,false' }})"{% if etapa.aberta %} open{% endif %}>
+                    <summary class="elo-etapa-cabeca" x-on:click="alternar('{{ etapa.chave }}', $el.parentElement)">{% include "sintese/_etapa_cabeca.html" %}</summary>
+                    <ul class="elo-etapa-itens" x-init="restaurar('{{ etapa.chave }}', $el)"
+                        x-on:wheel.passive="guardar('{{ etapa.chave }}', $el)" x-on:touchstart.passive="guardar('{{ etapa.chave }}', $el)"
+                        x-on:keydown="guardar('{{ etapa.chave }}', $el)" x-on:scroll.passive.debounce.100ms="atualizar('{{ etapa.chave }}', $el)">
+                        {% for item in etapa.itens %}
+                            <li class="elo-etapa-item elo-etapa-item--{{ item.situacao }}">
+                                <span class="material-symbols-outlined elo-situacao elo-situacao--{{ item.situacao }}{% if item.gira %} animate-spin{% endif %}" aria-hidden="true">{{ item.icone }}</span><span class="sr-only">{{ item.rotulo }}</span>
+                                <div class="elo-etapa-item-texto">
+                                    <span class="elo-etapa-item-titulo">{{ item.titulo }}</span>
+                                    {% if item.detalhe %}<span class="elo-etapa-item-detalhe">{{ item.detalhe }}</span>{% endif %}
+                                    {% for observacao in item.observacoes %}<span class="elo-etapa-item-obs">{{ observacao }}</span>{% endfor %}
+                                </div>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </details>
+            {% else %}
+                <div class="elo-etapa-cabeca">{% include "sintese/_etapa_cabeca.html" %}</div>
+            {% endif %}
+        </li>
+    {% endfor %}
+</ol>

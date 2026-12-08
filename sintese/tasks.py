@@ -13,7 +13,7 @@ from django.conf import settings
 from django.db import transaction
 
 from . import execucao as fluxo
-from . import consolidacao, llm, mapeamento, residuo
+from . import consolidacao, llm, mapeamento, progresso, residuo
 from .models import DocumentoAnalisado, EstadoFase, Execucao, Fase, MapeamentoUnidade, ResiduoVinculo, UnidadeAnalise
 
 logger = logging.getLogger(__name__)
@@ -79,7 +79,8 @@ def mapear_unidade(self, unidade_id):
         return
     configuracao = settings.SINTESE['MAP']
     try:
-        desfecho = mapeamento.mapear(unidade)
+        with progresso.processando('unidade', unidade_id, prazo=self.time_limit):  # a tela mostra o spinner na peça
+            desfecho = mapeamento.mapear(unidade)
     except llm.ErroTransitorio as exc:
         if self.request.retries < configuracao['NOVAS_TENTATIVAS_TRANSITORIAS']:
             raise self.retry(countdown=configuracao['ESPERA_TRANSITORIA_S'] * 2 ** self.request.retries) from None
@@ -123,7 +124,8 @@ def vincular_peca(self, documento_id, candidatos):
     lista = sorted(lista, key=lambda d: candidatos.index(d.id_documento))
     configuracao = settings.SINTESE['MAP']
     try:
-        desfecho = residuo.resolver(documento.execucao, documento, lista)
+        with progresso.processando('documento', documento_id, prazo=self.time_limit):
+            desfecho = residuo.resolver(documento.execucao, documento, lista)
     except llm.ErroTransitorio as exc:
         if self.request.retries < configuracao['NOVAS_TENTATIVAS_TRANSITORIAS']:
             raise self.retry(countdown=configuracao['ESPERA_TRANSITORIA_S'] * 2 ** self.request.retries) from None

@@ -1,0 +1,10 @@
+{# Cabeçalho de uma etapa (_etapas.html): situação, nome, resumo e totais por situação dos itens. #}
+<span class="material-symbols-outlined elo-situacao elo-situacao--{{ etapa.situacao }}{% if etapa.gira %} animate-spin{% endif %}" aria-hidden="true">{{ etapa.icone }}</span><span class="sr-only">{{ etapa.rotulo }}</span>
+<span class="elo-etapa-nome">{{ etapa.nome }}</span>
+{% if etapa.resumo %}<span class="elo-etapa-resumo">{{ etapa.resumo }}</span>{% endif %}
+{% if etapa.totais %}
+    <span class="elo-etapa-totais">
+        {% for total in etapa.totais %}<span class="elo-etapa-total elo-situacao--{{ total.situacao }}"><span class="material-symbols-outlined elo-situacao elo-situacao--{{ total.situacao }}{% if total.gira %} animate-spin{% endif %}" aria-hidden="true">{{ total.icone }}</span><span class="sr-only">{{ total.rotulo }}</span>{{ total.quantos }}</span>{% endfor %}
+    </span>
+{% endif %}
+{% if etapa.itens %}<span class="material-symbols-outlined elo-etapa-seta" aria-hidden="true">expand_more</span>{% endif %}

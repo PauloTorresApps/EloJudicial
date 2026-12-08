@@ -11,7 +11,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from . import apresentacao, fonte, llm, tasks
+from . import apresentacao, fonte, llm, progresso, tasks
 from . import execucao as fluxo
 from .models import DecisaoGate, Execucao, Sintese
 
@@ -103,12 +103,8 @@ def _contexto_da_execucao(request, e):
 
 
 def _andamento(e):
-    total_unidades = e.unidades.count()
-    return {
-        'unidades': total_unidades, 'mapeadas': e.mapeamentos.count(),
-        'fases_total': e.fases.count(), 'fases_prontas': e.estados.count(),
-        'pecas_por_vincular': e.pecas_por_vincular, 'residuos': e.residuos.count(),
-    }
+    """As etapas da execução, com cada peça e fase (sintese/progresso.py)."""
+    return {'etapas': progresso.etapas(e)}
 
 
 @exige_habilitado

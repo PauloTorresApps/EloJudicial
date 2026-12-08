@@ -1,6 +1,10 @@
 {% extends "layouts/app.html" %}
-{% load unfold %}
+{% load static unfold %}
 {% block titulo %}Síntese · Processo {{ processo.numero_formatado }}{% endblock %}
+{% block extrahead %}
+    {{ block.super }}
+    <script src="{% static 'sintese/etapas.js' %}"></script>
+{% endblock %}
 {% block trilha %}
     {% url 'sintese:sinteses' as url_sinteses %}{% include "layouts/_trilha_item.html" with rotulo="Sínteses" url=url_sinteses %}
     {% url 'sintese:sintese' execucao.sintese_id as url_sintese %}{% include "layouts/_trilha_item.html" with rotulo="Processo "|add:processo.numero_formatado url=url_sintese %}
@@ -24,7 +28,7 @@
         </div>
     </div>
 
-    <section class="bg-white border border-base-200 mb-4 px-4 py-3 rounded-default shadow-xs dark:bg-base-900 dark:border-base-800">
+    <section class="bg-white border border-base-200 mb-4 px-4 py-3 rounded-default shadow-xs dark:bg-base-900 dark:border-base-800" x-data="etapasDaSintese()">
         {% include "sintese/_andamento.html" %}
         {% if execucao.estado == "falhou" %}{% with falha=execucao.transicoes.last %}<p class="mt-2 text-red-700 text-sm dark:text-red-400">{{ falha.motivo }}</p>{% endwith %}{% endif %}
     </section>

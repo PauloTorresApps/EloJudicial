@@ -4,7 +4,7 @@ from django.test import RequestFactory
 from django.urls import reverse
 
 from sintese import execucao as fluxo
-from sintese import llm
+from sintese import llm, progresso
 from sintese.models import DecisaoGate, Execucao, VersaoSintese
 from sintese.tests.test_consolidacao import TEXTO_DECISAO, BaseConsolidacao, delta, item, narrativa
 from sintese.tests.test_fonte import DECISAO, NUMERO
@@ -146,6 +146,28 @@ class Telas(BaseConsolidacao):
     def test_andamento_recarrega_quando_a_etapa_espera_o_usuario(self):
         e = self.gerar_pela_tela()
         self.assertEqual(self.client.get(self.url('andamento', e))['HX-Refresh'], 'true')
+
+    def test_revisao_mostra_as_etapas_concluidas_com_cada_peca_e_fase(self):
+        e = self.aprovar_e_gerar()
+        pagina = self.client.get(self.url('execucao', e))
+        self.assertContains(pagina, 'x-data="etapasDaSintese()"')
+        for nome in ('Análise das peças', 'Ligação entre as peças', 'Redação das fases', 'Sua revisão'):
+            self.assertContains(pagina, nome)
+        self.assertContains(pagina, 'elo-etapa--aguardando')  # a revisão espera o dono
+        self.assertContains(pagina, 'class="elo-etapa-item elo-etapa-item--ok"')
+        self.assertNotContains(pagina, ' open>')  # nada em curso: as etapas vêm fechadas
+
+    def test_andamento_traz_o_spinner_da_peca_em_processamento(self):
+        self.com_paginas(DECISAO, TEXTO_DECISAO)
+        e = self.gerar_pela_tela()
+        fluxo.iniciar_mapeamento(e)  # aprovada, sem rodar as tarefas
+        unidade = e.unidades.get()
+        with progresso.processando('unidade', unidade.pk, prazo=60):
+            fragmento = self.client.get(self.url('andamento', e))
+        self.assertContains(fragmento, 'class="elo-etapa-item elo-etapa-item--processando"')
+        self.assertContains(fragmento, 'progress_activity')
+        self.assertContains(fragmento, 'em processamento')
+        self.assertContains(fragmento, ' open>')  # a etapa em curso vem aberta
 
     def test_historico_mostra_modelo_e_custo(self):
         e = self.aprovar_e_gerar()
