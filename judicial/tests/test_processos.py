@@ -297,7 +297,7 @@ class PaginaProcessoTests(Base):
         self.assertIn('requisicaoConsultarProcesso', corpo)
         self.assertIn(sha256(self.SENHA.encode('utf-8')).hexdigest(), corpo)
         for texto in (NUMERO_FORMATADO, '1ª Vara Cível de Palmas', 'RÉU', 'FULANO DE TAL',
-                      '(123.456.789-09)', 'Pessoa Física', 'BELTRANA ADVOGADA', 'OAB/TO 1234',
+                      '<span class="elo-mono">123.456.789-09</span> · Pessoa Física', 'BELTRANA ADVOGADA', 'OAB/TO 1234',
                       'Terceiro', 'DELEGACIA DE POLÍCIA DE PALMAS', 'PROCURADOR DO ESTADO',
                       'Indenização por Dano Moral', 'R$ 15.000,50', '2024.0001234-01 DP Palmas', 'Idoso',
                       'Informações adicionais', 'Rito processual', 'Ordinário', 'Antecipação de tutela',
@@ -306,7 +306,7 @@ class PaginaProcessoTests(Base):
                       'Distribuído por sorteio', 'INIC1', 'PROC1', 'ANEXO2', 'CERT1', 'Evento não gerou documento',
                       'Pesquisar nos eventos'):
             self.assertContains(resp, texto)
-        self.assertContains(resp, 'Eventos <span class="font-normal text-subtle text-sm">(3)</span>', html=False)
+        self.assertContains(resp, 'Eventos <span class="elo-pilula elo-pilula--contador">3</span>', html=False)
         self.assertContains(resp, 'title="Abrir PETIÇÃO INICIAL · 15/03/2024 14:20 · 43 KB"')
         # representantes aparecem sem descrição de cargo/função
         for cargo in ('Advocacia pública', 'Advogado(a)', 'Representante:'):
@@ -447,6 +447,33 @@ class PaginacaoEventosTests(Base):
         self.assertContains(self.client.get(self.url_processo(self.amb1)), 'judicial/eventos.js')
 
 
+class PartesDoProcessoTests(Base):
+    """Polo ativo e passivo lado a lado no alto das partes; os demais polos, empilhados abaixo."""
+
+    def dados_com_polos(self, *codigos):
+        resultado = mni.ClienteMNI300.interpretar_processo(RESPOSTA_PROCESSO)
+        resultado.processo.polos = [mni.Polo(codigo=c, partes=[mni.Parte(nome=f'PARTE {c}')]) for c in codigos]
+        return self.dados_do_processo(resultado)
+
+    def test_ativo_primeiro_mesmo_que_o_tribunal_mande_o_passivo_antes(self):
+        p = mni.Processo(numero=NUMERO, polos=[mni.Polo(codigo='TC'), mni.Polo(codigo='PA'), mni.Polo(codigo='AT')])
+        self.assertEqual([pl.codigo for pl in p.polos_principais], ['AT', 'PA'])
+        self.assertEqual([pl.codigo for pl in p.outros_polos], ['TC'])
+
+    def test_principais_no_alto_e_os_demais_abaixo(self):
+        html = self.dados_com_polos('TC', 'PA', 'FL', 'AT', 'VI').content.decode()
+        principais = html[html.index('elo-polos-principais'):html.index('elo-polos-outros')]
+        outros = html[html.index('elo-polos-outros'):html.index('id="processo-assuntos"')]
+        self.assertLess(principais.index('PARTE AT'), principais.index('PARTE PA'))
+        for codigo in ('TC', 'FL', 'VI'):  # na ordem do tribunal
+            self.assertNotIn(f'PARTE {codigo}', principais)
+        self.assertEqual([outros.index(f'PARTE {c}') for c in ('TC', 'FL', 'VI')],
+                         sorted(outros.index(f'PARTE {c}') for c in ('TC', 'FL', 'VI')))
+
+    def test_sem_outros_polos_nao_ha_a_faixa_de_baixo(self):
+        self.assertNotContains(self.dados_com_polos('AT', 'PA'), 'elo-polos-outros')
+
+
 class CapaDoProcessoTests(Base):
     def dados(self, processo_sem_prioridade=False):
         resultado = mni.ClienteMNI300.interpretar_processo(RESPOSTA_PROCESSO)
@@ -479,17 +506,18 @@ class CapaDoProcessoTests(Base):
 
 
 class _Toggles(HTMLParser):
-    """{id do documento: marcado?} dos toggles de seleção, sem depender da ordem dos atributos."""
+    """{id do documento: marcado?} e {id: dica} dos toggles de seleção, sem depender da ordem dos atributos."""
 
     def __init__(self, html):
         super().__init__()
-        self.marcados = {}
+        self.marcados, self.dicas = {}, {}
         self.feed(html)
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         if tag == 'input' and attrs.get('name') == 'documentos':
             self.marcados[attrs['value']] = 'checked' in attrs
+            self.dicas[attrs['value']] = attrs.get('title')
 
 
 class SelecaoDeDocumentosTests(Base):
@@ -512,6 +540,12 @@ class SelecaoDeDocumentosTests(Base):
                          {'d1': True, 'd1a': False, 'd2': False, 'd3': False})
         # Contador no topo da tabela (o navegador o atualiza a cada toggle).
         self.assertContains(resp, 'x-text="resumoSelecao">1/4 arquivos selecionados<', html=False)
+
+    def test_dica_do_toggle_diz_o_que_o_clique_faz(self):
+        resp = self.dados_do_processo(mni.ClienteMNI300.interpretar_processo(self.RESPOSTA))
+        self.assertEqual(_Toggles(resp.content.decode()).dicas,
+                         {'d1': 'Remover da ingestão', 'd1a': 'Adicionar à ingestão',
+                          'd2': 'Adicionar à ingestão', 'd3': 'Adicionar à ingestão'})
 
     def test_sistema_sem_lista_nao_marca_nenhum_documento(self):
         self.eproc.tipos_documento_marcados.all().delete()

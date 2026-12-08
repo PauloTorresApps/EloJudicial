@@ -87,9 +87,21 @@ function eventosPaginados() {
             this.$root.scrollIntoView({ block: 'start', behavior: 'smooth' });
         },
 
-        // Um único listener no <tbody> (x-on:change): soma ou subtrai sem recontar os milhares de toggles.
+        // Um único listener no <tbody> (x-on:change): soma ou subtrai sem recontar os milhares de toggles e troca
+        // a dica do toggle pelo que o próximo clique faz (a inicial vem de _selecao_documento.html).
         contarSelecao(alvo) {
-            if (alvo.name === 'documentos') this.arquivosSelecionados += alvo.checked ? 1 : -1;
+            if (alvo.name !== 'documentos') return;
+            this.arquivosSelecionados += alvo.checked ? 1 : -1;
+            alvo.title = alvo.checked ? 'Remover da ingestão' : 'Adicionar à ingestão';
+        },
+
+        // "Limpar seleção": desmarca os toggles de todas as páginas (a seleção inicial volta ao recarregar a tela).
+        limparSelecao() {
+            this.$refs.corpo.querySelectorAll('input[name="documentos"]:checked').forEach((t) => {
+                t.checked = false;
+                t.title = 'Adicionar à ingestão';
+            });
+            this.arquivosSelecionados = 0;
         },
 
         get resumoSelecao() {

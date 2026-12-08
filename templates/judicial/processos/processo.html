@@ -10,11 +10,18 @@
     {% include "layouts/_trilha_item.html" with rotulo="Processo "|add:numero_formatado %}
 {% endblock %}
 {% block content %}
-    <div class="flex flex-col gap-4 mb-6 md:flex-row md:items-center justify-between">
-        <div>
-            <h1 class="font-semibold text-2xl text-important tracking-tight">Consulta processual · Detalhes do processo</h1>
-            <p id="estado-acesso" class="mt-1 text-subtle">
-                {{ sistema.nome }} · {{ ambiente.descricao }}{% if senha_ok %} · consultado como <strong class="text-important">{{ credencial.login }}</strong>{% endif %}
+    <div class="elo-processo-topo">
+        <div class="min-w-0">
+            <p class="elo-sobretitulo">Consulta processual · Detalhes do processo</p>
+            <h1 class="elo-processo-titulo" x-data="{ copiado: false }">
+                Processo {{ numero_formatado }}
+                <button type="button" class="elo-icone-botao" aria-label="Copiar o número do processo" x-bind:title="copiado ? 'Copiado' : 'Copiar o número'"
+                        x-on:click="navigator.clipboard.writeText('{{ numero_formatado }}').then(() => { copiado = true; setTimeout(() => copiado = false, 1500) })">
+                    <span class="material-symbols-outlined" aria-hidden="true" x-text="copiado ? 'check' : 'content_copy'">content_copy</span>
+                </button>
+            </h1>
+            <p id="estado-acesso" class="elo-processo-acesso">
+                {{ sistema.nome }} · {{ ambiente.descricao }}{% if senha_ok %} · consultado como <strong>{{ credencial.login }}</strong>{% endif %}
             </p>
         </div>
         <div class="flex flex-wrap gap-3">

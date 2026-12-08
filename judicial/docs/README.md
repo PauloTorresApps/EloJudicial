@@ -16,3 +16,4 @@ nem reescrita. Se mudar, uma nova decisão a substitui.
 | [0006](0006-ritmo-adaptativo-do-limitador.md) | Ritmo adaptativo do limitador | Aceita | 2026-12-02 |
 | [0007](0007-numero-oficial-do-evento-e-ordem-no-evento.md) | Número oficial do evento (`idMovimento`) e ordem dos documentos pelo ordinal do rótulo | Aceita | 2026-12-05 |
 | [0008](0008-chave-do-processo-na-consulta.md) | Chave do processo enviada com o "Atualizar" (`parametros nome="chave"` no MNI 3.0) | Aceita | 2026-12-08 |
+| [0009](0009-redesenho-da-tela-do-processo.md) | Redesenho da tela de detalhes do processo (mantidos a chave e o Atualizar) | Aceita | 2026-12-08 |

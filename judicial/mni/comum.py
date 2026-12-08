@@ -477,8 +477,8 @@ class Processo:
 
     @property
     def polos_principais(self):
-        """Polo ativo e passivo, exibidos lado a lado."""
-        return [p for p in self.polos if p.codigo in ('AT', 'PA')]
+        """Polo ativo e passivo, exibidos lado a lado no alto das partes: o ativo sempre primeiro."""
+        return sorted((p for p in self.polos if p.codigo in ('AT', 'PA')), key=lambda p: p.codigo != 'AT')
 
     @property
     def outros_polos(self):

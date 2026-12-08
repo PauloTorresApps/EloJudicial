@@ -1270,3 +1270,853 @@ html.dark .elo-etiqueta--sigilo {
 .elo-avisos--processos .elo-movimento-topo + .elo-fichas {
     margin-top: 0.5rem;
 }
+
+/* ==========================================================================
+ * Detalhes do processo (templates/judicial/processos/processo.html e _processo.html).
+ * Topo com o número, capa com o resumo, abas de âncora, partes por polo, blocos
+ * recolhíveis e a tabela de eventos com a faixa de seleção para a ingestão.
+ * ========================================================================== */
+
+.elo-processo-topo {
+    align-items: flex-end;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem 1.5rem;
+    justify-content: space-between;
+    margin-bottom: 1.25rem;
+}
+
+.elo-processo-titulo {
+    align-items: center;
+    color: var(--elo-texto-forte);
+    display: flex;
+    flex-wrap: wrap;
+    font-size: 1.75rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    gap: 0.25rem 0.75rem;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+    margin-top: 0.25rem;
+}
+
+.elo-processo-acesso {
+    color: var(--elo-texto-suave);
+    font-size: 0.875rem;
+    margin-top: 0.375rem;
+}
+
+.elo-processo-acesso strong {
+    color: var(--elo-texto-forte);
+    font-weight: 600;
+}
+
+/* Botão só com ícone (copiar etc.): área de toque de 36 px. */
+.elo-icone-botao {
+    align-items: center;
+    background: var(--elo-superficie);
+    border: 1px solid var(--elo-borda);
+    border-radius: 0.5rem;
+    color: var(--color-base-600);
+    cursor: pointer;
+    display: inline-flex;
+    flex-shrink: 0;
+    height: 2.25rem;
+    justify-content: center;
+    transition: background-color 150ms ease, color 150ms ease;
+    width: 2.25rem;
+}
+
+.elo-icone-botao .material-symbols-outlined {
+    font-size: 1.125rem;
+}
+
+.elo-icone-botao:hover {
+    background: var(--color-base-50);
+    color: var(--elo-texto-forte);
+}
+
+html.dark .elo-icone-botao {
+    color: var(--color-base-300);
+}
+
+html.dark .elo-icone-botao:hover {
+    background: var(--color-base-800);
+}
+
+.elo-icone-botao:focus-visible {
+    outline: 2px solid var(--color-primary-600);
+    outline-offset: 2px;
+}
+
+/* ---------- Cartões da tela ---------- */
+.elo-cartao {
+    background: var(--elo-superficie);
+    border: 1px solid var(--elo-borda);
+    border-radius: var(--elo-raio);
+    box-shadow: var(--elo-sombra-1);
+    margin-bottom: 1.25rem;
+    overflow: hidden;
+    scroll-margin-top: 5rem;
+}
+
+.elo-processo-grade {
+    align-items: start;
+    display: grid;
+    gap: 0 1.25rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+}
+
+/* ---------- Capa: faixa de situação + resumo ---------- */
+.elo-capa-faixa {
+    align-items: center;
+    border-bottom: 1px solid var(--elo-borda);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.5rem;
+    justify-content: space-between;
+    padding: 1rem 1.5rem;
+}
+
+.elo-capa-identidade {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.elo-capa-selos {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+}
+
+.elo-capa-acoes {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    justify-content: flex-end;
+}
+
+.elo-capa-sincronia {
+    color: var(--elo-texto-suave);
+    font-size: 0.8125rem;
+}
+
+.elo-capa-verificando {
+    align-items: center;
+    color: var(--elo-texto-suave);
+    display: inline-flex;
+    font-size: 0.8125rem;
+    gap: 0.25rem;
+}
+
+.elo-capa-verificando .material-symbols-outlined {
+    font-size: 1rem;
+}
+
+/* Pílulas: situação, prioridades e sigilo. */
+.elo-pilula {
+    align-items: center;
+    background: var(--elo-cinza-fundo);
+    border-radius: 9999px;
+    color: var(--color-base-700);
+    display: inline-flex;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    gap: 0.375rem;
+    line-height: 1.4;
+    padding: 0.1875rem 0.625rem;
+}
+
+html.dark .elo-pilula {
+    color: var(--color-base-200);
+}
+
+.elo-pilula .material-symbols-outlined {
+    font-size: 0.9375rem;
+}
+
+.elo-pilula--situacao {
+    background: var(--elo-azul-fundo);
+    color: var(--elo-azul);
+}
+
+.elo-pilula--situacao::before {
+    background: currentColor;
+    border-radius: 9999px;
+    content: "";
+    height: 0.5rem;
+    width: 0.5rem;
+}
+
+.elo-pilula--prioridade {
+    background: var(--elo-verde-fundo);
+    color: var(--elo-verde);
+}
+
+.elo-pilula--sigilo {
+    background: var(--elo-ambar-fundo);
+    color: var(--elo-ambar);
+}
+
+.elo-pilula--contador {
+    font-size: 0.75rem;
+    padding: 0.0625rem 0.5rem;
+}
+
+/* Chave do processo + Atualizar (a chave vai ao tribunal com o Atualizar: judicial/docs/0008). */
+.elo-capa-chave {
+    align-items: center;
+    display: flex;
+    gap: 0.5rem;
+}
+
+.elo-campo {
+    background: var(--elo-superficie);
+    border: 1px solid var(--color-base-300);
+    border-radius: 0.625rem;
+    color: var(--elo-texto-forte);
+    font-size: 0.875rem;
+    height: 2.375rem;
+    min-width: 0;
+    padding: 0 0.75rem;
+}
+
+html.dark .elo-campo {
+    border-color: var(--color-base-700);
+}
+
+.elo-campo::placeholder {
+    color: var(--elo-texto-suave);
+}
+
+.elo-campo:focus-visible {
+    border-color: var(--color-primary-600);
+    outline: 2px solid var(--color-primary-600);
+    outline-offset: 0;
+}
+
+.elo-campo--chave {
+    font-family: var(--elo-mono);
+    width: 12rem;
+}
+
+.elo-capa-chave .elo-botao {
+    height: 2.375rem;
+}
+
+.elo-capa-chave .elo-botao:disabled,
+.elo-campo:disabled {
+    cursor: wait;
+    opacity: 0.7;
+}
+
+.elo-resumo-processo {
+    display: grid;
+    gap: 1.25rem 2rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(13.75rem, 100%), 1fr));
+    padding: 1.25rem 1.5rem;
+}
+
+.elo-resumo-processo > div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+}
+
+.elo-resumo-processo dt {
+    color: var(--elo-texto-suave);
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
+.elo-resumo-processo dd {
+    color: var(--elo-texto-forte);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+/* ---------- Abas de âncora ---------- */
+.elo-abas {
+    border-bottom: 1px solid var(--elo-borda);
+    margin-bottom: 1.25rem;
+}
+
+.elo-abas ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+}
+
+.elo-abas a {
+    border-radius: 0.375rem 0.375rem 0 0;
+    color: var(--color-base-600);
+    display: block;
+    font-weight: 500;
+    padding: 0.625rem 0.75rem;
+}
+
+html.dark .elo-abas a {
+    color: var(--color-base-300);
+}
+
+.elo-abas a:hover {
+    box-shadow: inset 0 -2px 0 var(--color-primary-600);
+    color: var(--elo-texto-forte);
+}
+
+.elo-abas a span {
+    color: var(--elo-texto-suave);
+    font-weight: 400;
+}
+
+.elo-abas a:focus-visible {
+    outline: 2px solid var(--color-primary-600);
+    outline-offset: -2px;
+}
+
+/* ---------- Bloco recolhível (partes, assuntos, informações) ---------- */
+.elo-bloco-titulo {
+    align-items: center;
+    color: var(--elo-texto-forte);
+    cursor: pointer;
+    display: flex;
+    font-size: 1rem;
+    font-weight: 600;
+    gap: 0.625rem;
+    min-height: 3.25rem;
+    padding: 0.75rem 1.5rem;
+    text-align: left;
+    width: 100%;
+}
+
+.elo-bloco-titulo:hover {
+    background: var(--color-base-50);
+}
+
+html.dark .elo-bloco-titulo:hover {
+    background: rgb(255 255 255 / 0.03);
+}
+
+.elo-bloco-titulo:focus-visible {
+    outline: 2px solid var(--color-primary-600);
+    outline-offset: -2px;
+}
+
+.elo-bloco-titulo > .material-symbols-outlined {
+    color: var(--elo-texto-suave);
+    transition: transform 150ms ease;
+}
+
+.elo-bloco-titulo[aria-expanded="true"] > .material-symbols-outlined {
+    transform: rotate(90deg);
+}
+
+.elo-bloco-corpo {
+    border-top: 1px solid var(--elo-borda);
+}
+
+.elo-bloco-vazio {
+    color: var(--elo-texto-suave);
+    padding: 1rem 1.5rem;
+}
+
+.elo-lista-simples {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    padding: 1rem 1.5rem;
+}
+
+.elo-lista-simples li {
+    color: var(--elo-texto-forte);
+}
+
+/* ---------- Partes: polo ativo e passivo lado a lado; os demais polos empilhados abaixo ---------- */
+.elo-polos-principais {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(17.5rem, 100%), 1fr));
+}
+
+.elo-polos-outros {
+    display: flex;
+    flex-direction: column;
+}
+
+.elo-polo {
+    border-color: var(--elo-borda);
+    border-style: solid;
+    border-width: 0 1px 1px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+    margin: 0 -1px -1px 0;  /* as bordas da última coluna e da última linha ficam sob a do cartão */
+    min-width: 0;
+    padding: 1.25rem 1.5rem;
+}
+
+.elo-polo-nome {
+    align-items: baseline;
+    color: var(--color-base-700);
+    display: flex;
+    flex-wrap: wrap;
+    font-size: 0.75rem;
+    font-weight: 700;
+    gap: 0.5rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+html.dark .elo-polo-nome {
+    color: var(--color-base-300);
+}
+
+.elo-polo-nome span {
+    color: var(--elo-texto-suave);
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.elo-polo ul {
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+}
+
+.elo-parte {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.elo-parte-nome {
+    color: var(--elo-texto-forte);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.elo-parte-detalhe {
+    color: var(--elo-texto-suave);
+    font-size: 0.8125rem;
+}
+
+.elo-mono {
+    color: var(--elo-texto-forte);
+    font-family: var(--elo-mono);
+    font-size: 0.78rem;
+}
+
+.elo-representante {
+    align-items: flex-start;
+    background: var(--color-base-50);
+    border-radius: 0.5rem;
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.25rem;
+    padding: 0.5rem 0.625rem;
+}
+
+html.dark .elo-representante {
+    background: rgb(255 255 255 / 0.04);
+}
+
+.elo-representante .material-symbols-outlined {
+    color: var(--elo-texto-suave);
+    font-size: 1rem;
+    margin-top: 0.125rem;
+}
+
+.elo-representante-nome {
+    color: var(--elo-texto-forte);
+    display: block;
+    font-size: 0.8125rem;
+    font-weight: 500;
+}
+
+.elo-representante-inscricao {
+    color: var(--elo-texto-suave);
+    display: block;
+    font-size: 0.75rem;
+}
+
+/* ---------- Informações adicionais ---------- */
+.elo-info-lista {
+    display: grid;
+    gap: 1rem 1.5rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+    padding: 1rem 1.5rem;
+}
+
+.elo-info-lista dt {
+    color: var(--elo-texto-suave);
+    font-size: 0.75rem;
+}
+
+.elo-info-lista dd {
+    color: var(--elo-texto-forte);
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+
+/* ---------- Eventos ---------- */
+.elo-eventos-topo {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1rem;
+    justify-content: space-between;
+    padding: 1rem 1.5rem;
+}
+
+.elo-eventos-titulo {
+    align-items: center;
+    color: var(--elo-texto-forte);
+    display: flex;
+    font-size: 1rem;
+    font-weight: 600;
+    gap: 0.625rem;
+}
+
+.elo-busca {
+    align-items: center;
+    display: flex;
+    max-width: 100%;
+    position: relative;
+    width: 18rem;
+}
+
+.elo-busca .material-symbols-outlined {
+    color: var(--elo-texto-suave);
+    font-size: 1.125rem;
+    left: 0.75rem;
+    pointer-events: none;
+    position: absolute;
+}
+
+.elo-busca .elo-campo {
+    padding-left: 2.25rem;
+    width: 100%;
+}
+
+/* Faixa de seleção para a ingestão: conta todas as páginas (eventos.js). */
+.elo-selecao {
+    align-items: center;
+    background: var(--color-primary-50);
+    border-bottom: 1px solid var(--color-primary-200);
+    border-top: 1px solid var(--color-primary-200);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    justify-content: space-between;
+    padding: 0.625rem 1.5rem;
+}
+
+html.dark .elo-selecao {
+    background: rgb(101 149 209 / 0.1);
+    border-color: rgb(101 149 209 / 0.25);
+}
+
+.elo-selecao-texto {
+    align-items: center;
+    color: var(--color-primary-800);
+    display: flex;
+    gap: 0.5rem;
+}
+
+html.dark .elo-selecao-texto {
+    color: var(--color-primary-200);
+}
+
+.elo-selecao-texto strong {
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+}
+
+.elo-selecao-acoes {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.elo-botao-texto {
+    border-radius: 0.5rem;
+    color: var(--color-primary-700);
+    cursor: pointer;
+    font-size: 0.875rem;
+    font-weight: 600;
+    padding: 0.5rem 0.75rem;
+}
+
+.elo-botao-texto:hover {
+    background: rgb(49 92 146 / 0.08);
+}
+
+.elo-botao-texto:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+html.dark .elo-botao-texto {
+    color: var(--color-primary-300);
+}
+
+.elo-botao-texto:focus-visible {
+    outline: 2px solid var(--color-primary-600);
+    outline-offset: 2px;
+}
+
+.elo-selecao .elo-botao-primario:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+.elo-eventos-rolagem {
+    overflow-x: auto;
+}
+
+.elo-eventos {
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    min-width: 50rem;
+    width: 100%;
+}
+
+.elo-eventos th {
+    background: var(--color-base-50);
+    border-bottom: 1px solid var(--elo-borda);
+    color: var(--color-base-600);
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.625rem 1rem;
+    text-align: left;
+    white-space: nowrap;
+}
+
+html.dark .elo-eventos th {
+    background: rgb(255 255 255 / 0.03);
+    color: var(--color-base-300);
+}
+
+.elo-eventos td {
+    border-bottom: 1px solid var(--elo-borda);
+    padding: 1rem;
+    vertical-align: top;
+}
+
+.elo-eventos th:first-child,
+.elo-eventos td:first-child {
+    padding-left: 1.5rem;
+}
+
+.elo-eventos th:last-child,
+.elo-eventos td:last-child {
+    padding-right: 1.5rem;
+}
+
+.elo-eventos tbody tr:hover {
+    background: var(--color-base-50);
+}
+
+html.dark .elo-eventos tbody tr:hover {
+    background: rgb(255 255 255 / 0.02);
+}
+
+.elo-evento-numero {
+    color: var(--elo-texto-forte);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    width: 4.5rem;
+}
+
+.elo-evento-data {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    width: 8rem;
+}
+
+.elo-evento-data time {
+    color: var(--elo-texto-forte);
+    display: flex;
+    flex-direction: column;
+}
+
+.elo-evento-data time span + span {
+    color: var(--elo-texto-suave);
+    font-size: 0.75rem;
+}
+
+.elo-evento-descricao {
+    color: var(--elo-texto-forte);
+    font-weight: 600;
+}
+
+.elo-evento-complemento {
+    color: var(--elo-texto-suave);
+    font-size: 0.8125rem;
+    margin-top: 0.25rem;
+    max-width: 62ch;
+}
+
+.elo-evento-documentos {
+    width: 15rem;
+}
+
+.elo-documentos {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+}
+
+.elo-documento {
+    align-items: center;
+    display: flex;
+    gap: 0.625rem;
+}
+
+.elo-documento--vinculado {
+    padding-left: 1.25rem;
+}
+
+.elo-documento a {
+    align-items: center;
+    color: var(--color-primary-700);
+    display: inline-flex;
+    font-weight: 500;
+    gap: 0.25rem;
+    white-space: nowrap;
+}
+
+.elo-documento--vinculado a {
+    font-size: 0.8125rem;
+}
+
+.elo-documento a:hover {
+    color: var(--color-primary-800);
+    text-decoration: underline;
+}
+
+html.dark .elo-documento a {
+    color: var(--color-primary-400);
+}
+
+html.dark .elo-documento a:hover {
+    color: var(--color-primary-300);
+}
+
+.elo-documento .material-symbols-outlined {
+    font-size: 1rem;
+}
+
+.elo-evento-sem-documento {
+    color: var(--elo-texto-suave);
+    font-size: 0.8125rem;
+}
+
+.elo-eventos-vazio {
+    color: var(--elo-texto-suave);
+    padding: 1.5rem;
+    text-align: center;
+}
+
+.elo-eventos-vazio--sem-eventos {
+    border-top: 1px solid var(--elo-borda);
+}
+
+.elo-eventos-rodape {
+    align-items: center;
+    border-top: 1px solid var(--elo-borda);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1rem;
+    justify-content: space-between;
+    padding: 0.75rem 1.5rem;
+}
+
+.elo-eventos-rodape-acoes {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1rem;
+}
+
+.elo-eventos-resumo {
+    color: var(--elo-texto-suave);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.elo-por-pagina {
+    align-items: center;
+    color: var(--elo-texto-suave);
+    display: flex;
+    font-size: 0.8125rem;
+    gap: 0.5rem;
+}
+
+.elo-por-pagina .elo-campo {
+    height: 2.25rem;
+    padding-right: 0.5rem;
+}
+
+.elo-paginacao {
+    align-items: center;
+    display: flex;
+    gap: 0.25rem;
+}
+
+.elo-paginacao-atual {
+    color: var(--elo-texto-forte);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    padding: 0 0.5rem;
+    white-space: nowrap;
+}
+
+.elo-paginacao .elo-icone-botao:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+}
+
+@media (max-width: 640px) {
+    .elo-capa-faixa,
+    .elo-resumo-processo,
+    .elo-eventos-topo,
+    .elo-selecao,
+    .elo-eventos-rodape,
+    .elo-polo {
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
+
+    .elo-capa-acoes,
+    .elo-capa-chave {
+        justify-content: flex-start;
+        width: 100%;
+    }
+
+    .elo-campo--chave {
+        flex: 1;
+        width: auto;
+    }
+
+    .elo-busca {
+        width: 100%;
+    }
+}
+
+@media print {
+    .elo-abas,
+    .elo-capa-chave,
+    .elo-selecao,
+    .elo-eventos-rodape,
+    .elo-busca {
+        display: none !important;
+    }
+}

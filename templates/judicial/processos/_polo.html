@@ -1,0 +1,7 @@
+{% comment %}Uma coluna de partes (um polo) na tela do processo. Parâmetro: polo.{% endcomment %}
+<div class="elo-polo">
+    <h3 class="elo-polo-nome">{{ polo.nome }} <span>{{ polo.partes|length }}</span></h3>
+    <ul>
+        {% for parte in polo.partes %}{% include "judicial/processos/_parte.html" %}{% endfor %}
+    </ul>
+</div>

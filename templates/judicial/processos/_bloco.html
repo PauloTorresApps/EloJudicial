@@ -1,0 +1,17 @@
+{% comment %}
+Bloco recolhível da tela do processo (partes, assuntos, informações adicionais).
+Parâmetros: ancora (id da seção), titulo, contador (opcional), aberta (bool), conteudo.
+{% endcomment %}
+<section id="{{ ancora }}" class="elo-cartao" x-data="{ aberta: {{ aberta|yesno:'true,false' }} }">
+    <h2>
+        <button type="button" class="elo-bloco-titulo" x-on:click="aberta = !aberta" aria-expanded="{{ aberta|yesno:'true,false' }}"
+                x-bind:aria-expanded="aberta.toString()" aria-controls="{{ ancora }}-conteudo">
+            <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+            {{ titulo }}
+            {% if contador is not None %}<span class="elo-pilula elo-pilula--contador">{{ contador }}</span>{% endif %}
+        </button>
+    </h2>
+    <div id="{{ ancora }}-conteudo" class="elo-bloco-corpo" x-show="aberta"{% if not aberta %} x-cloak{% endif %}>
+        {{ conteudo }}
+    </div>
+</section>
