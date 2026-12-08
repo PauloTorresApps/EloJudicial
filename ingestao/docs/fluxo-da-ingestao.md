@@ -101,7 +101,7 @@ sequenceDiagram
             Note over T: depois da 3ª nova tentativa → "erro"
         else sucesso
             M-->>T: documentos (base64 no XML ou anexos MTOM)
-            Note over T: associa cada conteúdo ao arquivo pelo id,<br/>o que não veio vai para "erro"
+            Note over T: associa cada conteúdo ao arquivo pelo id,<br/>o que não veio vai para "erro";<br/>falha ao guardar um arquivo → só ele em "erro"
             T->>T: guarda o original e extrai o texto (seção 3)
         end
     end
@@ -226,7 +226,7 @@ stateDiagram-v2
     reconhecendo --> sem_texto: nenhuma página aproveitável mesmo com OCR
     baixando --> parcial: parte das páginas precisa de OCR (OCR desligado)
     baixando --> sem_texto: nenhuma página com texto aproveitável
-    baixando --> erro: não veio na resposta, grande demais<br/>ou falhas esgotadas
+    baixando --> erro: não veio na resposta, grande demais,<br/>falha ao guardar ou falhas esgotadas
     baixando --> pendente: falha de comunicação (nova tentativa)
     baixando --> aguardando_senha: senha expirada ou recusada
     pendente --> aguardando_senha: tribunal recusou a senha do lote

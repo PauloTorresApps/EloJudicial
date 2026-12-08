@@ -129,8 +129,14 @@ def _guardar_grupo(grupo, ids, resultado):
         doc = recebidos.pop(arquivo.id_documento, None)
         if doc is None:
             sem_conteudo.append(arquivo)
-        else:
+            continue
+        # Um arquivo com problema (ex.: o NUL que o PostgreSQL recusa) não pode parar o lote: sem isto, a tarefa
+        # caía e os demais ficavam em "baixando" sem aviso. Só ele fica em erro; repetir não adiantaria.
+        try:
             _guardar(arquivo, doc)
+        except Exception as exc:
+            logger.exception('Lote %s: falha ao guardar o arquivo %s', arquivo.lote_id, arquivo.pk)
+            _marcar([arquivo], Situacao.ERRO, f'Falha ao guardar o documento: {exc}'[:500])
     _marcar(sem_conteudo, Situacao.ERRO, ' '.join(resultado.mensagens) or 'O tribunal não enviou o conteúdo.')
 
 

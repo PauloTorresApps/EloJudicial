@@ -244,6 +244,22 @@ class IngestaoTests(ArmazenamentoTemporario, Base):
         self.assertEqual((certidao.situacao, certidao.mensagem), (Situacao.ERRO, 'O tribunal não enviou o conteúdo.'))
         self.assertFalse(certidao.arquivo)
 
+    def test_falha_ao_guardar_um_arquivo_so_falha_ele(self):
+        """Antes, a exceção derrubava a tarefa e os demais ficavam em "baixando" sem aviso (o NUL de um CALC2)."""
+        self.exibir_processo()
+
+        def extrair(dados, mimetype, encoding=''):
+            if mimetype == 'application/pdf':
+                raise ValueError('texto inválido')
+            return extrair_texto(dados, mimetype, encoding)
+
+        with mock.patch('ingestao.tasks.extrair_texto', side_effect=extrair), self.assertLogs('ingestao.tasks', 'ERROR'):
+            _, consultar = self.ingerir(['d1', 'd3'])
+        inicial, certidao = ArquivoIngerido.objects.order_by('pk')
+        self.assertEqual((inicial.situacao, inicial.mensagem), (Situacao.ERRO, 'Falha ao guardar o documento: texto inválido'))
+        self.assertEqual(certidao.situacao, Situacao.PRONTO)
+        self.assertEqual(consultar.call_count, 1)  # sem nova tentativa: repetir não adiantaria
+
     def test_resposta_grande_demais_divide_o_lote_ao_meio(self):
         self.exibir_processo()
 
