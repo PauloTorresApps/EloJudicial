@@ -1,7 +1,8 @@
 """{% botao_sintese ambiente_pk numero %}: o botão "Gerar síntese" nas telas do processo e do lote.
 
-As telas do judicial e da ingestão só carregam a tag; não importam nada da síntese. Com o módulo desligado,
-ou sem o processo guardado para o usuário, não mostra nada.
+As telas do judicial e da ingestão só carregam a tag; não importam nada da síntese. Com o módulo desligado, não
+mostra nada. O botão aparece mesmo sem o processo guardado: na tela do processo, a tag roda antes de a consulta
+(htmx) guardá-lo, e "Gerar" confere de novo e avisa se ainda faltar a consulta.
 """
 
 from django import template
@@ -21,7 +22,7 @@ def botao_sintese(context, ambiente_pk, numero):
     try:
         processo_id = fonte.processo_por_numero(request.user, ambiente_pk, numero)
     except fonte.NaoEncontrado:
-        return {'mostrar': False}
+        processo_id = None
     return {'mostrar': True, 'ambiente_pk': ambiente_pk, 'numero': numero, 'voltar_para': request.path,
-            'sintese': Sintese.objects.filter(usuario=request.user, processo_id=processo_id).first(),
+            'sintese': Sintese.objects.filter(usuario=request.user, processo_id=processo_id).first() if processo_id else None,
             'csrf_token': context.get('csrf_token')}

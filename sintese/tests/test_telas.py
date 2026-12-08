@@ -166,8 +166,9 @@ class Telas(BaseConsolidacao):
         modelo = Template('{% load sintese %}{% botao_sintese ambiente numero %}')
         html = modelo.render(Context({'request': request, 'ambiente': self.ambiente.pk, 'numero': NUMERO}))
         self.assertIn('Gerar síntese', html)
-        self.assertNotIn('Gerar síntese', modelo.render(Context({'request': request, 'ambiente': self.ambiente.pk,
-                                                                 'numero': '00000000000000000000'})))
+        # Primeira visita: a tela é montada antes de a consulta guardar o processo; o botão aparece assim mesmo.
+        self.assertIn('Gerar síntese', modelo.render(Context({'request': request, 'ambiente': self.ambiente.pk,
+                                                              'numero': '00000000000000000000'})))
 
     @sintese(HABILITADO=False)
     def test_botao_some_com_o_modulo_desligado(self):
