@@ -7,6 +7,7 @@ Determinístico (regra R1): a ordem vem dos metadados do tribunal (judicial/docs
 from django.db import transaction
 
 from . import fonte as _fonte
+from .fonte import formatar_numero_processo
 from .comum import numero_exibido
 from .models import Alerta, DocumentoAnalisado, MovimentoAnalisado
 from .tabelas import eventos_referidos, natureza_do_documento
@@ -62,6 +63,11 @@ def montar_retrato(execucao, fonte):
                           mensagem=mensagem)
                    for regra, mensagem in fonte.alertas_numeracao)
     alertas.extend(_documentos_excluidos(execucao, fonte))
+    if fonte.vinculados:
+        lista = '; '.join(f'{formatar_numero_processo(n)} ({v or "vínculo não informado"})' for n, v in fonte.vinculados)
+        alertas.append(Alerta(execucao=execucao, regra='autos_apartados', nivel=Nivel.INFO,
+                              mensagem=f'{len(fonte.vinculados)} processo(s) vinculado(s), cujos documentos não '
+                                       f'entram nesta síntese: {lista}.'))
 
     movimentos = [
         MovimentoAnalisado(

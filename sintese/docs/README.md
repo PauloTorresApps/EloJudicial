@@ -128,3 +128,17 @@ As decisões de produto pendentes (D3 a D8) estão na seção 9 do
   como a ingestão o grava (`ArquivoIngerido.nome_ordenado`), também para documentos não ingeridos. Os
   motivos de falha e os alertas passam pela mesma troca (`montagem.sem_ids`). O `[doc:<id>]` continua só
   nos registros internos e nas mensagens ao modelo (identidade, [0005](0005-identidade-e-numero-do-evento.md)).
+- **Verificação** (S8, 2026-12-07; `verificacao.py`, sem LLM; `dados/verificacao.toml`, provisório até o
+  C4): roda ao fim da consolidação, antes da montagem, para os alertas entrarem no texto. As regras do plano
+  que nascem antes ficam onde nascem (retrato, unidades, MAP, vinculação); `falha_extracao` é o
+  `peca_nao_analisada` do MAP. As novas conferem a saída da LLM pelas citações e situações, sem listas de
+  palavras: `citacao_inexistente` (erro), `citacao_natureza_incompativel` (pedido decidido citando só peça
+  que não é ato do juízo), `contradicao_resultado` (pedido decidido ao contrário do resultado da extração
+  da decisão citada; não vale para decisão que, na mesma fase, leva pedidos a situações diferentes: no 189,
+  a decisão do evento 26.1 indeferiu a absolvição sumária e deferiu o prosseguimento),
+  `omissao_ato_decisorio` (decisão analisada que a narrativa da fase não cita), `vigencia_incorreta` (erro;
+  estado final diferente da vigência calculada), `ordem_narrativa` (parágrafo que volta a peça anterior à
+  do parágrafo precedente) e `insumo_baixa_qualidade` (unidade analisada com página sem texto aproveitável).
+  Escore: 100 menos 20 por erro e 5 por aviso (versão 1, gravada na execução).
+- **Autos apartados** (S8, 2026-12-07, escolha do responsável): todo processo vinculado (MNI) vira um
+  alerta `autos_apartados` de informação, com o número e o código do vínculo; não pesa no escore.

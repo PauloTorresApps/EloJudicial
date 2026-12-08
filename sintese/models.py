@@ -61,6 +61,9 @@ class Execucao(models.Model):
         'peças por vincular', default=0,
         help_text='Contador do fan-in do resíduo da vinculação (camada 4, pela LLM; sintese/docs/0002).',
     )
+    escore = models.PositiveSmallIntegerField('escore de confiança', null=True, blank=True,
+                                              help_text='0 a 100, pelos alertas (sintese/dados/verificacao.toml).')
+    versao_escore = models.PositiveSmallIntegerField('versão da fórmula do escore', null=True, blank=True)
     indice = models.TextField('índice do processo', blank=True)
     indice_sha256 = models.CharField('SHA-256 do índice', max_length=64, blank=True)
     criada_em = models.DateTimeField('criada em', auto_now_add=True)

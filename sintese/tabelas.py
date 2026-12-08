@@ -111,3 +111,8 @@ def ancestrais(tabela, codigo):
 def tpu_fases():
     """A tabela de fases (sintese/dados/tpu_fases.toml)."""
     return _ler('tpu_fases')
+
+
+def verificacao():
+    """A tabela da verificação (sintese/dados/verificacao.toml)."""
+    return _ler('verificacao')

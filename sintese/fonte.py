@@ -109,6 +109,7 @@ class Fonte:
     movimentos: tuple[MovimentoDoProcesso, ...]  # do mais antigo ao mais recente
     documentos: tuple[DocumentoDoProcesso, ...]  # na ordem do processo (evento, sequência)
     numeracao_oficial: bool
+    vinculados: tuple[tuple[str, str], ...] = field(default=())  # (número, código do vínculo no MNI)
     alertas_numeracao: tuple[tuple[str, str], ...] = field(default=())
 
     def documento(self, id_documento):
@@ -175,6 +176,7 @@ def ler(usuario, processo_id):
     return Fonte(
         processo_id=registro.pk, dados=_dados_basicos(registro), movimentos=movimentos,
         documentos=tuple(documentos), numeracao_oficial=p.numeracao_oficial,
+        vinculados=tuple((numero, vinculo) for numero, vinculo in p.vinculados),
         alertas_numeracao=tuple(conferir_numeracao(p)),
     )
 

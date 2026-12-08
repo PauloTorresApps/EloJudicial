@@ -9,7 +9,7 @@ from django.conf import settings
 from django.db import transaction
 from django.db.models import F
 
-from . import estado, fases, fonte, indice, montagem, ordem, unidades, vigencia, vinculos
+from . import estado, fases, fonte, indice, montagem, ordem, unidades, verificacao, vigencia, vinculos
 from .models import (Alerta, DocumentoAnalisado, EstadoFase, Execucao, MapeamentoUnidade, NarrativaFase, ResiduoVinculo,
                      TransicaoExecucao, UnidadeAnalise)
 from .tabelas import natureza_bloqueante
@@ -279,7 +279,9 @@ def registrar_fase(fase, resultado):
 
 
 def concluir_consolidacao(execucao):
-    """Monta a versão 1 da síntese por template e passa a CONSOLIDADA (a execução já travada)."""
+    """Verifica (alertas da S8 e escore), monta a versão 1 da síntese por template e passa a CONSOLIDADA
+    (a execução já travada). A verificação vem antes, para os alertas dela entrarem no texto."""
+    verificacao.verificar(execucao)
     dados = fonte.ler(execucao.sintese.usuario, execucao.sintese.processo_id).dados
     montagem.gerar_versao(execucao, dados)
     _transicionar(execucao, Estado.CONSOLIDANDO, Estado.CONSOLIDADA)

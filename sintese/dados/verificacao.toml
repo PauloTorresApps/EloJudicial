@@ -1,0 +1,23 @@
+# Verificação da síntese (planos/sintese.md, S8): conteúdo das regras determinísticas e do escore.
+#
+# Provisório até o 🛑 C4 (regra R3): os pesos do escore e as correspondências abaixo são o ponto de partida,
+# a calibrar com o conjunto anotado.
+provisorio = true
+
+# Tipos de ato (esquemas.TipoDeAto) que podem decidir um pedido, dar uma ordem ou impor uma medida. Item do
+# estado que muda para uma situação decidida citando só peças de outros tipos vira citacao_natureza_incompativel.
+atos_do_juizo = ["decisao", "despacho", "sentenca", "acordao", "termo_ou_ata", "acordo_ou_transacao"]
+
+# Situações de pedido que só uma decisão produz.
+situacoes_decididas = ["deferido", "indeferido", "parcialmente_deferido", "prejudicado"]
+
+# Situação do pedido no estado → resultados da extração (esquemas.Resultado) que a contradizem, quando a
+# peça citada para a mudança é um ato do juízo.
+[contradicoes]
+deferido = ["indeferido", "improcedente", "nao_provido", "nao_conhecido"]
+indeferido = ["deferido", "procedente", "provido", "homologado"]
+
+# Escore da execução: 100 menos o peso de cada alerta pelo nível, nunca abaixo de 0.
+[escore]
+versao = 1
+pesos = { erro = 20, aviso = 5, info = 0 }
