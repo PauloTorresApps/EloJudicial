@@ -153,3 +153,8 @@ As decisões de produto pendentes (D3 a D8) estão na seção 9 do
   `execucao.sintese_confirmada(usuario, processo)`. A síntese é mostrada por um conversor próprio do
   subconjunto de Markdown do template (sem dependência nova; escapa tudo antes), com as citações
   "[evento N.S, arquivo]" como links para o texto extraído (ou o original) pela ingestão.
+- **Trecho literal na virada de página** (2026-12-07, execução 205): a frase que começa no fim de uma página e
+  termina na seguinte, com a numeração impressa ("Página 16 de 16") no meio, é cópia literal. A conferência
+  (`mapeamento.Paginas.confere`, também usada pelo resíduo) aceita o trecho na página indicada ou atravessando
+  a virada dela, desconsiderando a numeração impressa; o trecho precisa tocar a página indicada. Antes, duas
+  sentenças falharam três vezes cada por isso e derrubaram a execução.

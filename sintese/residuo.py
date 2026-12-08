@@ -72,10 +72,9 @@ def validador(candidatos):
             erros.append('trecho: obrigatório quando situacao é vinculado')
         else:
             paginas = mapeamento.paginas_do_texto(enviadas[1])
-            texto = mapeamento.normalizar(resposta.trecho.texto)
             if resposta.trecho.pagina not in paginas:
                 erros.append(f'trecho.pagina: a página {resposta.trecho.pagina} não está entre as enviadas')
-            elif not texto or texto not in paginas[resposta.trecho.pagina]:
+            elif not paginas.confere(resposta.trecho.texto, resposta.trecho.pagina):
                 erros.append(f'trecho.texto: não é cópia literal do texto da página {resposta.trecho.pagina}')
         if erros:
             raise esquemas.SaidaInvalida('; '.join(erros))

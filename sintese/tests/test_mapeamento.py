@@ -2,6 +2,7 @@
 from unittest import mock
 
 from django.db import IntegrityError
+from django.test import SimpleTestCase
 
 from ingestao.models import PaginaExtraida
 from openrouter.models import Geracao, Modelo, Perfil
@@ -157,6 +158,46 @@ class ValidacaoSemantica(BaseMap):
         self.com_paginas(DECISAO, 'Defiro   o pedido\nde liberdade.')
         e, simulado = self.gerar(resposta(extracao(trecho='defiro o PEDIDO de liberdade')))
         self.assertEqual((simulado.call_count, self.situacoes(e)), (1, [Situacao.EXTRAIDA]))
+
+
+    def test_sentenca_partida_entre_paginas_com_numeracao_no_meio(self):
+        """Execução 205: a frase do dispositivo começa no fim da página 1 e termina na 2, depois de "Página 2 de 2"."""
+        self.descricao(DECISAO, 'SENTENÇA')
+        self.com_paginas(DECISAO, 'Página 1 de 2\nAnte o exposto, julgo procedente o pedido para condenar',
+                         'Página 2 de 2\no réu ao pagamento das custas.\nPalmas, data da assinatura.')
+        e, simulado = self.gerar(resposta(extracao(
+            trecho='julgo procedente o pedido para condenar o réu ao pagamento das custas', pagina=2)))
+        self.assertEqual((simulado.call_count, self.situacoes(e)), (1, [Situacao.EXTRAIDA]))
+
+
+class Paginas(SimpleTestCase):
+    TEXTO = ('[página 3]\nPágina 3 de 4\nAnte o exposto, julgo procedente o pedido para condenar\n\n'
+             '[página 4]\nPágina 4 de 4\no réu ao pagamento das custas.\nPalmas, 10 de março.')
+
+    def setUp(self):
+        self.paginas = mapeamento.paginas_do_texto(self.TEXTO)
+
+    def test_dentro_da_pagina(self):
+        self.assertTrue(self.paginas.confere('Ante o  EXPOSTO', 3))
+        self.assertFalse(self.paginas.confere('Ante o exposto', 4))
+
+    def test_atravessa_a_virada_vale_para_as_duas_paginas(self):
+        frase = 'para condenar o réu ao pagamento'
+        self.assertTrue(self.paginas.confere(frase, 3))
+        self.assertTrue(self.paginas.confere(frase, 4))
+
+    def test_com_a_numeracao_copiada_no_meio(self):
+        self.assertTrue(self.paginas.confere('para condenar Página 4 de 4 o réu', 4))
+
+    def test_continua_recusando_o_que_nao_esta_no_texto(self):
+        self.assertFalse(self.paginas.confere('julgo improcedente o pedido', 3))
+        self.assertFalse(self.paginas.confere('condenar a ré', 4))
+        self.assertFalse(self.paginas.confere('Página 4 de 4', 3))  # só a numeração não é trecho de outra página
+        self.assertFalse(self.paginas.confere('   ', 3))
+
+    def test_pagina_que_nao_foi_enviada(self):
+        self.assertNotIn(5, self.paginas)
+        self.assertFalse(self.paginas.confere('Ante o exposto', 5))
 
 
 class FalhaParcial(BaseMap):

@@ -71,10 +71,64 @@ def normalizar(texto):
     return _ESPACOS.sub(' ', texto).strip().casefold()
 
 
+# Numeração impressa no PDF ("Página 16 de 16", "página 3/10"), já normalizada: não é conteúdo da peça.
+_NUMERACAO = re.compile(r'\bp[áa]gina \d+ ?(?:de|/) ?\d+\b')
+
+
+def _sem_numeracao(texto_normalizado):
+    return _ESPACOS.sub(' ', _NUMERACAO.sub(' ', texto_normalizado)).strip()
+
+
+class Paginas:
+    """As páginas enviadas ao modelo, para conferir se um trecho é cópia literal.
+
+    Vale o trecho que está na página indicada ou que atravessa a virada dela para a seguinte (ou da anterior
+    para ela): a frase que começa no fim de uma página e termina na outra, com a numeração impressa no meio,
+    é literal assim mesmo. O trecho precisa tocar a página indicada.
+    """
+
+    def __init__(self, texto):
+        partes = _PAGINA.split(texto)
+        self.texto = {}  # número: texto normalizado
+        self.faixas = {}  # número: (início, fim) no texto contínuo
+        continuo = []
+        posicao = 0
+        for i in range(1, len(partes) - 1, 2):
+            numero = int(partes[i])
+            self.texto[numero] = normalizar(partes[i + 1])
+            limpo = _sem_numeracao(self.texto[numero])
+            if continuo:
+                posicao += 1  # o espaço que separa as páginas
+            self.faixas[numero] = (posicao, posicao + len(limpo))
+            continuo.append(limpo)
+            posicao += len(limpo)
+        self.continuo = ' '.join(continuo)
+
+    def __contains__(self, numero):
+        return numero in self.texto
+
+    def confere(self, trecho, numero):
+        """O trecho (já sem diferença de espaços e caixa) é cópia literal da página `numero` ou da virada dela."""
+        alvo = normalizar(trecho)
+        if not alvo or numero not in self.texto:
+            return False
+        if alvo in self.texto[numero]:
+            return True
+        alvo = _sem_numeracao(alvo)
+        if not alvo:
+            return False
+        inicio_pagina, fim_pagina = self.faixas[numero]
+        inicio = self.continuo.find(alvo)
+        while inicio != -1:
+            if inicio < fim_pagina and inicio + len(alvo) > inicio_pagina:
+                return True
+            inicio = self.continuo.find(alvo, inicio + 1)
+        return False
+
+
 def paginas_do_texto(texto):
-    """{número da página: texto normalizado}, pelos marcadores '[página N]' de montar_texto."""
-    partes = _PAGINA.split(texto)
-    return {int(partes[i]): normalizar(partes[i + 1]) for i in range(1, len(partes) - 1, 2)}
+    """As páginas, pelos marcadores '[página N]' de montar_texto."""
+    return Paginas(texto)
 
 
 def problemas(extracao, unidade, paginas):
@@ -87,7 +141,7 @@ def problemas(extracao, unidade, paginas):
         if trecho.pagina not in paginas:
             erros.append(f'{caminho}.pagina: a página {trecho.pagina} não está entre as enviadas '
                          f'({unidade.pagina_inicial} a {unidade.pagina_final})')
-        elif not normalizar(trecho.texto) or normalizar(trecho.texto) not in paginas[trecho.pagina]:
+        elif not paginas.confere(trecho.texto, trecho.pagina):
             erros.append(f'{caminho}.texto: não é cópia literal do texto da página {trecho.pagina}')
 
     for i, fato in enumerate(extracao.fatos):
