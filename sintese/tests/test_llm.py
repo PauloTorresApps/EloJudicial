@@ -185,9 +185,10 @@ class Orcamento(BaseLLM):
         simulado.assert_not_called()
 
     def test_outro_usuario_nao_conta(self):
-        self.simular(OK)
         Geracao.objects.create(usuario=self.beto, origem='sintese:999:mapear', modelo_solicitado=QWEN, custo=Decimal('50'))
-        llm.chamar(self.execucao(), 'mapear', ['x'], Resumo, [0])
+        simulado = self.simular(OK)
+        llm.chamar(self.execucao(), 'mapear', ['x'], Resumo, [0])  # sem OrcamentoEsgotado
+        simulado.assert_called_once()
 
 
 class Erros(BaseLLM):

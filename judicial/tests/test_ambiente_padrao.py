@@ -85,6 +85,7 @@ class DefinirPadraoTests(Base):
     def test_padrao_e_individual(self):
         outro = get_user_model().objects.create_user('beto', email='beto@exemplo.com', password='x')
         definir_ambiente_padrao(self.user, self.amb1)
+        self.assertEqual(ambiente_padrao(self.user), self.amb1)
         self.assertIsNone(ambiente_padrao(outro))
 
 

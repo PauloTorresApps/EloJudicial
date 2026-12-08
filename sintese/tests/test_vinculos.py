@@ -176,6 +176,7 @@ class Residuo(BaseVinculo):
     def test_sem_vinculo_nao_gera_alerta(self):
         self.evento(3, 'PETIÇÃO', texto=TEXTO_PETICAO)
         e, _ = self.gerar(peca(), residuo('sem_vinculo'))
+        self.assertEqual(e.estado, Estado.VINCULADA)  # a vinculação rodou até o fim
         self.assertFalse(e.alertas.filter(regra='vinculo_indeterminado').exists())
 
     def test_documento_fora_dos_candidatos_ou_trecho_inventado_pede_de_novo(self):

@@ -79,6 +79,14 @@ class ValidadeTests(Base):
         self.assertRegex(tribunal.chamadas[0][1], r'<ns\d:parametros nome="chave" valor="111111" />')
         self.assertContains(resp, 'name="chave" value="111111"')  # o campo continua preenchido
 
+    def test_abrir_com_a_chave_consulta_mesmo_sem_forcar(self):
+        self.sincronizado(ha=timedelta(minutes=5))
+        tribunal = Tribunal(consultarProcesso=RESPOSTA_COMPLETA)
+        with mock.patch.object(mni.ClienteMNI, '_enviar_bruto', autospec=True, side_effect=tribunal):
+            sincronizacao.abrir(self.user, self.amb, '123', 'h', NUMERO, chave='111111')
+        self.assertEqual(tribunal.operacoes, ['consultarProcesso'])
+        self.assertRegex(tribunal.chamadas[0][1], r'<ns\d:parametros nome="chave" valor="111111" />')
+
     def test_chave_sem_o_atualizar_nao_vai_ao_tribunal(self):
         self.sincronizado(ha=timedelta(minutes=5))
         tribunal = Tribunal()
@@ -95,7 +103,8 @@ class ValidadeTests(Base):
         self.sincronizado(ha=timedelta(minutes=5))
         self.acessar(Tribunal(consultarProcesso=RESPOSTA_COMPLETA), atualizar=True, chave='111111')
         tribunal = Tribunal()
-        self.assertContains(self.abrir(tribunal), 'name="chave" value="111111"')  # recarga sem o "Atualizar"
+        for _ in range(2):  # recargas sem o "Atualizar" não a esquecem
+            self.assertContains(self.abrir(tribunal), 'name="chave" value="111111"')
         self.assertEqual(tribunal.chamadas, [])  # lembrada não é enviada sem o "Atualizar"
         self.acessar(Tribunal(consultarAlteracao=alteracao(), consultarProcesso=RESPOSTA_COMPLETA), atualizar=True, chave='')
         self.assertContains(self.abrir(Tribunal()), 'name="chave" value=""')

@@ -193,8 +193,11 @@ class IngestaoTests(ArmazenamentoTemporario, Base):
     def test_sem_senha_nao_cria_lote(self):
         self.exibir_processo()
         self.client.post(reverse('sistemas:esquecer_senha', args=[self.eproc.pk]))
-        self.ingerir(['d1'])
+        resp, consultar = self.ingerir(['d1'])
+        self.assertRedirects(resp, self.url_processo(self.amb1), fetch_redirect_response=False)
+        self.assertIn('Informe sua senha', ' '.join(str(m) for m in resp.wsgi_request._messages))
         self.assertFalse(LoteIngestao.objects.exists())
+        consultar.assert_not_called()
 
     def test_senha_expirada_no_meio_do_lote_aguarda_e_retoma(self):
         self.exibir_processo()
@@ -216,6 +219,7 @@ class IngestaoTests(ArmazenamentoTemporario, Base):
         lote = LoteIngestao.objects.get()
         self.assertEqual(set(lote.arquivos.values_list('situacao', flat=True)), {Situacao.AGUARDANDO_SENHA})
         self.assertIsNone(acesso.obter(lote))
+        self.assertEqual(acesso.chave_processo(lote), '')
 
     def test_falha_de_comunicacao_tenta_de_novo_e_depois_registra_o_erro(self):
         self.exibir_processo()
@@ -420,6 +424,15 @@ class ChaveDoProcessoTests(ArmazenamentoTemporario, Base):
         self.assertEqual(consultar.call_args.kwargs['chave'], '111111')
         arquivo.refresh_from_db()
         self.assertEqual(arquivo.situacao, Situacao.PRONTO)
+
+    def test_senha_recusada_descarta_tambem_a_chave_do_lote(self):
+        self.exibir_com_chave()
+        recusa = mni.ResultadoDocumentos(sucesso=False, mensagens=['Falha na autenticação: senha inválida'])
+        with mock.patch.object(mni, 'consultar_documentos', return_value=recusa), self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse('ingestao:ingerir', args=[self.eproc.pk, self.amb1.pk, NUMERO]), {'documentos': ['d1']})
+        lote = LoteIngestao.objects.get()
+        self.assertEqual(ArquivoIngerido.objects.get().situacao, Situacao.AGUARDANDO_SENHA)
+        self.assertEqual(acesso.chave_processo(lote), '')
 
     def test_sair_descarta_a_chave_do_lote(self):
         self.exibir_com_chave()

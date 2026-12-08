@@ -28,6 +28,7 @@ def extracao(trecho=TEXTO_DECISAO, pagina=1, referencias=(), tipo='decisao'):
 
 PETICAO = resposta(extracao(trecho='liberdade do acusado', tipo='peticao'))
 DECIDE = resposta(extracao(referencias=[f'doc:{INICIAL}']))
+DECIDE_SEM_REFERENCIA = resposta(extracao())
 
 
 class BaseMap(BaseLLM):
@@ -148,6 +149,13 @@ class ValidacaoSemantica(BaseMap):
         self.assertIn('referencias[1].documento: não existe no índice', erro)
         self.assertNotIn('Requer a soltura', erro.split('A resposta')[1])  # o erro aponta a posição, não copia
         self.assertEqual(self.situacoes(e), [Situacao.EXTRAIDA, Situacao.EXTRAIDA])
+
+    def test_referencia_a_propria_peca_nao_e_anterior(self):
+        self.com_paginas(DECISAO, TEXTO_DECISAO)
+        e, simulado = self.gerar(resposta(extracao(referencias=[f'doc:{DECISAO}'])), DECIDE_SEM_REFERENCIA)
+        erro = simulado.call_args_list[1].args[0]['messages'][-1]['content']
+        self.assertIn('referencias[0].documento: não é anterior à peça em análise', erro)
+        self.assertEqual(self.situacoes(e), [Situacao.EXTRAIDA])
 
     def test_pagina_fora_da_unidade(self):
         self.com_paginas(DECISAO, TEXTO_DECISAO)

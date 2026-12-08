@@ -50,6 +50,7 @@ class Regras(BaseConsolidacao):
         e, _ = self.gerar(peca('decisao', resultado='indeferido', trecho=TEXTO_DECISAO), residuo('sem_vinculo'),
                           delta([item(situacao='deferido'), item(chave='absolvicao', situacao='indeferido')]),
                           narrativa())
+        self.assertTrue(e.versoes.exists())  # a verificação rodou (ela vem antes da versão)
         self.assertFalse(e.alertas.filter(regra='contradicao_resultado').exists())
 
     def test_outra_decisao_citada_sustenta_a_situacao(self):

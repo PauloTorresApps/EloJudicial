@@ -500,8 +500,10 @@ class EntradaPelosAvisosTests(Base):
 
         with mock.patch.object(sincronizacao, 'registrar_do_aviso', return_value=None):
             self.receber_avisos(Tribunal(consultarAvisosPendentes=AVISOS_3_0))
+        self.assertTrue(AvisoPendente.objects.filter(processo__isnull=True).exists())  # antes: soltos
         self.acessar(Tribunal(consultarProcesso=RESPOSTA_COMPLETA))
         self.assertFalse(AvisoPendente.objects.filter(processo__isnull=True).exists())
+        self.assertTrue(AvisoPendente.objects.filter(processo=self.registro()).exists())
 
 
 class ListaDeProcessosTests(Base):

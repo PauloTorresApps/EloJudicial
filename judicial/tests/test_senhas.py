@@ -76,6 +76,7 @@ class InformarSenhaTests(Base):
     def test_hash_expira_conforme_configuracao(self):
         with mock.patch.object(senhas.cache, 'set', wraps=senhas.cache.set) as cache_set:
             self.informar()
+        self.assertTrue(cache_set.call_args_list)  # sem isto, all() de uma lista vazia passaria
         self.assertTrue(all(c.args[2] == 123 for c in cache_set.call_args_list))
 
 

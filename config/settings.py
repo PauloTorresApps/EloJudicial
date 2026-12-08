@@ -14,6 +14,7 @@ import os
 import sys
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
 from django.templatetags.static import static
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -26,14 +27,20 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Indica se o sistema está rodando em produção (ELOJUDICIAL_PRODUCAO no .env).
 PRODUCAO = os.environ.get('ELOJUDICIAL_PRODUCAO', 'False').lower() in ('1', 'true', 'yes')
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.environ.get(
-    'DJANGO_SECRET_KEY',
-    'django-insecure-1d$$+z!u@2(w0&za@abshmk73lu)3630yw=$%ay*7_wlqu&=b=',
-)
-
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get('DJANGO_DEBUG', 'True').lower() in ('1', 'true', 'yes')
+# Sem DJANGO_DEBUG, desligado: na dúvida, o sistema não mostra detalhes internos nos erros (core/docs/0001).
+DEBUG = os.environ.get('DJANGO_DEBUG', 'False').lower() in ('1', 'true', 'yes')
+
+# SECURITY WARNING: keep the secret key used in production secret!
+# Sem valor de reserva no código: fora do desenvolvimento e dos testes, a falta da chave impede o sistema de subir.
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', '')
+if not SECRET_KEY:
+    if DEBUG or sys.argv[1:2] == ['test']:
+        SECRET_KEY = 'django-insecure-somente-desenvolvimento'
+    else:
+        raise ImproperlyConfigured('Defina DJANGO_SECRET_KEY no .env.')
+if PRODUCAO and (DEBUG or SECRET_KEY.startswith(('django-insecure', 'troque'))):
+    raise ImproperlyConfigured('Em produção: DJANGO_DEBUG=False e uma DJANGO_SECRET_KEY própria (core/docs/0001).')
 
 ALLOWED_HOSTS = [
     h.strip() for h in os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',') if h.strip()

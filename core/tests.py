@@ -203,7 +203,9 @@ class LoginPorEmailTests(TestCase):
     def test_email_de_conta_inativa_nao_entra(self):
         self.user.is_active = False
         self.user.save()
-        self.assertEqual(self._login('paula@exemplo.com').status_code, 200)
+        resp = self._login('paula@exemplo.com')
+        self.assertEqual(resp.status_code, 200)  # o formulário volta, sem redirecionar
+        self.assertNotIn('_auth_user_id', self.client.session)
 
     def test_email_duplicado_nao_entra_por_email_mas_entra_por_usuario(self):
         # O banco já impede e-mails repetidos; aqui simulamos dados legados.
