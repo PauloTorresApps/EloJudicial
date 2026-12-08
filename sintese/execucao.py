@@ -5,9 +5,12 @@ Toda execução passa por `verificar_execucao_permitida` antes de enfileirar qua
 etapa terminou (sintese/docs/0002).
 """
 
+from datetime import timedelta
+
 from django.conf import settings
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Max
+from django.utils import timezone
 
 from . import estado, fases, fonte, indice, montagem, ordem, unidades, verificacao, vigencia, vinculos
 from .models import (Alerta, DecisaoGate, DocumentoAnalisado, EstadoFase, Execucao, MapeamentoUnidade, NarrativaFase,
@@ -310,6 +313,37 @@ class DecisaoInvalida(Exception):
     """A decisão não cabe no estado da execução ou falta um dado; a mensagem vai ao usuário."""
 
 
+# Cada passo do pipeline grava algo bem antes disso (o MAP de uma unidade tem limite de minutos): sem nenhum
+# registro novo nesse tempo, a execução parou (worker reiniciado, tarefa perdida, versão antiga do pipeline).
+SEM_ANDAMENTO = timedelta(minutes=30)
+
+
+def ultimo_andamento(execucao):
+    datas = [execucao.criada_em]
+    for consulta, campo in ((execucao.transicoes, 'em'), (execucao.mapeamentos, 'criado_em'),
+                            (execucao.residuos, 'criado_em'), (execucao.estados, 'criado_em')):
+        if data := consulta.aggregate(m=Max(campo))['m']:
+            datas.append(data)
+    return max(datas)
+
+
+def interromper_se_parada(execucao, agora=None):
+    """Execução em andamento sem nenhum registro novo há SEM_ANDAMENTO vira FALHOU. PREPARADA não: espera o dono.
+    Devolve True se interrompeu."""
+    if execucao.estado not in EM_ANDAMENTO or execucao.estado == Estado.PREPARADA:
+        return False
+    if (agora or timezone.now()) - ultimo_andamento(execucao) < SEM_ANDAMENTO:
+        return False
+    with transaction.atomic():
+        e = _travar(execucao.pk)
+        if e.estado not in EM_ANDAMENTO or e.estado == Estado.PREPARADA:
+            return False
+        _transicionar(e, e.estado, Estado.FALHOU,
+                      motivo=f'Interrompida: nenhum andamento por mais de {SEM_ANDAMENTO.seconds // 60} minutos.')
+    execucao.estado = Estado.FALHOU
+    return True
+
+
 def nova_execucao(usuario, processo_id):
     """(execução, criada): a execução em andamento da síntese do processo, se houver; senão uma nova, em
     PREPARANDO. Quem cria fixa os perfis e enfileira a preparação (sintese.tasks.gerar)."""
@@ -318,8 +352,9 @@ def nova_execucao(usuario, processo_id):
     sintese, _ = Sintese.objects.get_or_create(usuario=usuario, processo_id=processo_id)
     with transaction.atomic():
         Sintese.objects.select_for_update().get(pk=sintese.pk)
-        if atual := sintese.execucoes.filter(estado__in=EM_ANDAMENTO).order_by('-pk').first():
-            return atual, False
+        for atual in sintese.execucoes.filter(estado__in=EM_ANDAMENTO).order_by('-pk'):
+            if not interromper_se_parada(atual):
+                return atual, False
         return Execucao.objects.create(sintese=sintese), True
 
 

@@ -18,7 +18,13 @@ class Flag(TestCase):
         self.client.force_login(self.user)
 
     def test_desligado_por_padrao(self):
-        self.assertFalse(settings.SINTESE['HABILITADO'])
+        """Sem SINTESE_HABILITADO no ambiente, o módulo fica desligado (o dev pode ligá-lo no .env)."""
+        import os
+        import runpy
+        from unittest import mock
+        ambiente = {k: v for k, v in os.environ.items() if k != 'SINTESE_HABILITADO'}
+        with mock.patch.dict(os.environ, ambiente, clear=True):
+            self.assertFalse(runpy.run_module('config.settings')['SINTESE']['HABILITADO'])
 
     @sintese(HABILITADO=False)
     def test_desligado_as_telas_nao_existem(self):

@@ -186,3 +186,30 @@ class Telas(BaseConsolidacao):
         self.assertNotContains(pagina, DECISAO)
         self.assertContains(pagina, 'evento 2.1, 0002_001_DECDESPA1</a>]')
         self.assertContains(pagina, 'Decisão [evento 2.1, 0002_001_DECDESPA1].\n</textarea>')
+
+    def test_execucao_parada_nao_bloqueia_uma_nova(self):
+        from datetime import timedelta
+        from unittest import mock
+        from django.utils import timezone
+        self.com_paginas(DECISAO, TEXTO_DECISAO)
+        self.simular(peca('decisao', resultado='deferido', trecho=TEXTO_DECISAO))
+        e = self.gerar_pela_tela()
+        with mock.patch('sintese.tasks.vincular_execucao.delay'), self.captureOnCommitCallbacks(execute=True):
+            self.client.post(self.url('aprovar', e))  # o MAP termina e a vinculação nunca roda
+        e.refresh_from_db()
+        self.assertEqual(e.estado, Estado.MAPEADA)
+        self.client.post(reverse('sintese:gerar', args=[self.ambiente.pk, NUMERO]))
+        self.assertEqual(Execucao.objects.count(), 1)  # ainda dentro do prazo: é a mesma
+        depois = timezone.now() + fluxo.SEM_ANDAMENTO + timedelta(minutes=1)
+        with mock.patch('django.utils.timezone.now', return_value=depois), self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse('sintese:gerar', args=[self.ambiente.pk, NUMERO]))
+        e.refresh_from_db()
+        self.assertEqual(e.estado, Estado.FALHOU)
+        self.assertIn('Interrompida', e.transicoes.get(para=Estado.FALHOU).motivo)
+        self.assertEqual(Execucao.objects.order_by('-pk').first().estado, Estado.PREPARADA)
+
+    def test_preparada_esperando_o_dono_nao_e_interrompida(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        e = self.gerar_pela_tela()
+        self.assertFalse(fluxo.interromper_se_parada(e, agora=timezone.now() + timedelta(days=3)))

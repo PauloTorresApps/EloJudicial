@@ -30,7 +30,9 @@ def exige_habilitado(view):
 
 
 def _execucao_do_usuario(request, pk):
-    return get_object_or_404(Execucao.objects.select_related('sintese'), pk=pk, sintese__usuario=request.user)
+    e = get_object_or_404(Execucao.objects.select_related('sintese'), pk=pk, sintese__usuario=request.user)
+    fluxo.interromper_se_parada(e)  # a tela não fica esperando uma execução que parou
+    return e
 
 
 def _resumo(request, sintese):
