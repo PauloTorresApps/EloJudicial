@@ -110,7 +110,9 @@ def classificar(numero, texto, maior_imagem=0) -> Pagina:
     caracteres = len(_ESPACOS.sub('', texto))
     qualidade = qualidade_do_texto(texto) if caracteres else None
     situacao = situacao_da_pagina(caracteres, qualidade, maior_imagem)
-    return Pagina(numero, texto, situacao, caracteres, qualidade, maior_imagem)
+    # O PostgreSQL recusa o NUL em campo de texto (um CALC2 do eproc o trazia e derrubava o lote inteiro). Sai só
+    # do texto gravado: a qualidade acima já o contou como caractere estranho.
+    return Pagina(numero, texto.replace('\x00', ''), situacao, caracteres, qualidade, maior_imagem)
 
 
 def classificar_leitura(numero, texto) -> Pagina:

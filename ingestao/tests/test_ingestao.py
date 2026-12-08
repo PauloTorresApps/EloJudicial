@@ -426,6 +426,12 @@ class ExtracaoTests(SimpleTestCase):
             with self.subTest(texto=texto, imagem=imagem):
                 self.assertEqual(classificar(1, texto, imagem).situacao, esperada)
 
+    def test_texto_sem_nul(self):
+        """O PostgreSQL recusa o NUL em campo de texto: um CALC2 do eproc o trazia e derrubava o lote."""
+        pagina = classificar(1, TEXTO + '\x00' + TEXTO)
+        self.assertEqual(pagina.texto, TEXTO + TEXTO)
+        self.assertLess(pagina.qualidade, classificar(1, TEXTO + TEXTO).qualidade)  # ainda conta como estranho
+
     def test_qualidade_do_texto(self):
         bom = 'Vistos. Trata-se de ação de cobrança (art. 5º, II) no valor de R$ 1.234,56, ajuizada em 15/03/2024.'
         self.assertGreater(qualidade_do_texto(bom), 0.9)
