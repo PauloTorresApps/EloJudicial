@@ -81,8 +81,9 @@ def processo(request, sistema_pk, pk, numero):
 def processo_dados(request, sistema_pk, pk, numero):
     """Fragmento HTML com o processo. Sincronizado há menos de uma hora, vem do banco sem falar com o
     tribunal; ?atualizar=1 (botão "Atualizar") verifica as alterações mesmo assim (judicial/docs/0004).
-    Com ?chave= (campo "Chave do processo" ao lado do botão), a consulta ao tribunal leva a chave do processo,
-    que fica lembrada nesta sessão para o download dos documentos (judicial/docs/0010).
+    Com a chave (campo "Chave do processo" ao lado do botão, no corpo do POST: nunca no endereço, que vai para os
+    registros de acesso; judicial/docs/0011), a consulta ao tribunal leva a chave do processo, que fica lembrada
+    nesta sessão para o download dos documentos (judicial/docs/0010).
     Fora da validade, vem do banco enquanto o worker verifica, e a tela recarrega sozinha (judicial/docs/0005).
     """
     ambiente = ambiente_ativo(sistema_pk, pk)
@@ -91,7 +92,7 @@ def processo_dados(request, sistema_pk, pk, numero):
     credencial = credencial_do_usuario(request, sistema)
     senha_hash = senhas.obter(request, sistema)
     atualizar = request.GET.get('atualizar') == '1'
-    chave = request.GET.get('chave', '').strip() if atualizar else ''  # só vai ao tribunal com o "Atualizar"
+    chave = request.POST.get('chave', '').strip() if atualizar else ''  # só com o "Atualizar"; nunca do endereço
     contexto = {
         'ambiente': ambiente, 'sistema': sistema, 'credencial': credencial,
         'numero': numero, 'numero_formatado': mni.formatar_numero_processo(numero),

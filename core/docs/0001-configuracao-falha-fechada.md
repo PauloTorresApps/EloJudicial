@@ -17,6 +17,9 @@ configurações. Nada avisava do problema.
    ou nos testes, que usam uma chave descartável sem valor fora da máquina.
 3. **Em produção (`ELOJUDICIAL_PRODUCAO=True`), o sistema recusa subir** com `DEBUG` ligado ou com uma
    chave de exemplo (começada por `django-insecure` ou `troque`, o texto do `.env.example`).
+4. **Sem as senhas dos serviços, o `docker compose` não sobe** (`compose.yaml`): `POSTGRES_PASSWORD`,
+   `REDIS_PASSWORD` e `REDIS_FILA_PASSWORD` usam `${VAR:?mensagem}`, sem a senha fixa de reserva. O nome do
+   banco e do usuário continuam com padrão, porque não são segredos.
 
 ## Consequências
 - Erro de configuração aparece na subida, com a mensagem do que falta, e não em produção, em silêncio.

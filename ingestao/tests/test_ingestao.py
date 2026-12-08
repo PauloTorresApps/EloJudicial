@@ -390,7 +390,7 @@ class ChaveDoProcessoTests(ArmazenamentoTemporario, Base):
         resultado = mni.ClienteMNI300.interpretar_processo(RESPOSTA_PROCESSO)
         with mock.patch.object(mni, 'consultar_processo', return_value=resultado) as consultar, \
                 mock.patch.object(mni, 'descrever_competencia'):
-            self.client.get(self.url_dados(self.amb1), {'atualizar': '1', 'chave': chave})
+            self.client.post(self.url_dados(self.amb1) + '?atualizar=1', {'chave': chave})
         return consultar
 
     def ingerir(self, ids):

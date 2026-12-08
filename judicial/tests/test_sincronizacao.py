@@ -214,10 +214,10 @@ class Base(TestCase):
         with mock.patch.object(mni.ClienteMNI, '_enviar_bruto', autospec=True, side_effect=tribunal), \
                 mock.patch(tarefa) as agendar:
             with self.captureOnCommitCallbacks(execute=True):
-                params = {'atualizar': '1'} if atualizar else {}
-                if chave is not None:
-                    params['chave'] = chave
-                resp = self.client.get(url, params)
+                if chave is None:
+                    resp = self.client.get(url, {'atualizar': '1'} if atualizar else {})
+                else:  # a chave vai no corpo do POST, como o formulário da tela (docs/0011)
+                    resp = self.client.post(url + ('?atualizar=1' if atualizar else ''), {'chave': chave})
             if executar and resp.context and resp.context.get('verificando'):
                 with self.captureOnCommitCallbacks(execute=True):
                     resp = self.client.get(url)

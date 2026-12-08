@@ -18,3 +18,4 @@ nem reescrita. Se mudar, uma nova decisão a substitui.
 | [0008](0008-chave-do-processo-na-consulta.md) | Chave do processo enviada com o "Atualizar" (`parametros nome="chave"` no MNI 3.0) | Aceita | 2026-12-08 |
 | [0009](0009-redesenho-da-tela-do-processo.md) | Redesenho da tela de detalhes do processo (mantidos a chave e o Atualizar) | Aceita | 2026-12-08 |
 | [0010](0010-chave-do-processo-no-download-dos-documentos.md) | Chave do processo também no download dos documentos (lembrada na sessão) | Aceita | 2026-12-08 |
+| [0011](0011-chave-do-processo-fora-do-endereco.md) | Chave do processo no corpo do POST, nunca no endereço (registros de acesso) | Aceita | 2026-12-08 |

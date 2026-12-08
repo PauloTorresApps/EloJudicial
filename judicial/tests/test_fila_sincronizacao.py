@@ -87,6 +87,24 @@ class ValidadeTests(Base):
         self.assertEqual(tribunal.operacoes, ['consultarProcesso'])
         self.assertRegex(tribunal.chamadas[0][1], r'<ns\d:parametros nome="chave" valor="111111" />')
 
+    def test_chave_no_endereco_e_ignorada(self):
+        # No endereço, a chave iria para os registros de acesso do nginx e do gunicorn (docs/0011).
+        self.sincronizado(ha=timedelta(minutes=5))
+        tribunal = Tribunal(consultarAlteracao=alteracao(movimentos='m2'), consultarProcesso=RESPOSTA_COMPLETA)
+        url = reverse('sistemas:processo_dados', args=[self.eproc.pk, self.amb.pk, NUMERO])
+        with mock.patch.object(mni.ClienteMNI, '_enviar_bruto', autospec=True, side_effect=tribunal), \
+                mock.patch('judicial.tasks.capturar_hashes.apply_async'), self.captureOnCommitCallbacks(execute=True):
+            resp = self.client.get(url, {'atualizar': '1', 'chave': '111111'})
+        self.assertEqual(tribunal.operacoes, ['consultarAlteracao', 'consultarProcesso'])  # Atualizar sem chave
+        self.assertNotIn('111111', ''.join(c[1] for c in tribunal.chamadas))  # ...sem a chave
+        self.assertNotContains(resp, 'value="111111"')
+
+    def test_formulario_da_chave_envia_por_post(self):
+        self.sincronizado(ha=timedelta(minutes=5))
+        resp = self.abrir(Tribunal())
+        self.assertRegex(resp.content.decode(), r'class="elo-capa-chave" hx-post="[^"]*\?atualizar=1"')
+        self.assertContains(resp, 'name="csrfmiddlewaretoken"')
+
     def test_chave_sem_o_atualizar_nao_vai_ao_tribunal(self):
         self.sincronizado(ha=timedelta(minutes=5))
         tribunal = Tribunal()

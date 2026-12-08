@@ -1,9 +1,11 @@
 {% load unfold %}
 {% url 'sistemas:processo_dados' sistema.pk ambiente.pk numero as url_dados %}
 {% capture as botao_atualizar silent %}
-    {# A chave do processo vai na consulta ao tribunal (parâmetro "chave" do consultarProcesso) junto com o Atualizar (judicial/docs/0008). #}
-    <form class="elo-capa-chave" hx-get="{{ url_dados }}?atualizar=1" hx-target="#processo" hx-swap="innerHTML"
+    {# A chave do processo vai na consulta ao tribunal (parâmetro "chave" do consultarProcesso) junto com o Atualizar (judicial/docs/0008), #}
+    {# no corpo do POST: no endereço ela iria para os registros de acesso (judicial/docs/0011). #}
+    <form class="elo-capa-chave" hx-post="{{ url_dados }}?atualizar=1" hx-target="#processo" hx-swap="innerHTML"
           hx-disabled-elt="find input, find button" x-data="{ carregando: false }" x-on:htmx:before-request="carregando = true">
+        {% csrf_token %}
         <label class="sr-only" for="chave-processo">Chave do processo</label>
         <input type="text" id="chave-processo" name="chave" value="{{ chave }}" placeholder="Chave do processo" autocomplete="off" spellcheck="false"
                class="elo-campo elo-campo--chave"

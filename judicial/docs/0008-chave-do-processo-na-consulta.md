@@ -3,6 +3,7 @@
 - **Status:** Aceita
 - **Data:** 2026-12-08
 - **Origem:** pedido do responsável pelo projeto
+- **Alterada por:** [0010](0010-chave-do-processo-no-download-dos-documentos.md) e [0011](0011-chave-do-processo-fora-do-endereco.md) (a chave vai por POST, não no endereço)
 
 ## Contexto
 Parte do processo (por exemplo, alguns documentos anexos) só é entregue pelo tribunal a quem
