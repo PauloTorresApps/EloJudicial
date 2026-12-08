@@ -159,6 +159,8 @@ class PaginaExtraida(models.Model):
     # Calibra a confiança mínima do Tesseract e o limiar de qualidade (docs/0019, estatisticas_extracao).
     leituras = models.JSONField('leituras do OCR', default=list, blank=True)
     maior_imagem = models.PositiveBigIntegerField('maior imagem (pixels)', default=0)
+    # Texto impresso como curvas (sem fonte nem imagem) só aparece por aqui (docs/0024).
+    desenho = models.PositiveBigIntegerField('fluxo de desenho (bytes)', default=0)
 
     class Meta:
         verbose_name = 'página extraída'

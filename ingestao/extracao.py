@@ -6,7 +6,8 @@ custo. Cada página é classificada para decidir se precisa de OCR:
 - COM_TEXTO: texto nativo suficiente e de boa qualidade.
 - EM_BRANCO: sem texto e sem imagem grande (folha separadora, verso vazio).
 - SEM_TEXTO: sem texto, ou com pouco texto, mas com uma imagem grande: página digitalizada
-  (xerox, foto). No eproc, a página escaneada costuma trazer só o carimbo da assinatura em
+  (xerox, foto). Também a página "desenhada": sem imagem, mas com o texto impresso como curvas
+  vetoriais (ex.: a Calculadora de Execução Penal do CNJ salva pelo doPDF; docs/0024). No eproc, a página escaneada costuma trazer só o carimbo da assinatura em
   texto nativo, por isso "pouco texto + imagem grande" também conta como digitalizada.
 - TEXTO_RUIM: há texto, mas com cara de OCR antigo ou de codificação quebrada.
 
@@ -27,6 +28,7 @@ from html.parser import HTMLParser
 
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
+from pypdf.generic import ArrayObject
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +41,9 @@ class Limiares:
     min_caracteres: int = 20  # abaixo disso (sem contar espaços), a página não tem texto útil
     min_caracteres_com_imagem: int = 300  # imagem grande + menos que isso: digitalizada com carimbo
     imagem_grande_pixels: int = 500_000  # ~700×700 px; logotipos e brasões ficam bem abaixo; scans, acima
+    # Fluxo de desenho (descomprimido) acima disso: texto impresso como curvas, sem fonte (docs/0024). Nos 79 PDFs do
+    # dev (2026-12-08), as páginas com pouco texto e sem scan tinham < 10 KB; as do cálculo do CNJ pelo doPDF, 330 KB a 1,7 MB.
+    desenho_grande_bytes: int = 200_000
     qualidade_minima: float = 0.6  # proporção de palavras plausíveis abaixo da qual o texto é ruim
 
 
@@ -71,6 +76,7 @@ class Pagina:
     caracteres: int  # sem contar espaços
     qualidade: float | None  # 0 a 1; None se não há texto para avaliar
     maior_imagem: int  # pixels (largura × altura) da maior imagem da página; 0 se não há
+    desenho: int = 0  # bytes do fluxo de desenho da página (descomprimido); 0 fora do PDF
 
 
 @dataclass
@@ -105,14 +111,14 @@ def extrair_texto(dados: bytes, mimetype: str, encoding: str = '') -> Extracao:
     return Extracao(aviso=f'Tipo de arquivo sem extração de texto ({mimetype or "desconhecido"}).')
 
 
-def classificar(numero, texto, maior_imagem=0) -> Pagina:
-    """Classifica uma página pelo texto nativo e pela maior imagem que ela contém."""
+def classificar(numero, texto, maior_imagem=0, desenho=0) -> Pagina:
+    """Classifica uma página pelo texto nativo, pela maior imagem e pelo tamanho do desenho."""
     caracteres = len(_ESPACOS.sub('', texto))
     qualidade = qualidade_do_texto(texto) if caracteres else None
-    situacao = situacao_da_pagina(caracteres, qualidade, maior_imagem)
+    situacao = situacao_da_pagina(caracteres, qualidade, maior_imagem, desenho)
     # O PostgreSQL recusa o NUL em campo de texto (um CALC2 do eproc o trazia e derrubava o lote inteiro). Sai só
     # do texto gravado: a qualidade acima já o contou como caractere estranho.
-    return Pagina(numero, texto.replace('\x00', ''), situacao, caracteres, qualidade, maior_imagem)
+    return Pagina(numero, texto.replace('\x00', ''), situacao, caracteres, qualidade, maior_imagem, desenho)
 
 
 def classificar_leitura(numero, texto) -> Pagina:
@@ -124,11 +130,12 @@ def classificar_leitura(numero, texto) -> Pagina:
     return pagina
 
 
-def situacao_da_pagina(caracteres, qualidade, maior_imagem, limiares=None) -> str:
+def situacao_da_pagina(caracteres, qualidade, maior_imagem, desenho=0, limiares=None) -> str:
     """A regra de classificação, só sobre as métricas: permite simular outros limiares sobre as
     métricas já guardadas, sem reprocessar os arquivos. Sem limiares, usa os atuais (LIMIARES)."""
     limiares = limiares or LIMIARES
-    imagem_grande = maior_imagem >= limiares.imagem_grande_pixels
+    # Imagem grande (scan) ou desenho grande (texto em curvas): o conteúdo só se lê pela imagem da página.
+    imagem_grande = maior_imagem >= limiares.imagem_grande_pixels or desenho >= limiares.desenho_grande_bytes
     if caracteres < limiares.min_caracteres:
         return SEM_TEXTO if imagem_grande else EM_BRANCO
     if imagem_grande and caracteres < limiares.min_caracteres_com_imagem:
@@ -164,13 +171,23 @@ def _pdf(dados):
     try:
         leitor = PdfReader(io.BytesIO(dados))
         paginas = [
-            classificar(n, _normalizar(pagina.extract_text() or ''), _maior_imagem(pagina))
+            classificar(n, _normalizar(pagina.extract_text() or ''), _maior_imagem(pagina), _tamanho_do_desenho(pagina))
             for n, pagina in enumerate(leitor.pages, start=1)
         ]
     except (PdfReadError, ValueError, KeyError, TypeError, AttributeError) as exc:
         logger.warning('PDF ilegível: %s', exc)
         return Extracao(aviso='Não foi possível ler o PDF (arquivo protegido ou corrompido).')
     return Extracao(paginas)
+
+
+def _tamanho_do_desenho(pagina):
+    """Bytes (descomprimidos) do fluxo de desenho da página, que pode vir em partes (/Contents em lista)."""
+    conteudo = pagina.get('/Contents')
+    if conteudo is None:
+        return 0
+    conteudo = conteudo.get_object()
+    partes = conteudo if isinstance(conteudo, ArrayObject) else [conteudo]
+    return sum(len(parte.get_object().get_data()) for parte in partes)
 
 
 def _maior_imagem(objeto, profundidade=2):

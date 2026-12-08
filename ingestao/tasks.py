@@ -169,7 +169,8 @@ def extrair_e_salvar(arquivo, dados, reaproveitar=True):
         arquivo.paginas.all().delete()
         PaginaExtraida.objects.bulk_create([
             PaginaExtraida(arquivo=arquivo, numero=p.numero, situacao=p.situacao, texto=p.texto,
-                           caracteres=p.caracteres, qualidade=p.qualidade, maior_imagem=p.maior_imagem)
+                           caracteres=p.caracteres, qualidade=p.qualidade, maior_imagem=p.maior_imagem,
+                           desenho=p.desenho)
             for p in extracao.paginas
         ], batch_size=500)  # PDFs de milhares de páginas: evita um único INSERT gigante
         arquivo.situacao, arquivo.mensagem = situacao_do_arquivo(extracao, vai_para_ocr)

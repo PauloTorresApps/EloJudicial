@@ -83,10 +83,10 @@ class Command(BaseCommand):
         sem_leituras = repetidas = 0
         vistas = set()
         consulta = PaginaExtraida.objects.filter(arquivo__in=arquivos).values_list(
-            'situacao', 'caracteres', 'qualidade', 'maior_imagem', 'metodo', 'confianca', 'leituras',
+            'situacao', 'caracteres', 'qualidade', 'maior_imagem', 'desenho', 'metodo', 'confianca', 'leituras',
             'numero', 'arquivo__sha256', 'arquivo__mimetype', 'arquivo__lote__ambiente__sistema__nome',
         )
-        for (situacao, chars, qual, maior, metodo, conf, leituras,
+        for (situacao, chars, qual, maior, desenho, metodo, conf, leituras,
              numero, sha256, mimetype, sistema) in consulta.iterator(chunk_size=5000):
             if sha256:  # mesmo documento em outro lote (ou reaproveitado pelo OCR): já contado
                 if (sha256, numero) in vistas:
@@ -121,7 +121,7 @@ class Command(BaseCommand):
             if qual is not None and chars >= LIMIARES.min_caracteres:
                 qualidade[_faixa(qual, FAIXAS_QUALIDADE, inteiro=False)] += 1
             if simulados:
-                transicoes[(situacao, situacao_da_pagina(chars, qual, maior, simulados))] += 1
+                transicoes[(situacao, situacao_da_pagina(chars, qual, maior, desenho, simulados))] += 1
 
         relatorio['paginas_repetidas'] = repetidas
         relatorio['paginas_por_situacao'] = dict(paginas)

@@ -19,6 +19,7 @@ from django.urls import reverse
 from ingestao import acesso, extracao
 from ingestao.extracao import (
     COM_TEXTO, EM_BRANCO, SEM_TEXTO, TEXTO_RUIM, Extracao, classificar, extrair_texto, qualidade_do_texto,
+    situacao_da_pagina,
 )
 from ingestao.tasks import ingerir_lote, ler_pagina, reconhecer_arquivo, situacao_do_arquivo
 from ingestao.models import ArquivoIngerido, LoteIngestao, PaginaExtraida
@@ -38,13 +39,14 @@ def pdf(*paginas):
     """PDF mínimo. Cada página é um texto (ASCII) ou (texto, (largura, altura) de uma imagem).
 
     A imagem é só um XObject em branco com as dimensões dadas, como o de uma página digitalizada.
-    pdf() é uma página em branco; pdf('x') uma página com o texto x.
+    pdf() é uma página em branco; pdf('x') uma página com o texto x; pdf(b'...') uma página com o
+    desenho dado, sem texto (como o texto impresso em curvas, docs/0024).
     """
     paginas = [p if isinstance(p, tuple) else (p, None) for p in (paginas or ('',))]
     objetos = [b'', b'', b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']  # 1: catálogo, 2: páginas
     kids = []
     for texto, imagem in paginas:
-        conteudo = f'BT /F1 12 Tf 72 720 Td ({texto}) Tj ET'.encode() if texto else b''
+        conteudo = texto if isinstance(texto, bytes) else f'BT /F1 12 Tf 72 720 Td ({texto}) Tj ET'.encode() if texto else b''
         recursos = b'/Font << /F1 3 0 R >>'
         if imagem:
             largura, altura = imagem
@@ -71,6 +73,7 @@ def pdf(*paginas):
 
 
 TEXTO = 'Sentenca de teste: julgo procedente o pedido.'
+DESENHO = b'72 720 m 80 730 l 90 725 l S\n' * 10_000  # ~290 KB de curvas: o texto do cálculo do CNJ pelo doPDF
 HTML = '<html><head><title>x</title><script>alert(1)</script></head><body><p>Certifico que   o réu</p><p>foi intimado.</p></body></html>'
 
 
@@ -441,6 +444,14 @@ class ExtracaoTests(SimpleTestCase):
         for texto, imagem, esperada in casos:
             with self.subTest(texto=texto, imagem=imagem):
                 self.assertEqual(classificar(1, texto, imagem).situacao, esperada)
+
+    def test_pagina_desenhada_vai_para_o_ocr(self):
+        """Texto em curvas, sem fonte nem imagem (cálculo do CNJ salvo pelo doPDF): não é página em branco."""
+        extracao = extrair_texto(pdf(DESENHO, b'0 0 m 612 792 l S', ''), 'application/pdf')
+        self.assertEqual(self.situacoes(extracao), [SEM_TEXTO, EM_BRANCO, EM_BRANCO])  # a linha solta não basta
+        self.assertEqual([p.desenho for p in extracao.paginas], [len(DESENHO), 17, 0])
+        self.assertEqual(situacao_da_pagina(0, None, 0, 199_999), EM_BRANCO)
+        self.assertEqual(situacao_da_pagina(100, 0.9, 0, 200_000), SEM_TEXTO)  # só um carimbo em texto
 
     def test_texto_sem_nul(self):
         """O PostgreSQL recusa o NUL em campo de texto: um CALC2 do eproc o trazia e derrubava o lote."""

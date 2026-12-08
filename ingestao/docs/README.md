@@ -37,6 +37,7 @@ O fluxo completo da ingestão (download, extração e armazenamento), em diagram
 | [0021](0021-ocr-de-arquivos-grandes-em-blocos.md) | OCR de arquivos grandes em blocos de páginas | Proposta | 2026-11-27 |
 | [0022](0022-metricas-das-leituras-do-ocr.md) | Métricas de cada leitura do OCR | Proposta | 2026-11-27 |
 | [0023](0023-sequencia-dos-arquivos-no-processo.md) | Sequência dos arquivos no processo | Proposta (numeração parcialmente substituída por [judicial/0007](../../judicial/docs/0007-numero-oficial-do-evento-e-ordem-no-evento.md)) | 2026-12-03 |
+| [0024](0024-pagina-desenhada-vai-para-o-ocr.md) | Página desenhada vai para o OCR | Proposta | 2026-12-08 |
 
 ## Próximos passos
 
