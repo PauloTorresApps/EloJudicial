@@ -58,13 +58,13 @@ def consultar_alteracao(ambiente, login, senha, numero) -> ResultadoAlteracao:
     return cliente(ambiente).consultar_alteracao(login, senha, numero)
 
 
-def consultar_documento(ambiente, login, senha, numero, id_documento) -> ResultadoDocumentos:
-    return cliente(ambiente).consultar_documento(login, senha, numero, id_documento)
+def consultar_documento(ambiente, login, senha, numero, id_documento, chave='') -> ResultadoDocumentos:
+    return cliente(ambiente).consultar_documento(login, senha, numero, id_documento, chave=chave)
 
 
-def consultar_documentos(ambiente, login, senha, numero, ids_documentos) -> ResultadoDocumentos:
-    """Vários documentos numa única requisição ao tribunal."""
-    return cliente(ambiente).consultar_documentos(login, senha, numero, ids_documentos)
+def consultar_documentos(ambiente, login, senha, numero, ids_documentos, chave='') -> ResultadoDocumentos:
+    """Vários documentos numa única requisição ao tribunal (chave: chave do processo, só MNI 3.0)."""
+    return cliente(ambiente).consultar_documentos(login, senha, numero, ids_documentos, chave=chave)
 
 
 def consultar_teor_comunicacao(ambiente, login, senha, id_aviso='', numero_processo='', ao_receber=None) -> ResultadoTeor:

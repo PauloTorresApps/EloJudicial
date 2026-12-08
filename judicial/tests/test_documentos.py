@@ -58,6 +58,21 @@ class ClienteDocumentosTests(Base):
         self.assertLess(corpo.index('idDocumento>d2<'), corpo.index('idDocumento>d3<'))
         self.assertLess(corpo.index(':numeroProcesso'), corpo.index(':idDocumento'))
 
+    def test_envelope_sem_chave_nao_envia_o_parametro(self):
+        corpo = mni.ClienteMNI300.envelope_consultar_documentos('123', 'hash', NUMERO, ['d1']).decode()
+        self.assertNotIn('parametros', corpo)
+
+    def test_chave_do_processo_vai_em_parametros_depois_dos_documentos(self):
+        corpo = mni.ClienteMNI300.envelope_consultar_documentos('123', 'hash', NUMERO, ['d1', 'd2'], '111111').decode()
+        self.assertRegex(corpo, r'idDocumento>d2</ns\d:idDocumento><ns\d:parametros nome="chave" valor="111111" />')
+
+    def test_2_2_2_recusa_a_chave_no_download(self):
+        cliente = mni.ClienteMNI222(None, 'https://exemplo.invalid')
+        with mock.patch.object(mni.ClienteMNI222, '_enviar_bruto') as enviar:
+            with self.assertRaises(mni.ErroMNI):
+                cliente.consultar_documentos('u', 'h', NUMERO, ['d1'], chave='111111')
+        enviar.assert_not_called()
+
     def test_varios_documentos_sao_associados_pelo_id(self):
         r = mni.ResultadoDocumentos(sucesso=True, documentos=[
             mni.ConteudoDocumento(id='d2', mimetype='application/pdf', dados=b'2'),
@@ -172,6 +187,14 @@ class ViewDocumentoTests(Base):
         self.assertRedirects(resp, self.url_processo(self.amb1), fetch_redirect_response=False)
         resp = self.client.get(self.url_processo(self.amb1))
         self.assertContains(resp, 'Documento criptografado')
+
+    def test_documento_omitido_numa_resposta_de_sucesso_sugere_a_chave(self):
+        self.informar_senha()
+        resp, _ = self.abrir(_Resposta(CABECALHO + RODAPE))  # sucesso, mas sem o documento
+        self.assertRedirects(resp, self.url_processo(self.amb1), fetch_redirect_response=False)
+        resp = self.client.get(self.url_processo(self.amb1))
+        self.assertContains(resp, 'Se o processo tiver chave')
+        self.assertNotContains(resp, '>ok<')
 
     def test_exige_login(self):
         self.client.logout()

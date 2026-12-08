@@ -39,7 +39,7 @@ class ClienteMNI(ABC):
     OPERACAO_PROCESSO = 'consultarProcesso'
     OPERACAO_ALTERACAO = 'consultarAlteracao'
     OPERACAO_DOCUMENTO = ''  # operação usada para obter o conteúdo de um documento
-    ACEITA_CHAVE_PROCESSO = False  # a requisição do consultarProcesso aceita a chave do processo (parametros)
+    ACEITA_CHAVE_PROCESSO = False  # consultarProcesso e consultarDocumentosProcesso aceitam a chave (parametros)
 
     def __init__(self, ambiente, endereco):
         self.ambiente = ambiente
@@ -73,7 +73,7 @@ class ClienteMNI(ABC):
 
     @staticmethod
     @abstractmethod
-    def envelope_consultar_documentos(login, senha, numero, ids_documentos) -> bytes: ...
+    def envelope_consultar_documentos(login, senha, numero, ids_documentos, chave='') -> bytes: ...
 
     @staticmethod
     @abstractmethod
@@ -170,16 +170,21 @@ class ClienteMNI(ABC):
         corpo = self.envelope_consultar_alteracao(login, senha, numero)
         return self.interpretar_alteracao(self._enviar(self.OPERACAO_ALTERACAO, corpo))
 
-    def consultar_documento(self, login, senha, numero, id_documento) -> ResultadoDocumentos:
+    def consultar_documento(self, login, senha, numero, id_documento, chave='') -> ResultadoDocumentos:
         """Conteúdo de um documento do processo."""
-        return self.consultar_documentos(login, senha, numero, [id_documento])
+        return self.consultar_documentos(login, senha, numero, [id_documento], chave=chave)
 
-    def consultar_documentos(self, login, senha, numero, ids_documentos) -> ResultadoDocumentos:
-        """Conteúdo de vários documentos do processo numa única requisição (um id por elemento no envelope)."""
+    def consultar_documentos(self, login, senha, numero, ids_documentos, chave='') -> ResultadoDocumentos:
+        """Conteúdo de vários documentos do processo numa única requisição (um id por elemento no envelope).
+
+        chave: chave do processo; sem ela, o tribunal omite da resposta os documentos que só ela libera.
+        """
         ids = list(ids_documentos)
         if not ids:
             raise ValueError('Informe ao menos um documento.')
-        corpo = self.envelope_consultar_documentos(login, senha, numero, ids)
+        if chave and not self.ACEITA_CHAVE_PROCESSO:
+            raise ErroMNI(f'O MNI {self.VERSAO} não permite enviar a chave do processo.')
+        corpo = self.envelope_consultar_documentos(login, senha, numero, ids, chave)
         conteudo, tipo = self._enviar_bruto(self.OPERACAO_DOCUMENTO, corpo, limite=TAMANHO_MAXIMO_DOCUMENTO)
         # Só metadados (nunca o conteúdo): ajuda a diagnosticar o formato usado pelo tribunal.
         logger.info('%s (MNI %s): %d documento(s) pedido(s), %d bytes, Content-Type %s',

@@ -79,11 +79,13 @@ class ClienteMNI300(ClienteMNI):
         return serializar(env)
 
     @staticmethod
-    def envelope_consultar_documentos(login, senha, numero, ids_documentos):
+    def envelope_consultar_documentos(login, senha, numero, ids_documentos, chave=''):
         env, req = _requisicao('requisicaoConsultarDocumentosProcesso', login, senha)
         SubElement(req, f'{{{NS_SERVICO}}}numeroProcesso').text = numero
         for id_documento in ids_documentos:  # idDocumento: maxOccurs="unbounded" no XSD
             SubElement(req, f'{{{NS_SERVICO}}}idDocumento').text = id_documento
+        if chave:  # parametros: último elemento da <sequence>, depois dos idDocumento (judicial/docs/0010)
+            SubElement(req, f'{{{NS_SERVICO}}}parametros', {'nome': 'chave', 'valor': chave})
         return serializar(env)
 
     @staticmethod

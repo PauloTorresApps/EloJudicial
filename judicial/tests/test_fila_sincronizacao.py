@@ -91,6 +91,34 @@ class ValidadeTests(Base):
         self.abrir(tribunal, atualizar=True)
         self.assertNotIn('nome="chave"', tribunal.chamadas[-1][1])
 
+    def test_chave_fica_lembrada_no_campo_e_some_ao_atualizar_com_o_campo_vazio(self):
+        self.sincronizado(ha=timedelta(minutes=5))
+        self.acessar(Tribunal(consultarProcesso=RESPOSTA_COMPLETA), atualizar=True, chave='111111')
+        tribunal = Tribunal()
+        self.assertContains(self.abrir(tribunal), 'name="chave" value="111111"')  # recarga sem o "Atualizar"
+        self.assertEqual(tribunal.chamadas, [])  # lembrada não é enviada sem o "Atualizar"
+        self.acessar(Tribunal(consultarAlteracao=alteracao(), consultarProcesso=RESPOSTA_COMPLETA), atualizar=True, chave='')
+        self.assertContains(self.abrir(Tribunal()), 'name="chave" value=""')
+
+    def test_chave_lembrada_vale_so_na_sessao(self):
+        self.sincronizado(ha=timedelta(minutes=5))
+        self.acessar(Tribunal(consultarProcesso=RESPOSTA_COMPLETA), atualizar=True, chave='111111')
+        self.client.logout()
+        self.client.force_login(self.user)
+        self.client.post(reverse('sistemas:informar_senha', args=[self.eproc.pk]), {'login': '123', 'senha': 's'})
+        self.assertContains(self.abrir(Tribunal()), 'name="chave" value=""')
+
+    def test_abrir_documento_leva_a_chave_lembrada(self):
+        from .test_documentos import PDF, resposta_base64
+
+        self.sincronizado(ha=timedelta(minutes=5))
+        self.acessar(Tribunal(consultarProcesso=RESPOSTA_COMPLETA), atualizar=True, chave='111111')
+        tribunal = Tribunal(consultarDocumentosProcesso=resposta_base64(PDF, 'application/pdf'))
+        with mock.patch.object(mni.ClienteMNI, '_enviar_bruto', autospec=True, side_effect=tribunal):
+            resp = self.client.get(reverse('sistemas:documento', args=[self.eproc.pk, self.amb.pk, NUMERO, 'd1']))
+        self.assertEqual(resp.status_code, 200)
+        self.assertRegex(tribunal.chamadas[0][1], r'idDocumento>d1</ns\d:idDocumento><ns\d:parametros nome="chave" valor="111111" />')
+
     def test_processo_so_com_o_registro_leve_sincroniza_por_completo(self):
         m.Processo.objects.create(usuario=self.user, ambiente=self.amb, numero=NUMERO, sincronizado_em=timezone.now())
         tribunal = Tribunal(consultarProcesso=RESPOSTA_COMPLETA)

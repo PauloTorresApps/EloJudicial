@@ -21,7 +21,7 @@ from ingestao.extracao import (
     COM_TEXTO, EM_BRANCO, SEM_TEXTO, TEXTO_RUIM, Extracao, classificar, extrair_texto, qualidade_do_texto,
     situacao_da_pagina,
 )
-from ingestao.tasks import ingerir_lote, ler_pagina, reconhecer_arquivo, situacao_do_arquivo
+from ingestao.tasks import SEM_CONTEUDO, ingerir_lote, ler_pagina, reconhecer_arquivo, situacao_do_arquivo
 from ingestao.models import ArquivoIngerido, LoteIngestao, PaginaExtraida
 from judicial import mni
 import ocr
@@ -117,8 +117,8 @@ class IngestaoTests(ArmazenamentoTemporario, Base):
 
     def ingerir(self, ids, consultar=tribunal_lote):
         url = reverse('ingestao:ingerir', args=[self.eproc.pk, self.amb1.pk, NUMERO])
-        with mock.patch.object(mni, 'consultar_documentos', side_effect=lambda amb, login, senha, numero, ids_documentos:
-                               consultar(list(ids_documentos), login=login, senha=senha)) as consultar_documentos, \
+        with mock.patch.object(mni, 'consultar_documentos', side_effect=lambda amb, login, senha, numero, ids_documentos, chave='':
+                               consultar(list(ids_documentos), login=login, senha=senha, chave=chave)) as consultar_documentos, \
                 self.captureOnCommitCallbacks(execute=True):
             resp = self.client.post(url, {'documentos': ids})
         return resp, consultar_documentos
@@ -203,7 +203,7 @@ class IngestaoTests(ArmazenamentoTemporario, Base):
         arquivo = ArquivoIngerido.objects.get()
         self.assertEqual(arquivo.situacao, Situacao.AGUARDANDO_SENHA)
 
-        with mock.patch.object(mni, 'consultar_documentos', side_effect=lambda *a: tribunal_lote(a[4])), \
+        with mock.patch.object(mni, 'consultar_documentos', side_effect=lambda *a, **k: tribunal_lote(a[4])), \
                 self.captureOnCommitCallbacks(execute=True):
             self.client.post(reverse('ingestao:retomar', args=[arquivo.lote_id]))
         arquivo.refresh_from_db()
@@ -244,7 +244,8 @@ class IngestaoTests(ArmazenamentoTemporario, Base):
         self.ingerir(['d1', 'd3'], consultar=lambda ids, **k: tribunal_lote(['d1']))
         inicial, certidao = ArquivoIngerido.objects.order_by('pk')
         self.assertEqual(inicial.situacao, Situacao.PRONTO)
-        self.assertEqual((certidao.situacao, certidao.mensagem), (Situacao.ERRO, 'O tribunal não enviou o conteúdo.'))
+        # A resposta deu certo sem ele: a mensagem aponta a chave do processo, não o "sucesso" do tribunal.
+        self.assertEqual((certidao.situacao, certidao.mensagem), (Situacao.ERRO, SEM_CONTEUDO))
         self.assertFalse(certidao.arquivo)
 
     def test_falha_ao_guardar_um_arquivo_so_falha_ele(self):
@@ -377,6 +378,59 @@ class IngestaoTests(ArmazenamentoTemporario, Base):
         self.assertIsNone(acesso.obter(lote))
 
 
+class ChaveDoProcessoTests(ArmazenamentoTemporario, Base):
+    """A chave informada ao lado do "Atualizar" vai também no download do lote (judicial/docs/0010)."""
+
+    def exibir_com_chave(self, chave='111111'):
+        self.informar_senha()
+        resultado = mni.ClienteMNI300.interpretar_processo(RESPOSTA_PROCESSO)
+        with mock.patch.object(mni, 'consultar_processo', return_value=resultado) as consultar, \
+                mock.patch.object(mni, 'descrever_competencia'):
+            self.client.get(self.url_dados(self.amb1), {'atualizar': '1', 'chave': chave})
+        return consultar
+
+    def ingerir(self, ids):
+        with mock.patch.object(mni, 'consultar_documentos', side_effect=lambda *a, **k: tribunal_lote(a[4])) as consultar, \
+                self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse('ingestao:ingerir', args=[self.eproc.pk, self.amb1.pk, NUMERO]), {'documentos': ids})
+        return consultar
+
+    def test_lote_leva_a_chave_lembrada(self):
+        self.assertEqual(self.exibir_com_chave().call_args.kwargs['chave'], '111111')
+        consultar = self.ingerir(['d1'])
+        self.assertEqual(consultar.call_args.kwargs['chave'], '111111')
+        self.assertEqual(ArquivoIngerido.objects.get().situacao, Situacao.PRONTO)
+
+    def test_sem_chave_o_lote_nao_envia(self):
+        self.exibir_com_chave(chave='')
+        self.assertEqual(self.ingerir(['d1']).call_args.kwargs['chave'], '')
+
+    def test_retomar_leva_a_chave_informada_depois(self):
+        self.exibir_com_chave(chave='')
+        with mock.patch.object(mni, 'consultar_documentos', side_effect=lambda *a, **k: tribunal_lote([])), \
+                self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse('ingestao:ingerir', args=[self.eproc.pk, self.amb1.pk, NUMERO]), {'documentos': ['d1']})
+        arquivo = ArquivoIngerido.objects.get()
+        self.assertEqual((arquivo.situacao, arquivo.mensagem), (Situacao.ERRO, SEM_CONTEUDO))
+
+        self.exibir_com_chave()  # o usuário informa a chave e clica em "Atualizar"
+        with mock.patch.object(mni, 'consultar_documentos', side_effect=lambda *a, **k: tribunal_lote(a[4])) as consultar, \
+                self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse('ingestao:retomar', args=[arquivo.lote_id]))
+        self.assertEqual(consultar.call_args.kwargs['chave'], '111111')
+        arquivo.refresh_from_db()
+        self.assertEqual(arquivo.situacao, Situacao.PRONTO)
+
+    def test_sair_descarta_a_chave_do_lote(self):
+        self.exibir_com_chave()
+        with mock.patch('ingestao.tasks.ingerir_lote.delay'):
+            self.client.post(reverse('ingestao:ingerir', args=[self.eproc.pk, self.amb1.pk, NUMERO]), {'documentos': ['d1']})
+        lote = LoteIngestao.objects.get()
+        self.assertEqual(acesso.chave_processo(lote), '111111')
+        self.client.post(reverse('logout'))
+        self.assertEqual(acesso.chave_processo(lote), '')
+
+
 class MedicaoTests(ArmazenamentoTemporario, Base):
     """Comandos para calibrar os limiares com ingestões reais (docs/0014)."""
 
@@ -384,7 +438,7 @@ class MedicaoTests(ArmazenamentoTemporario, Base):
         super().setUp()
         self.dados_do_processo(mni.ClienteMNI300.interpretar_processo(RESPOSTA_PROCESSO))
         url = reverse('ingestao:ingerir', args=[self.eproc.pk, self.amb1.pk, NUMERO])
-        with mock.patch.object(mni, 'consultar_documentos', side_effect=lambda *a: tribunal_lote(a[4])), \
+        with mock.patch.object(mni, 'consultar_documentos', side_effect=lambda *a, **k: tribunal_lote(a[4])), \
                 self.captureOnCommitCallbacks(execute=True):
             self.client.post(url, {'documentos': ['d1', 'd1a', 'd2', 'd3']})
 

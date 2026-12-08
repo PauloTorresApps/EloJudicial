@@ -86,6 +86,10 @@ def ingerir_arquivo(arquivo_id):
         ingerir_lote.delay(lote_id, [arquivo_id])
 
 
+SEM_CONTEUDO = ('O tribunal não enviou este documento. Se o processo tiver chave, informe-a ao lado do "Atualizar", '
+                'clique em "Atualizar" e retome o lote.')
+
+
 def _baixar(lote, senha_hash, arquivos):
     """Uma requisição para todos os arquivos; se a resposta passar do tamanho máximo, o grupo é dividido ao meio.
 
@@ -96,7 +100,8 @@ def _baixar(lote, senha_hash, arquivos):
         grupo = grupos.pop(0)
         ids = list(dict.fromkeys(a.id_documento for a in grupo))
         try:
-            resultado = mni.consultar_documentos(lote.ambiente, lote.login, senha_hash, lote.numero_processo, ids)
+            resultado = mni.consultar_documentos(lote.ambiente, lote.login, senha_hash, lote.numero_processo, ids,
+                                                 chave=acesso.chave_processo(lote))
         except mni.RespostaGrandeDemais as exc:
             if len(grupo) == 1:
                 _marcar(grupo, Situacao.ERRO, str(exc))
@@ -137,7 +142,12 @@ def _guardar_grupo(grupo, ids, resultado):
         except Exception as exc:
             logger.exception('Lote %s: falha ao guardar o arquivo %s', arquivo.lote_id, arquivo.pk)
             _marcar([arquivo], Situacao.ERRO, f'Falha ao guardar o documento: {exc}'[:500])
-    _marcar(sem_conteudo, Situacao.ERRO, ' '.join(resultado.mensagens) or 'O tribunal não enviou o conteúdo.')
+    if not resultado.sucesso:
+        _marcar(sem_conteudo, Situacao.ERRO, ' '.join(resultado.mensagens) or 'O tribunal não enviou o conteúdo.')
+    else:
+        # A resposta deu certo, mas sem este documento: no eproc, é o que acontece com o que só a chave do
+        # processo libera. A mensagem do tribunal ("consultados com sucesso") só confundiria (judicial/docs/0010).
+        _marcar(sem_conteudo, Situacao.ERRO, SEM_CONTEUDO)
 
 
 def _guardar(arquivo, doc):

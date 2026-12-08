@@ -17,6 +17,7 @@ from . import avisos, mni, senhas, sincronizacao
 from .arquivos import nome_de_arquivo
 from .models import AvisoPendente, Parte as ParteGravada, Processo as ProcessoGravado, ProcessoAssunto
 from .preferencias import ambiente_padrao, avisos_todos_prazos, definir_avisos_todos_prazos
+from . import chaves_processo
 from .selecao_documentos import documentos_da_tabela, lembrar_documentos, selecao_inicial
 from .avisos import (
     agrupar_urgentes, avisos_guardados, resumir_prazos, separar_por_situacao, ultima_consulta,
@@ -80,7 +81,8 @@ def processo(request, sistema_pk, pk, numero):
 def processo_dados(request, sistema_pk, pk, numero):
     """Fragmento HTML com o processo. Sincronizado há menos de uma hora, vem do banco sem falar com o
     tribunal; ?atualizar=1 (botão "Atualizar") verifica as alterações mesmo assim (judicial/docs/0004).
-    Com ?chave= (campo "Chave do processo" ao lado do botão), a consulta ao tribunal leva a chave do processo.
+    Com ?chave= (campo "Chave do processo" ao lado do botão), a consulta ao tribunal leva a chave do processo,
+    que fica lembrada nesta sessão para o download dos documentos (judicial/docs/0010).
     Fora da validade, vem do banco enquanto o worker verifica, e a tela recarrega sozinha (judicial/docs/0005).
     """
     ambiente = ambiente_ativo(sistema_pk, pk)
@@ -96,7 +98,8 @@ def processo_dados(request, sistema_pk, pk, numero):
         'voltar_para': reverse('sistemas:processo', args=[sistema.pk, ambiente.pk, numero]),
         'opcoes_por_pagina': EVENTOS_POR_PAGINA,
         'por_pagina_padrao': EVENTOS_POR_PAGINA_PADRAO,
-        'chave': chave,
+        # O campo mostra a chave lembrada: o próximo "Atualizar" a envia de novo.
+        'chave': chave if atualizar else chaves_processo.lembrada(request, ambiente, numero),
     }
     if credencial is None or senha_hash is None:
         contexto['pedir_senha'] = True
@@ -112,6 +115,9 @@ def processo_dados(request, sistema_pk, pk, numero):
     except mni.ErroMNI as exc:
         contexto['erro'] = str(exc)
     else:
+        if atualizar and (not chave or mni.cliente(ambiente).ACEITA_CHAVE_PROCESSO):
+            # Os downloads (abrir documento, ingerir) passam a levá-la; o campo vazio a esquece (judicial/docs/0010).
+            chaves_processo.lembrar(request, ambiente, numero, chave)
         resultado = acesso.resultado
         contexto['aviso'] = acesso.aviso
         contexto['em_sincronizacao'] = acesso.em_sincronizacao
@@ -148,7 +154,8 @@ def documento(request, sistema_pk, pk, numero, id_documento):
         return redirect(pagina_processo)
 
     try:
-        resultado = mni.consultar_documento(ambiente, credencial.login, senha_hash, numero, id_documento)
+        resultado = mni.consultar_documento(ambiente, credencial.login, senha_hash, numero, id_documento,
+                                            chave=chaves_processo.lembrada(request, ambiente, numero))
     except mni.ErroMNI as exc:
         messages.error(request, f'Não foi possível abrir o documento: {exc}')
         return redirect(pagina_processo)
@@ -158,7 +165,8 @@ def documento(request, sistema_pk, pk, numero, id_documento):
         return redirect(pagina_processo)
     doc = resultado.por_id([id_documento]).get(id_documento) if resultado.sucesso else None
     if doc is None:
-        motivo = ' '.join(resultado.mensagens) or 'o tribunal não enviou o conteúdo.'
+        motivo = (' '.join(resultado.mensagens) or 'o tribunal não enviou o conteúdo.') if not resultado.sucesso else (
+            'o tribunal não enviou o documento. Se o processo tiver chave, informe-a ao lado do "Atualizar" e clique nele.')
         messages.error(request, f'Não foi possível abrir o documento: {motivo}')
         return redirect(pagina_processo)
     return resposta_documento(request, doc.dados, doc.mimetype_base, doc.encoding, request.GET.get('nome', id_documento))

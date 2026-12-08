@@ -28,5 +28,6 @@ O `tipoConsultarProcesso` do MNI 2.2.2 não tem parâmetros adicionais.
 - O que a chave liberou fica gravado como o resto do processo. Uma sincronização posterior sem a
   chave (validade vencida com mudança nos documentos, fila dos avisos) pode deixar de trazê-lo;
   basta informar a chave e atualizar de novo.
-- O download do documento (`consultarDocumentosProcesso`) não leva a chave. Se o tribunal exigir a
-  chave também ali, o parâmetro terá de ser estendido a essa operação.
+- ~~O download do documento (`consultarDocumentosProcesso`) não leva a chave.~~ O tribunal a exige
+  também ali: a [0010](0010-chave-do-processo-no-download-dos-documentos.md) estende o parâmetro ao
+  download e passa a lembrar a chave na sessão (o que altera a decisão 2).

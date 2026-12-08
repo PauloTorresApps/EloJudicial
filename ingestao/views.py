@@ -7,7 +7,7 @@ from django.template.defaultfilters import pluralize
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from judicial import senhas
+from judicial import chaves_processo, senhas
 from judicial.selecao_documentos import documentos_lembrados
 from judicial.views_processos import numero_valido, resposta_documento
 from judicial.models import Ambiente
@@ -79,7 +79,7 @@ def ingerir(request, sistema_pk, pk, numero):
             for i in ids
             for nome, descricao, tipo, evento, sequencia in [exibidos[i]]
         ])
-    acesso.guardar(lote, senha_hash)
+    acesso.guardar(lote, senha_hash, chaves_processo.lembrada(request, ambiente, numero))
     enfileirar(lote, [a.pk for a in arquivos])
     messages.success(request, f'{_arquivos(len(ids))} na fila de análise.')
     return redirect('ingestao:lote', pk=lote.pk)
@@ -133,7 +133,7 @@ def retomar(request, pk):
     if senha_hash is None:
         messages.warning(request, f'Informe sua senha do {lote.ambiente.sistema.nome} para retomar o lote.')
         return redirect('ingestao:lote', pk=lote.pk)
-    acesso.guardar(lote, senha_hash)
+    acesso.guardar(lote, senha_hash, chaves_processo.lembrada(request, lote.ambiente, lote.numero_processo))
     retomados = list(lote.arquivos.filter(situacao__in=ArquivoIngerido.RETOMAVEIS).values_list('pk', flat=True))
     ArquivoIngerido.objects.filter(pk__in=retomados).update(situacao=Situacao.PENDENTE, mensagem='')
     enfileirar(lote, retomados)

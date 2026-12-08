@@ -56,7 +56,8 @@ class ClienteMNI222(ClienteMNI):
         return serializar(env)
 
     @staticmethod
-    def envelope_consultar_documentos(login, senha, numero, ids_documentos):
+    def envelope_consultar_documentos(login, senha, numero, ids_documentos, chave=''):
+        # Vai pelo consultarProcesso, que no 2.2.2 não tem parametros: a chave não vai (ACEITA_CHAVE_PROCESSO = False).
         return _envelope_processo(login, senha, numero, movimentos=False, cabecalho=False,
                                   documentos=True, ids_documentos=ids_documentos)
 
