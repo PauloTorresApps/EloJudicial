@@ -1,0 +1,978 @@
+# TPU do CNJ, movimentos: código, código do pai, situação (A ativo, I inativo), nome. Versão 2026-11-05.
+# Fonte: gateway.cloud.pje.jus.br/tpu/api/v1/publico/download/movimentos (público). Gerado por manage.py gerar_tpu.
+1		A	Magistrado
+3	1	A	Decisão
+7	3	A	Conversão
+11	3	A	Declaração
+14		A	Serventuário
+15	14	A	Contador
+16	15	A	Cálculo
+18	14	A	Distribuidor
+22	18	A	Baixa Definitiva
+25	3	A	Suspensão ou Sobrestamento
+26	18	A	Distribuição
+36	18	A	Redistribuição
+48	14	A	Escrivão/Diretor de Secretaria/Secretário Jurídico
+51	48	A	Conclusão
+56	3	I	Requisição de informações
+60	48	A	Expedição de documento
+63	3	I	Ordenação de entrega de autos
+67	48	A	Juntada
+83	3	A	Cancelamento da distribuição
+85	67	A	Petição
+92	48	A	Publicação
+104	14	A	Oficial de Justiça
+105	104	A	Devolução
+106	105	A	Mandado
+108	3	A	Decretação de Prisão Criminal
+112	105	A	Ofício
+113	3	A	Decretação de Prisão Civil
+115	104	A	Recebimento
+117	3	A	Decretação de Internação
+118	48	A	Protocolo de Petição
+122	3	A	Desacolhimento de Prisão
+123	48	A	Remessa
+128	157	A	Prisão
+132	48	A	Recebimento
+133	3	A	Acolhimento de exceção
+135	48	A	Apensamento
+137	48	A	Desapensamento
+138	3	A	Rejeição
+146	3	I	Não-Homologação de prisão em flagrante
+151	3	A	Concessão de efeito suspensivo
+157	3	A	Revogação
+160	3	A	Recebimento
+163	3	A	Não-Recebimento
+172	3	A	Deliberação da partilha
+175	378	I	Prisão em flagrante
+190	3	A	Reforma de decisão anterior
+193	1	A	Julgamento
+196	385	A	Extinção da execução ou do cumprimento da sentença
+198	385	A	Acolhimento de Embargos de Declaração
+200	385	A	Não-Acolhimento de Embargos de Declaração
+202	385	A	Decretação de falência
+206	3	A	Admissão
+207	3	A	Não-Admissão
+208	385	A	Não-Decretação de Falência
+210	385	A	Concessão
+212	385	A	Denegação
+214	385	A	Concessão em Parte
+218	193	A	Sem Resolução de Mérito
+219	385	A	Procedência
+220	385	A	Improcedência
+221	385	A	Procedência em Parte
+228	218	A	Arquivamento
+230	218	A	Recurso prejudicado
+235	218	A	Não Conhecimento de recurso
+236	218	A	Negação de Seguimento
+237	385	A	Provimento
+238	385	A	Provimento em Parte
+239	385	A	Não-Provimento
+240	385	A	Conhecimento em Parte e Provimento ou Concessão
+241	385	A	Conhecimento em Parte e Provimento em Parte ou Concessão em Parte
+242	385	A	Conhecimento em Parte e Não-Provimento ou Denegação
+244	218	I	Conversão de Agravo de Instrumento em Agravo Retido
+245	861	A	Provisório
+246	861	A	Definitivo
+263	25	A	Réu revel citado por edital
+264	25	A	Suspensão Condicional do Processo
+265	25	A	Recurso Extraordinário com repercussão geral
+266	7	I	Julgamento em Diligência
+268	25	A	Morte ou perda da capacidade
+269	11	I	Impedimento ou Suspeição
+270	25	I	Convenção das Partes
+271	25	I	Exceção de Incompetência, suspeição ou Impedimento
+272	25	A	A depender do julgamento de outra causa, de outro juízo ou declaração incidente
+275	25	A	Força maior
+276	25	A	Execução frustrada
+277	25	A	Convenção das Partes para Satisfação Voluntária da Obrigação em Execução ou Cumprimento de Sentença
+278	25	I	Recebimento de Embargos à Execução
+279	25	I	Incidente de Insanidade Mental
+311	48	A	Leilão ou Praça
+313	48	A	Sessão do Tribunal do Júri
+332	817	A	Tutela Provisória
+334	968	A	Gratuidade da Justiça
+335	133	A	de pré-executividade
+339	817	A	Liminar
+347	157	A	Tutela Provisória
+348	157	A	Liminar
+349	157	A	Gratuidade de Justiça
+352	108	A	Temporária
+353	108	A	Preventiva
+354	113	A	Alimentos
+355	113	I	Depositário infiel
+357	122	A	Temporária
+358	122	A	Preventiva
+371	133	A	Incompetência
+373	138	A	Exceção de Impedimento ou Suspeição
+374	138	A	Exceção de incompetência
+377	378	I	Acordo em execução ou em cumprimento de sentença
+378	3	A	Homologação
+381	151	A	Recurso
+383	151	A	Impugnação ao cumprimento de sentença
+385	193	A	Com Resolução do Mérito
+388	160	A	Aditamento da denúncia
+389	160	A	Aditamento da queixa
+390	160	I	Aditamento do libelo
+391	160	A	Denúncia
+392	160	I	Libelo
+393	160	A	Queixa
+394	1060	A	Com efeito suspensivo
+399	138	A	Aditamento da denúncia
+400	138	A	Aditamento da queixa
+402	138	A	Denúncia
+404	138	A	Queixa
+417	48	I	Inclusão em pauta
+429	206	A	Recurso extraordinário
+430	206	A	Recurso especial
+431	206	A	Recurso de revista
+432	207	A	Recurso Extraordinário
+433	207	A	Recurso Especial
+434	207	A	Recurso de Revista
+442	210	A	Segurança
+443	210	A	Habeas corpus
+444	210	A	Habeas data
+445	210	A	Mandado de injunção
+446	212	A	Segurança
+447	212	A	Habeas corpus
+448	212	A	Habeas data
+449	212	A	Mandado de injunção
+450	214	A	Segurança
+451	214	A	Habeas corpus
+452	214	A	Habeas data
+453	214	A	Mandado de injunção
+454	456	A	Indeferimento da petição inicial
+455	385	A	Renúncia ao direito pelo autor
+456	218	A	Extinção
+457	456	A	Paralisação por negligência das partes
+458	456	A	Abandono da causa
+459	456	A	Ausência de pressupostos processuais
+460	456	A	Perempção, litispendência ou coisa julgada
+461	456	A	Ausência das condições da ação
+462	456	A	Convenção de arbitragem
+463	456	A	Desistência
+464	456	A	Ação intransmissível
+465	456	I	Confusão entre autor e réu
+466	385	A	Homologação de Transação
+471	385	A	Pronúncia de Decadência ou Prescrição
+472	228	A	Sumaríssimo (art. 852-B, § 1º/CLT)
+473	228	A	Ausência do Reclamante
+478	16	A	Cálculo de Liquidação
+479	16	A	Custas
+480	16	A	Atualização de conta
+481	16	A	Tributos
+488	18	A	Cancelamento de Distribuição
+493	48	A	Entrega em carga/vista
+581	67	A	Documento
+785	968	A	Tutela Provisória
+787	817	A	Gratuidade da Justiça
+788	138	A	Exceção de pré-executividade
+792	968	A	Liminar
+799	163	I	Aditamento do libelo
+803	163	I	Libelo
+804	163	A	Recurso
+817	3	A	Concessão
+818	817	A	Liberdade provisória
+819	817	A	Livramento Condicional
+821	7	A	Pena / Medida
+823	117	A	Provisória
+824	117	I	Definitiva
+848	48	A	Trânsito em julgado
+849	48	A	Reativação
+853	218	A	Conversão de Agravo de Instrumento em Recurso Especial ou Extraordinário
+861	48	A	Arquivamento
+865	14	A	Arquivista
+866	865	A	Guarda Intermediária
+867	865	A	Guarda Permanente
+869	865	A	Entrega definitiva dos autos
+870	865	A	Autos Eliminados
+871	385	A	Acolhimento em parte de Embargos de Declaração
+873	48	I	Deliberação em Sessão
+884	385	I	Transação Penal
+888	3	A	Concessão em parte
+889	888	A	Tutela Provisória
+892	888	A	Liminar
+893	48	A	Desarquivamento
+897	48	I	Retirada de pauta
+898	25	A	Por decisão judicial
+900	385	I	Declaração de competência em conflito
+901	385	A	Negação Monocrática de Provimento
+905	113	A	de estrangeiro para deportação, expulsão ou extradição
+928	48	A	Republicação
+940	133	A	Impedimento ou Suspeição
+941	11	A	Incompetência
+944	378	A	Desistência de Recurso
+945	157	A	Decisão anterior
+947	25	I	Por pendência de AIREsp
+960	25	I	Conflito de Competência
+961	3	A	Suscitação de Conflito de Competência
+968	3	A	Não-Concessão
+970	48	A	Audiência
+971	25	I	Exceção da Verdade
+972	385	A	Provimento Monocrático
+973	385	A	Extinção da Punibilidade ou da Pena
+977	865	A	Recebimento
+978	865	A	Remessa
+979	15	A	Recebimento
+980	15	A	Remessa
+981	18	A	Recebimento
+982	18	A	Remessa
+985	115	A	Mandado
+987	115	A	Ofício
+988	817	A	Permissão de saída
+990	817	A	Direito de visita
+1002	817	A	Progressão de regime
+1003	11	A	Remição
+1004	157	A	Livramento Condicional
+1008	3	A	Autorização
+1009	1008	A	Trabalho Externo
+1010	1008	A	Saída Temporária
+1011	1008	A	Inclusão em Regime Disciplinar Diferenciado
+1013	3	A	Determinação
+1014	1013	A	Regressão de Regime
+1015	1013	I	Suspensão do Processo
+1016	157	A	Suspensão Condicional da Pena
+1017	817	A	Suspensão Condicional da Pena
+1018	1008	A	Transferência para outro Estabelecimento Penal
+1019	1008	A	Transferência da Execução da Pena
+1042	973	A	Morte do agente
+1043	973	A	Anistia, graça ou indulto
+1044	973	A	Retroatividade de lei
+1045	973	I	Prescrição, decadência ou perempção
+1046	973	A	Renúncia do queixoso ou perdão aceito
+1047	973	A	Retratação do agente
+1048	973	A	Perdão judicial
+1049	973	A	Pagamento integral do débito
+1050	973	A	Cumprimento da Pena
+1051	48	A	Decurso de Prazo
+1052	48	A	Bens Apreendidos
+1053	1052	A	Destinação
+1054	1052	A	Destinação Parcial
+1055	1052	A	Cadastramento
+1059	1060	A	Sem efeito suspensivo
+1060	160	A	Recurso
+1061	48	A	Disponibilização no Diário da Justiça Eletrônico
+1062	48	A	Redisponibilização no Diário da Justiça Eletrônico
+1063	1013	A	Determinação de arquivamento de procedimentos investigatórios
+10953	218	A	Pronúncia
+10961	218	A	Impronúncia
+10962	1013	I	Regressão de Medida Sócio-Educativa
+10963	817	I	Progressão de Medida Sócio-Educativa
+10964	385	A	Extinção por Cumprimento de Medida Sócio-Educativa
+10965	210	I	Remissão a Adolescente Infrator
+10966	48	I	Mudança de Classe Processual
+11002	157	I	Revogação da Suspensão do Processo
+11003	48	A	Início do Cumprimento da Transação Penal
+11008	48	A	Desmembramento de Feitos
+11009	1	A	Despacho
+11010	11009	A	Mero expediente
+11011	378	I	Homologada a Remissão
+11012	11025	A	Conflito de Competência
+11013	11025	A	Convenção das Partes
+11014	11025	I	Convenção das Partes para Cumprimento Voluntário da obrigação
+11015	11025	I	Exceção de Incompetência, suspeição ou Impedimento
+11016	11025	A	Exceção da Verdade
+11017	11025	A	Incidente de Insanidade Mental
+11018	11025	A	Recebimento de Embargos à Execução
+11019	11009	A	Ordenação de entrega de autos
+11020	11009	A	Requisição de Informações
+11021	11009	A	Conversão
+11022	11021	A	Julgamento em Diligência
+11023	11009	A	Concessão
+11024	11023	I	Assistência Judiciária Gratuita
+11025	11009	A	Suspensão ou Sobrestamento
+11373	218	A	Anulação de sentença/acórdão
+11374	456	A	Devedor não encontrado
+11375	456	A	Inexistência de bens penhoráveis
+11376	456	A	Ausência do autor à audiência
+11377	456	A	Inadmissibilidade do procedimento sumaríssimo
+11378	456	A	Incompetência territorial
+11379	456	A	Incompetência em razão da pessoa
+11380	456	A	Autor falecido e sem habilitação de sucessores
+11381	456	A	Ausência de citação de sucessores do réu falecido
+11382	1013	A	Bloqueio, Penhora ou Arresto
+11383	48	A	Ato ordinatório
+11384	48	A	Liquidação iniciada
+11385	48	A	Execução/Cumprimento de Sentença Iniciada (o)
+11393	117	A	Sanção
+11394	218	I	Homologada a Remissão
+11395	817	A	Remissão ao Adolescente como Forma de Suspensão do Processo
+11396	218	I	Concessão de remissão a adolescente com exclusão do processo
+11401	385	A	Procedência do pedido e procedência do pedido contraposto
+11402	385	A	Procedência do pedido e procedência em parte do pedido contraposto
+11403	385	A	Procedência do pedido e improcedência do pedido contraposto
+11404	385	A	Procedência em parte do pedido e procedência do pedido contraposto
+11405	385	A	Procedência em parte do pedido e procedência em parte do pedido contraposto
+11406	385	A	Procedência em parte do pedido e improcedência do pedido contraposto
+11407	385	A	Improcedência do pedido e procedência do pedido contraposto
+11408	385	A	Improcedência do pedido e procedência em parte do pedido contraposto
+11409	385	A	Improcedência do pedido e improcedência do pedido contraposto
+11411	973	A	Cumprimento da suspensão condicional do processo
+11415	817	A	Comutação da pena
+11423	817	I	Medida protetiva
+11424	888	I	Medida protetiva
+11425	968	I	Medida protetiva
+11426	157	I	Medida protetiva
+11554	817	A	Indulto
+11792	3	A	Livramento Condicional
+11795	385	A	Procedência do Pedido - Reconhecimento pelo réu
+11796	385	A	Declaração de competência em conflito
+11801	973	A	Reparação do dano
+11876	385	A	Absolvição Sumária do art. 397-CPP
+11877	385	A	Absolvição sumária - crimes dolosos contra a vida
+11878	973	A	Prescrição
+11879	973	A	Decadência ou perempção
+11975	25	A	Recurso Especial repetitivo
+11983	48	A	Retificação de movimento
+12028	973	A	Cumprimento de transação penal
+12029	865	I	Recebe Teste
+12032	210	A	Exequatur
+12033	385	A	Sentença Estrangeira
+12034	385	A	Exequatur
+12035	160	A	Representação por ato infracional
+12036	138	A	Representação por ato infracional
+12037	1013	A	Quebra de sigilo fiscal
+12038	1013	A	Quebra de sigilo bancário
+12039	1013	A	Quebra de sigilo telemático
+12040	1013	A	Indisponibilidade de bens
+12041	210	A	Recuperação judicial
+12065	48	I	Cumprimento de Suspensão ou Sobrestamento
+12066	48	A	Cumprimento de Levantamento da Suspensão
+12067	3	I	Levantamento da Suspensão ou Dessobrestamento
+12068	11009	I	Levantamento da Suspensão ou Dessobrestamento
+12092	3	A	Afetação ao rito dos recursos repetitivos
+12093	3	A	Desafetação ao rito dos recursos repetitivos
+12094	206	A	Incidente de Resolução de demandas repetitivas (art. 981 e 982)
+12095	207	A	Incidente de resolução de demandas repetitivas
+12096	206	A	Incidente de assunção de competência
+12097	207	A	Incidente de assunção de competência
+12098	25	A	Incidente de Resolução de Demandas Repetitivas
+12099	25	A	Por decisão do Presidente do STJ - SIRDR
+12100	25	A	Por decisão do Presidente do STF - SIRDR
+12101	48	I	Inclusão do processo para julgamento eletrônico
+12102	48	I	Adiamento do julgamento (CPC, art. 935)
+12103	48	A	Pauta
+12104	12103	A	Inclusão em pauta
+12105	12103	A	Inclusão em Pauta de Sessão Virtual
+12106	12103	A	Adiamento do Julgamento para a Primeira Sessão Seguinte
+12107	12105	A	Para análise de repercussão geral
+12108	12104	A	Para análise de repercussão geral
+12109	12105	A	Para análise da admissão do recurso repetitivo
+12110	12104	A	Para análise da admissão do recurso repetitivo
+12111	12104	A	Para análise da admissão do IRDR
+12112	12105	A	Para análise da admissão do IRDR
+12113	12105	A	Para análise da admissão do IAC
+12114	12104	A	Para análise da admissão do IAC
+12115	12104	A	Para Julgamento
+12116	12105	A	Para Julgamento
+12140	7	A	Prisão em Flagrante em Prisão Preventiva
+12141	3	A	Relaxamento do Flagrante
+12142	48	A	Mudança de Parte
+12143	48	A	Mudança de Assunto Processual
+12144	3	A	Unificação e Soma de Penas
+12145	157	A	Detração/Remição
+12146	968	A	Liberdade Provisória
+12147	122	A	Domiciliar
+12148	817	A	Prisão Domiciliar
+12149	817	A	Detração/Remição da Pena
+12150	11	A	Impedimento
+12151	11	A	Suspeição
+12163	3	I	Outras Decisões
+12164	3	A	Outras Decisões
+12165	48	A	Requisição de Pagamento
+12166	12165	A	Precatório
+12167	12166	A	Enviada ao Tribunal
+12168	12166	A	Preparada para Envio
+12169	12166	A	Paga
+12170	12166	A	Cancelada
+12171	12166	A	Retificado
+12172	12166	A	Suspensão
+12173	12165	A	Pequeno Valor
+12174	12173	A	Enviada ao Tribunal/Ente Devedor
+12175	12173	A	Preparada para Envio
+12176	12173	A	Paga
+12177	12173	A	Cancelada
+12178	12173	A	Retificada
+12179	12173	A	Suspensão
+12180	11395	A	Prestação de Serviços à Comunidade
+12181	11395	A	Reparação do Dano
+12182	11395	A	Liberdade Assistida
+12183	11395	A	Justiça Restaurativa
+12184	218	I	Suspensão Condicional do Processo
+12185	3	A	Decisão Interlocutória de Mérito
+12186	48	A	Cancelamento de Distribuição
+12187	385	A	Homologação de Decisão de Juiz Leigo
+12188	1008	A	Recambiamento de Preso
+12189	48	A	Entrega de Documento
+12198	48	A	Deliberado em Sessão
+12199	12198	A	Julgado
+12200	12199	A	Mérito
+12201	12199	A	Liminar
+12202	12199	A	Questão de Ordem
+12203	12198	A	Adiado
+12204	12198	A	Pedido de Vista
+12205	12198	A	Retirado
+12206	3	A	Ratificação
+12207	12206	A	Liminar
+12208	3	A	Não-Ratificação
+12209	12208	A	Liminar
+12210	3	A	Ratificação em Parte
+12211	12210	A	Liminar
+12212	12199	A	Prorrogação de PAD
+12213	12206	A	Decisão Monocrática
+12214	48	A	Processo Encaminhado
+12215	48	A	Processo devolvido à Secretaria
+12252	385	A	Sentença confirmada
+12253	385	A	Sentença confirmada em parte
+12254	385	A	Sentença desconstituída
+12255	1013	A	Redistribuição por prevenção
+12256	456	A	Continência
+12257	385	A	Definição de tese jurídica em incidentes repetitivos
+12258	385	A	Emissão de juízo de retratação pelo Órgão Julgador
+12259	25	A	Prescrição intercorrente (art. 921, § 4º, CPC)
+12260	48	A	Autos restaurados
+12261	160	A	Emenda a inicial
+12262	160	I	Emenda a inicial
+12263	48	A	Intimação
+12264	12263	A	Eletrônica
+12265	12264	A	Expedida/certificada
+12266	12264	A	Confirmada
+12267	12263	A	Em audiência
+12268	12263	A	Em Secretaria
+12269	48	A	Desentranhamento
+12270	12269	A	Documento
+12271	12269	A	Petição
+12272	12198	A	Declinada a competência
+12273	12198	A	Convertido em diligência
+12274	12198	A	Sobrestado
+12275	12198	A	Retificado
+12276	48	A	Cumprimento da pena
+12277	12276	A	Início
+12278	12276	A	Fim
+12279	12276	I	Fim
+12280	12276	A	Interrupção
+12281	48	A	Comunicação eletrônica
+12282	12281	A	Expedida/Certificada
+12283	12281	A	Confirmada
+12284	48	A	Citação
+12285	12284	A	Em Secretaria/Comparecimento Espontâneo
+12286	12284	A	Eletrônica
+12287	12286	A	Expedida/Certificada
+12288	12286	A	Confirmada
+12289	48	A	Cancelamento
+12290	12289	A	Documento Expedido
+12291	12289	A	Movimentação processual
+12292	48	A	Ato cumprido pela parte ou interessado
+12293	12292	A	Ato cumprido pela parte ou interessado (sem atributo)
+12294	12292	A	Comparecimento do Réu/Apenado
+12295	12292	A	Depósito de Bens/Dinheiro
+12296	18	A	Registro Processual
+12297	18	A	Atribuição de competência
+12298	456	A	Cancelamento de Dívida Ativa
+12299	3	A	Prorrogação de cumprimento de pena/medida de segurança
+12300	3	A	Nomeação
+12301	12300	A	Advogado Voluntário
+12302	12300	A	Curador
+12303	12300	A	Defensor Dativo
+12304	12300	A	Intérprete/Tradutor
+12305	12300	A	Outros auxiliares de justiça
+12306	12300	A	Perito
+12307	3	A	Decretação de revelia
+12308	817	A	Substituição/Sucessão da Parte
+12309	12103	A	Retirada
+12310	11009	A	Pauta
+12311	12310	A	Pedido de inclusão
+12312	12310	A	Retirar pedido de inclusão
+12313	12310	A	Pedido de Inclusão em Pauta de Sessão Virtual
+12314	12310	A	Pedido de Retirada de Pauta de Sessão Virtual
+12315	48	A	Devolvidos os autos
+12316	48	I	Notificação Inicial
+12317	48	I	Notificação inicial com liminar
+12318	3	A	Reconhecimento de prevenção
+12319	218	A	Não conhecimento do pedido
+12320	3	A	Denegação de prevenção
+12321	385	A	Parecer
+12322	12321	A	Favorável
+12323	12321	A	Favorável em parte
+12324	12321	A	Desfavorável
+12325	456	A	Perda do objeto
+12326	385	A	Consulta
+12327	12326	A	Respondida
+12328	12326	A	Respondida em parte
+12329	385	A	Pedido conhecido em parte e procedente
+12330	385	A	Pedido conhecido em parte e procedente em parte
+12331	385	A	Pedido conhecido em parte e improcedente
+12332	3	A	Prorrogado prazo de conclusão
+12359	3	A	Liminar Prejudicada
+12387	3	A	Decisão de Saneamento e Organização
+12421	1013	A	Juízo provisório para medidas urgentes
+12422	1013	A	Devolução da carta rogatória ao juízo rogante
+12425	3	A	Unificação de Medidas Socioeducativas
+12427	207	A	Agravo em recurso especial
+12428	206	A	Reclamação
+12429	206	A	Embargos de Divergência
+12430	1013	A	Arquivamento
+12431	206	A	Embargos
+12432	3	A	Afetação
+12433	385	A	Conjunto Agravo e Recurso Especial
+12434	12433	A	Conhecimento para dar provimento ao Recurso Especial
+12435	12433	A	Conhecimento para negar provimento ao recurso especial
+12436	12433	A	Conhecimento para não conhecer do Recurso Especial
+12437	12433	I	Conhecimento para determinar sua autuação como Recurso Especial
+12438	12433	A	conhecimento para dar parcial provimento ao recurso especial
+12439	12433	A	conhecimento para conhecer em parte o recurso especial e dar provimento
+12440	12433	A	conhecimento para conhecer em parte o recurso especial e negar provimento
+12441	12433	A	Conhecimento para conhecer o recurso especial
+12442	12433	A	conhecimento para conhecer em parte o recurso especial
+12443	12433	A	conhecimento em parte para dar provimento ao recurso especial
+12444	3	A	deferimento
+12445	206	A	Recurso Ordinário
+12446	206	A	Afetação tornada sem efeito
+12447	1008	I	pagamento
+12448	1013	A	Demonstração de existência de repercussão geral e manifestação sobre a questão constitucional
+12449	11010	I	expedição de alvará de levantamento
+12450	385	A	impugnação à execução
+12451	12450	A	Procedência
+12452	12450	A	procedência parcial
+12453	12450	A	improcedência
+12454	206	A	Pedido de Uniformização de Interpretação de Lei
+12455	3	A	Indeferimento
+12456	207	A	Recurso Ordinário
+12457	1013	A	Expedição de precatório/rpv
+12458	218	A	Não conhecimento do habeas corpus
+12459	218	A	Prejudicado
+12467	378	A	Desistência de pedido
+12472	1013	A	Devolução dos autos à origem
+12473	7	A	agravo em recurso especial
+12474	1013	A	Distribuição
+12475	210	A	Habeas Corpus de ofício
+12476	378	A	Medida Protetiva da Lei Maria da Penha Determinada por Autoridade Policial
+12477	3	A	Não-Homologação
+12478	12477	I	Medida protetiva determinada por autoridade policia
+12479	157	A	Medida Protetiva da Lei Maria da Penha Determinada por Autoridade Policial
+12522	14	A	Auxiliar da Justiça
+12523	12522	A	Conciliador
+12524	12522	A	Juiz Leigo
+12525	12522	A	Mediador
+12526	12525	A	Conciliação
+12527	12525	A	Mediação
+12528	12523	A	Conciliação
+12529	12524	A	Decisão
+12530	12524	A	Conciliação
+12531	12528	A	Frutífera
+12532	12528	A	Infrutífera
+12533	12530	A	Frutífera
+12534	12530	A	Infrutífera
+12535	12526	A	Frutífera
+12536	12526	A	Infrutífera
+12537	12527	I	Não-realizada
+12538	12537	I	Infrutífera
+12539	12527	A	Infrutífera
+12540	12527	A	Frutífera
+12548	11009	A	Expedição de alvará de levantamento
+12606	48	A	Remessa negociação consumidor.gov.br
+12607	48	A	Recebimento negociação consumidor.gov.br
+12608	12528	A	Parcial
+12609	12530	A	Parcial
+12610	12526	A	Parcial
+12611	12527	A	Parcial
+12614	48	A	Remessa para o CEJUSC ou Centros de Conciliação/Mediação
+12615	385	I	Composição Civil
+12616	973	A	Composição Civil dos Danos
+12617	456	I	Renúncia
+12618	48	I	Remessa CEJUSC
+12619	48	A	Recebimento do CEJUSC ou Centros de Conciliação/Mediação
+12621	48	A	Recebimento no CEJUSC ou Centros de Conciliação/Mediação
+12622	48	A	Remessa para Câmara de Conciliação/Mediação
+12623	48	A	Recebimento de Câmara de Conciliação/Mediação
+12624	970	A	Audiência do art. 334 CPC
+12646	1013	A	Determinada a Redistribuição
+12647	3	A	Mantida a Distribuição do Processo
+12648	1013	A	Determinação de Diligência
+12649	385	A	Homologação do Pedido
+12650	385	A	Não Homologado o Pedido
+12651	385	A	Contas Não Prestação
+12652	385	A	Contas Aprovadas
+12653	385	A	Contas Desaprovadas
+12654	385	A	Contas Aprovadas com Ressalvas
+12655	48	A	Identificada Possível Dissidência Partidária
+12656	12655	I	Partido Movimentado
+12657	48	A	Partido Movimentado
+12658	48	A	Sistema de Candidaturas Fechado
+12659	48	A	Totalização de Eleições Efetuada
+12660	12678	A	Deferimento do Pedido de Registro de Candidatura
+12661	385	A	Impugnação do Registro de Candidatura
+12662	12678	A	Cassação do Registro de Candidatura
+12663	12678	A	Cancelamento do Pedido de Registro de Candidatura
+12664	385	A	Movimentar Partido
+12665	385	I	Procedência da Impugnação (Registro Deferido)
+12666	12661	A	Procedência da Impugnação (Registro Deferido)
+12667	12661	A	Procedência da Impugnação (Registro Indeferido)
+12668	12661	A	Procedência em Parte da Impugnação (Registro Deferido)
+12669	12661	A	Procedência em Parte da Impugnação (Registro Indeferido)
+12670	12661	A	Procedência em Parte da Impugnação (Registro Cancelado)
+12671	12670	I	Procedência em Parte da Impugnação (Registro Cassado)
+12672	12661	A	Procedência em Parte da Impugnação (Registro Cassado)
+12673	12661	A	Não-Procedência da Impugnação (Registro Deferido)
+12674	12661	A	Não-Procedência da Impugnação (Registro Indeferido)
+12675	12661	A	Não-Procedência da Impugnação (Registro Cancelado)
+12676	12661	A	Não-Procedência da Impugnação (Registro Cassado)
+12677	12661	A	Procedência da Impugnação (Registro Cancelado)
+12678	385	A	Registro de Candidatura
+12679	12678	A	Provimento (Registro Deferido)
+12680	12678	A	Provimento (Registro Indeferido)
+12681	12678	A	Provimento (Registro Cancelado)
+12682	12678	A	Provimento (Registro Cassado)
+12683	12678	A	Provimento (Registro Sem Julgamento)
+12684	12678	A	Provimento em Parte (Registro Deferido)
+12685	12678	A	Provimento em Parte (Registro Indeferido)
+12686	12678	A	Provimento em Parte (Registro Cancelado)
+12687	12678	A	Provimento em Parte (Registro Cassado)
+12688	12678	A	Provimento em Parte (Registro Sem Julgamento)
+12689	12678	A	Não-Provimento (Registro Deferido)
+12690	12678	A	Não-Provimento (Registro Indeferido)
+12691	12678	A	Não-Provimento (Registro Cancelado)
+12692	12678	A	Não-Provimento (Registro Cassado)
+12693	12678	A	Não-Provimento (Registro Sem Julgamento)
+12694	12678	A	Acolhimento (Registro Deferido)
+12695	12678	A	Acolhimento (Registro Indeferido)
+12696	12678	A	Acolhimento (Registro Cancelado)
+12697	12678	A	Acolhimento (Registro Cassado)
+12698	12678	A	Acolhimento (Registro Sem Julgamento)
+12699	12678	A	Não-Acolhimento (Registro Deferido)
+12700	12678	A	Não-Acolhimento (Registro Indeferido)
+12701	12678	A	Não-Acolhimento (Registro Cancelado)
+12702	12678	A	Não-Acolhimento (Registro Cassado)
+12703	12678	A	Não-Acolhimento (Registro Sem Julgamento)
+12704	12678	I	Anulação de Acórdão (Registro Deferido)
+12705	12678	I	Anulação de Acórdão (Registro Indeferido)
+12706	12678	I	Anulação de Acórdão (Registro Cancelado)
+12707	12678	I	Anulação de Acórdão (Registro Cassado)
+12708	12678	I	Anulação de Acórdão (Registro Sem Julgamento)
+12709	218	A	Registro de Candidatura
+12710	12709	A	Anulação de Acórdão (Registro Deferido)
+12711	12709	A	Anulação de Acórdao (Registro Indeferido)
+12712	12709	A	Anulação de Acórdão (Registro Cancelado)
+12713	12709	A	Anulação de Acórdão (Registro Cassado)
+12714	12709	A	Anulação de Acórdão (Registro Sem Julgamento)
+12715	12709	A	Não Conhecimento (Registro Deferido)
+12716	12709	A	Não Conhecimento (Registro Indeferido)
+12717	12709	A	Não Conhecimento (Registro Cancelado)
+12718	12709	A	Não Conhecimento (Registro Cassado)
+12719	12709	A	Não Conhecimento (Registro Sem Julgamento)
+12720	12709	A	Negação de Seguimento (Registro Deferido)
+12721	12709	A	Negação de Seguimento (Registro Indeferido)
+12722	12709	A	Negação de Seguimento (Registro Cancelado)
+12723	12709	A	Negação de Seguimento (Registro Cassado)
+12724	12709	A	Negação de Seguimento (Registro Sem Julgamento)
+12733	378	A	Homologação do Acordo de Não Persecução Penal
+12734	157	A	Revogação do Acordo de Não Persecução Penal
+12735	973	A	Cumprimento de ANPP
+12736	3	A	Unificação de Processos de Execução
+12737	157	A	Revogação da Suspensão Condicional do Processo
+12738	385	A	Homologação de Transação Penal
+12739	970	A	Admonitória
+12740	970	A	de Conciliação
+12741	970	A	de Acolhimento
+12742	970	A	de Custódia
+12743	970	A	de Interrogatório
+12744	970	A	de Justificação
+12745	970	A	do art. 16 da Lei 11.340
+12746	970	A	em Execução
+12747	970	A	Inicial
+12748	12747	I	de Instrução
+12749	970	A	de Instrução
+12750	970	A	de Instrução e Julgamento
+12751	970	A	de Julgamento
+12752	970	A	de Mediação
+12753	970	A	Preliminar
+12759	48	I	Realização de Procedimento Restaurativo
+12765	3	I	Envio para Juízo de Retratação
+12766	12765	I	Por Divergência de Entendimento com o STF
+12767	12765	I	Por Divergência de Entendimento com STJ
+12768	3	A	Manutenção de Acórdão
+12769	3	A	Desclassificação de Delito
+12792	12661	A	Procedência da Impugnação (Registro Cassado)
+14091	48	A	Devolvidos os autos após Pedido de Vista
+14092	1	A	Voto
+14093	14092	A	Voto do Relator
+14094	14092	A	Voto Divergente Vencedor
+14095	14092	A	Outros Votos
+14096	970	A	Audiência Pública
+14099	385	A	Homologação de Acordo em Execução ou em Cumprimento de Sentença
+14210	12678	A	Indeferimento do Pedido de Registro de Candidatura
+14211	12678	A	Homologação da Renúncia ao Registro de Candidatura
+14212	48	A	Sistema de Candidaturas Reaberto
+14213	12678	A	Acolhimento em Parte (Registro Deferido)
+14214	12678	A	Acolhimento em Parte (Registro Indeferido)
+14215	12678	A	Acolhimento em Parte (Registro Cancelado)
+14216	12678	A	Acolhimento em Parte (Registro Cassado)
+14217	12678	A	Acolhimento em Parte (Registro sem Julgamento)
+14218	12709	A	Anulação de Sentença (Registro Sem Julgamento)
+14219	385	A	Contas Regularizadas
+14230	3	I	Apreciação de Questão Interlocutória
+14231	3	A	Impugnação ao Cumprimento de Sentença
+14232	14231	A	Acolhimento
+14233	14231	A	Não-Acolhimento
+14234	14231	A	Acolhimento em Parte
+14235	14231	A	Rejeição
+14680	214	A	Exequatur
+14681	3	A	Descumprimento de Medida Protetiva da Lei Maria Penha
+14682	817	A	Medida Cautelar Diversa da Prisão
+14683	157	A	Medida Cautelar Diversa da Prisão
+14702	3	A	Incidente ou Cautelar - Procedimento Resolvido
+14730	3	I	Homologação Parcial do Flagrante
+14732	48	A	Conversão de Autos Físicos em Eletrônicos
+14733	3	I	Prorrogação de Medida Protetiva
+14736	48	A	Inclusão no Juízo 100% Digital
+14737	48	A	Exclusão do Juízo 100% Digital
+14738	48	A	Retificação de Classe Processual
+14739	48	A	Evolução da Classe Processual
+14776	3	A	Homologação em Parte
+14777	385	A	Sentença Estrangeira
+14778	385	A	Sentença Estrangeira
+14848	456	A	Ausência de Requerimento Administrativo Prévio
+14901	48	A	Perícia
+14902	48	I	Perícia
+14903	14901	A	Determinada/Designada
+14904	14901	A	Agendada
+14905	14901	A	Realizada
+14906	14901	A	Cancelada
+14907	14901	A	Reagendada
+14908	14901	A	Não Realizada
+14937	385	A	Acolhimento da Justificativa do Mesário Faltoso ou Dispensa de Multa
+14961	12281	A	Erro ou Recusa na Comunicação
+14968	25	A	Por Incidente de Assunção de Competência - IAC
+14969	25	A	Por Grupo de Representativos
+14970	25	A	Por Controvérsia
+14971	25	A	Por Ação de Controle Concentrado de Constitucionalidade
+14972	25	A	Por Decisão do Presidente do TST - SIRDR
+14973	25	A	Por Recurso de Revista Repetitivo
+14974	48	A	Levantamento da Causa Suspensiva ou de Sobrestamento
+14975	14974	A	Suspensão/Sobrestamento por Recurso Extraordinário com Repercussão Geral
+14976	14974	A	Suspensão/Sobrestamento por Recurso Especial Repetitivo
+14977	14974	A	Suspensão/Sobrestamento Determinada por Decisão do Presidente do STF - SIRDR
+14978	14974	A	Suspensão/Sobrestamento Determinada por Decisão do Presidente do STJ - SIRDR
+14979	14974	A	Suspensão/Sobrestamento Determinada por Incidente de Assunção de Competência - IAC
+14980	14974	A	Suspensão/Sobrestamento Determinada por Grupo de Representativos
+14981	14974	A	Suspensão/Sobrestamento Determinada por Controvérsia
+14982	14974	A	Suspensão/Sobrestamento Determinada por Ação de Controle Concentrado de Constitucionalidade - STF
+14983	14974	A	Suspensão/Sobrestamento Determinada por Decisão do Presidente do TST - SIRDR
+14984	14974	A	Suspensão/Sobrestamento Determinada por Recurso de Revista Repetitivo
+14985	14974	A	Suspensão/Sobrestamento por Incidente de Resolução de Demandas Repetitivas
+14997	861	A	Arquivamento Provisório - Aguardando Captura de Réu Condenado
+14998	861	A	Arquivamento Provisório - Adolescente Aguardando Apreensão
+14999	48	A	Iniciada Tramitação Direta entre MP e Autoridade Policial
+15000	48	A	Finalizada Tramitação Direta entre MP e Autoridade Policial
+15009	11025	A	Por Impedimento ou Suspeição
+15021	12198	A	Destaque para Julgamento Presencial
+15022	385	A	Rejeição de Justificativa do Mesário Faltoso ou Manutenção de Multa
+15023	12678	A	DRAP Deferido
+15024	12678	A	DRAP Indeferido
+15025	157	A	Revogação da Transação Penal
+15026	385	A	Cancelamento de Inscrição Eleitoral
+15027	385	A	Manutenção da Inscrição Eleitoral
+15028	385	A	Acolhimento de Pedido de Inclusão em Lista Especial
+15029	385	A	Indeferimento de Pedido de Inclusão em Lista Especial
+15030	385	A	Cancelamento de Filiação Partidária
+15032	108	A	Manutenção da Prisão Preventiva
+15045	970	A	Audiência de Apresentação de Adolescente
+15049	970	A	Audiência Concentrada Protetiva
+15050	970	A	Audiência Concentrada Infracional
+15057	206	A	Admissão de Recurso de Embargos à SDI/TST
+15058	206	A	Admissão de Recurso de Embargos à SDC/TST
+15059	207	A	Não Admissão de Recurso de Embargos à SDI/TST
+15060	207	A	Não Admissão de Recurso de Embargos à SDC/TST
+15061	3	A	Impugnação aos Cálculos de Liquidação
+15062	15061	A	Acolhimento
+15063	15061	A	Acolhimento em Parte
+15064	15061	A	Não Acolhimento
+15065	15061	A	Não Admissão
+15067	25	A	REsp Sobrestado por Possível Prejudicialidade de RE
+15078	817	A	Substituição de Medida Socioeducativa
+15079	817	A	Suspensão de Medida Socioeducativa
+15080	1013	A	Reavaliação de Medida Socioeducativa
+15081	1013	A	Busca e Apreensão de Adolescente
+15082	3	A	Revogação de Internação de Adolescente
+15083	15232	A	Manutenção de Internação Provisória
+15084	3	A	Desinternação de Adolescente
+15085	1013	A	Emenda à Inicial
+15086	3	A	Deferimento em Parte
+15092	48	A	Registro de Candidatura
+15093	15092	A	Cancelamento de Diplomação
+15094	15092	A	Pendência de Diplomação
+15095	15092	A	Diplomação
+15096	15092	A	Alteração da Declaração de Bens
+15097	15092	A	Alteração do Nome para Urna
+15098	15092	A	Alteração da Foto
+15099	15092	A	Alteração do Número do Candidato
+15100	15092	A	Alteração da Data de Nascimento do Candidato
+15101	12289	A	Conclusão
+15102	48	A	Sessão Restaurativa
+15103	888	A	Gratuidade da Justiça
+15157	15092	A	Registro de Falecimento
+15158	15092	A	Registro de Renúncia
+15162	3	A	Acolhimento de Embargos de Declaração
+15163	3	A	Acolhimento em Parte de Embargos de Declaração
+15164	3	A	Não Acolhimento de Embargos de Declaração
+15165	385	A	Resolução Aprovada
+15166	385	A	Resolução Desaprovada
+15168	12289	A	De Liquidação, Cumprimento de Sentença ou Execução por Nulidade da Fase de Conhecimento
+15183	207	A	Pedido de Uniformização de Interpretação de Lei
+15185	1	A	Cooperação Judiciária
+15186	48	A	Cooperação Judiciária
+15188	970	A	Audiência de Depoimento Especial
+15200	1013	A	Manutenção da Medida Socioeducativa
+15201	378	A	Homologação do Plano Individual de Atendimento (PIA)
+15202	1013	A	Determinação de Alteração ou Complementação do Plano Individual de Atendimento (PIA)
+15203	3	A	Manutenção de Sentença/Decisão Anterior - Infância e Juventude
+15204	25	A	Não Localização do Adolescente
+15205	3	A	Manutenção de Acolhimento Institucional/em Família Acolhedora
+15206	3	A	Desacolhimento Institucional/de Família Acolhedora
+15207	1008	A	Aproximação de Pretendente à Adoção
+15208	157	A	Aproximação de Pretendente à Adoção
+15209	1008	A	Busca Ativa para Adoção
+15210	157	A	Busca Ativa para Adoção
+15211	385	A	Procedência do Pedido com Aplicação de Medida Socioeducativa
+15212	385	A	Procedência do Pedido sem Aplicação de Medida Socioeducativa
+15213	385	A	Procedência em Parte do Pedido com Aplicação de Medida Socioeducativa
+15214	385	A	Procedência em Parte do Pedido sem Aplicação de Medida Socioeducativa
+15216	11009	A	Determinação de Citação
+15223	3	A	Prejudicado o Pedido
+15225	11009	A	Indicação de Recurso como Representativo de Controvérsia
+15226	11009	A	Rejeição de Recurso Como Representativo de Controvérsia
+15227	11009	A	Reconsideração de Recurso como Representativo de Controvérsia
+15229	3	A	Indeferimento de Internação
+15230	15229	A	Provisória
+15231	15229	A	Sanção
+15232	3	A	Manutenção da Internação
+15233	15232	A	Sanção
+15234	12425	A	Sem Reinício de Prazo
+15235	12425	A	Com Reinício de Prazo
+15237	12744	I	Justificação
+15238	11025	A	Homologação de Acordo ou Transação
+15244	3	A	Homologação de Acordo Parcial em Execução ou em Cumprimento de Sentença
+15245	456	A	Unificação de Medida Socioeducativa
+15246	12286	A	Não Confirmada
+15247	25	A	Por Expedição de Precatório
+15248	25	A	Por Expedição de RPV
+15249	456	A	Morte do Adolescente/Socioeducando
+15250	456	A	Aplicação de Pena Privativa de Liberdade ao Adolescente/Socioeducando
+15251	15250	A	Condição de Doença Grave do Adolescente/Socioeducando
+15252	385	A	Extinção do processo de execução de medida socioeducativa em razão da perda do caráter pedagógico
+15253	218	A	Concessão de Remissão a Adolescente com Extinção do Processo
+15254	15253	A	Justiça Restaurativa
+15255	15253	A	Sem Medida Socioeducativa
+15256	15253	A	Liberdade Assistida
+15257	15253	A	Prestação de Serviços à Comunidade
+15258	15253	A	Reparação de Dano
+15259	15253	A	Advertência
+15260	218	A	Homologada a Remissão
+15261	15260	A	Justiça Restaurativa
+15262	15260	A	Sem Medida Socioeducativa
+15263	15260	A	Liberdade Assistida
+15264	15260	A	Prestação de Serviços à Comunidade
+15265	15260	A	Reparação do Dano
+15266	15260	A	Advertência
+15322	973	A	Extinção da Pena - Cumprimento de Sursis
+15366	3	A	Acolhimento em Parte de Exceção de Pré-Executividade
+15408	218	A	Não Conhecimento de Embargos de Declaração
+15409	3	A	Não Conhecimento de Embargos de Declaração
+15413	25	A	Ação Coletiva
+15414	14974	A	Ação Coletiva
+15415	25	A	Incidente de Resolução de Demandas Repetitivas do TST
+15416	14974	A	Suspensão/Sobrestamento por Incidente de Resolução de Demandas Repetitivas do TST
+15417	48	A	Migração de Sistema Eletrônico
+15418	12765	I	Por Divergência de Entendimento com TST
+15419	12765	I	Por Divergência de Entendimento com TNU
+15420	12198	A	Acolhimento de Proposta de Afetação
+15421	12198	A	Rejeição de Proposta de Afetação
+15422	12198	A	Suspensão para Submissão de Proposta de Afetação
+15424	12477	A	Não Homologação de ANPP
+15425	25	A	Aguardando Apresentação ou Captura de Desertor
+15426	108	A	Captura ou Apresentação de Desertor
+15427	970	A	Audiência de Admoestação
+15486	817	A	Medida Protetiva da Lei Maria da Penha
+15487	888	A	Medida Protetiva da Lei Maria da Penha
+15488	968	A	Medida Protetiva da Lei Maria da Penha
+15489	157	A	Medida Protetiva da Lei Maria da Penha
+15490	3	A	Prorrogação de Medida Protetiva da Lei Maria da Penha
+15491	817	A	Medida Protetiva da Lei Henry Borel
+15492	888	A	Medida Protetiva da Lei Henry Borel
+15493	968	A	Medida Protetiva da Lei Henry Borel
+15494	157	A	Medida Protetiva da Lei Henry Borel
+15495	3	A	Prorrogação de Medida Protetiva da Lei Henry Borel
+15496	817	A	Medida de Proteção do Estatuto do Idoso
+15497	888	A	Medida de Proteção do Estatuto do Idoso
+15498	968	A	Medida de Proteção do Estatuto do Idoso
+15499	157	A	Medida de Proteção do Estatuto do Idoso
+15500	3	A	Prorrogação de Medida de Proteção do Estatuto do Idoso
+15501	817	A	Medida de Proteção do Estatuto da Criança e do Adolescente
+15502	888	A	Medida de Proteção do Estatuto da Criança e do Adolescente
+15503	968	A	Medida de Proteção do Estatuto da Criança e do Adolescente
+15504	157	A	Medida de Proteção do Estatuto da Criança e do Adolescente
+15505	3	A	Prorrogação de Medida de Proteção do Estatuto da Criança e do Adolescente
+15506	817	A	Medida de Proteção da Lei 13.431/2017
+15507	888	A	Medida de Proteção da Lei 13.431/2017
+15508	968	A	Medida de Proteção da Lei 13.431/2017
+15509	157	A	Medida de Proteção da Lei 13.431/2017
+15510	3	A	Prorrogação de Medida de Proteção da Lei 13.431/2017
+15530	48	A	Iniciada Tramitação Interna do PIC do MP
+15531	48	A	Finalizada Tramitação Interna do PIC no MP
+15538	817	A	Menagem
+15539	15538	A	Menagem-Liberdade
+15540	15538	A	Menagem-Prisão
+15541	968	A	Menagem
+15542	157	A	Menagem
+15547	12264	A	Erro/Falha na Intimação
+15548	12286	A	Erro/Falha na Citação
+15561	11009	A	Envio para Juízo de Retratação
+15562	15561	A	Para Análise de Divergência de Entendimento com o STF
+15563	15561	A	Para Análise de Divergência de Entendimento com o STJ
+15564	15561	A	Para Análise de Divergência de Entendimento com o TST
+15565	15561	A	Para Análise de Divergência de Entendimento com a TNU
+15569	970	A	Para Homologação de Acordo de Não Persecução Penal
+15579	968	A	Reabilitação Criminal
+15580	817	A	Reabilitação Criminal
+15581	157	A	Reabilitação Criminal
+15582	968	A	Indulto
+15583	968	A	Comutação
+15585	48	A	Oficina de Pais
+15587	3	A	Descumprimento de Medida Protetiva da Lei Henry Borel
+15589	378	A	Homologação de Cálculos
+15621	3	A	Negação de Seguimento ao Recurso Extraordinário (Tema RG)
+15622	3	A	Negação de Seguimento ao Recurso Especial (Tema Repetitivo)
+15625	3	A	Devolução de Autos - Tema Repetitivo IAC do STJ
+15626	3	A	Devolução de Autos - Afetação de Tema de Repercussão Geral
+15627	3	A	Devolução de Autos - Afetação de Tema Repetitivo
+15693	3	A	Negação de Seguimento a Recurso de Revista por Uniformização de Tese em Recurso Repetitivo
+15695	48	A	Remessa para Admissibilidade Recursal
+15696	48	A	Remessa ao Relator para Diligências
+15711	12522	A	Facilitador
+15712	15711	A	Realização Frutífera de Procedimentos Restaurativos
+15713	15711	A	Realização Infrutífera de Procedimentos Restaurativos
+15714	15102	A	Sessão Restaurativa - Pré-Encontro
+15715	15102	A	Sessão Restaurativa - Encontro
+15716	15102	A	Sessão Restaurativa Pós-Encontro
+15717	1013	A	Derivação para a Justiça Restaurativa
+15718	48	A	Remessa para a Justiça Restaurativa
+15719	48	A	Recebido na Justiça Restaurativa
+15721	12284	A	Citação Realizada
+15725	48	A	Cientificação sobre Ausência de Localização do Devedor ou de seus Bens
+15726	12284	A	Citação Expedida
+15727	12284	A	Citação Não Realizada
+15728	12263	A	Intimação Realizada
+15729	12263	A	Intimação Expedida
+15730	48	A	Acompanhamento de Medida Protetiva de Urgência - Lei Maria da Penha
+15772	12104	A	Para Análise da Relevância da Questão de Direito Federal
+15773	12105	A	Para Análise da Relevância da Questão de Direito Federal
+15774	3	A	Relevância da Questão de Direito Federal
+15775	15774	A	Reconhecimento da Relevância da Questão Federal
+15776	15774	A	Reconhecimento da Relevância da Questão Federal com Reafirmação de Jurisprudência
+15777	15774	A	Não Reconhecimento da Relevância da Questão Federal
+15778	15774	A	Retirada do Processo do Regime da Relevância da Questão Federal
+15779	3	A	Devolução dos Autos pela Submissão de Tema RQF
+15780	25	A	Por Recurso Especial com Relevância da Questão Federal Reconhecida
+15781	3	A	Negação de Seguimento Recurso Especial (Tema RQF)
+15789	18	A	Processo Desmembrado
+15794	14974	A	Suspensão/Sobrestamento Determinada por Recurso Especial com Relevância da Questão Federal Reconhecida

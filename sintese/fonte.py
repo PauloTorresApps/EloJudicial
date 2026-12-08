@@ -42,6 +42,7 @@ class DadosBasicos:
     numero: str
     numero_formatado: str
     classe: str
+    classe_codigo: int | None  # código da classe na TPU (as fases da S6 partem dele)
     orgao_julgador: str
     nivel_sigilo: int | None
     partes: tuple[ParteDoProcesso, ...]
@@ -212,6 +213,7 @@ def _dados_basicos(registro):
     return DadosBasicos(
         numero=registro.numero, numero_formatado=formatar_numero_processo(registro.numero),
         classe=registro.classe_descricao or registro.classe_codigo,
+        classe_codigo=int(registro.classe_codigo) if str(registro.classe_codigo or '').isdigit() else None,
         orgao_julgador=registro.orgao_julgador_nome, nivel_sigilo=registro.nivel_sigilo,
         partes=tuple(
             ParteDoProcesso(nome=pa.pessoa.nome, polo=pa.polo.codigo,

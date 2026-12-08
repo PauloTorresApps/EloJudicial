@@ -392,3 +392,41 @@ class StatusDecisao(Imutavel):
 
     def __str__(self):
         return f'Vigência da decisão #{self.pk}'
+
+
+class Fase(Imutavel):
+    """Um trecho do processo numa fase (S6): de um evento até o anterior ao início da fase seguinte.
+
+    Pela TPU (sintese/dados/tpu_fases.toml), determinística. Fase repetida (nova instrução depois de
+    sentença anulada, cumprimento depois do trânsito) é outro registro, com o ciclo seguinte.
+    """
+
+    class Origem(models.TextChoices):
+        CLASSE = 'classe', 'Classe do processo'
+        MOVIMENTO = 'movimento', 'Movimento da TPU'
+        DOCUMENTO = 'documento', 'Tipo do documento'
+        REABERTURA = 'reabertura', 'Reabertura'
+
+    execucao = models.ForeignKey(Execucao, on_delete=models.CASCADE, related_name='fases', verbose_name='execução')
+    ordem = models.PositiveIntegerField('ordem', help_text='1 = a primeira fase do processo.')
+    tipo = models.CharField('fase', max_length=20)
+    ciclo = models.PositiveIntegerField('ciclo', default=1, help_text='Quantas vezes o processo entrou nesta fase.')
+    evento_inicial = models.PositiveIntegerField('primeiro evento', null=True, blank=True)
+    evento_final = models.PositiveIntegerField('último evento', null=True, blank=True)
+    origem = models.CharField('aberta por', max_length=20, choices=Origem)
+    codigo_tpu = models.IntegerField('código da TPU que a abriu', null=True, blank=True)
+
+    class Meta:
+        verbose_name = 'fase'
+        verbose_name_plural = 'fases'
+        ordering = ['ordem']
+        constraints = [models.UniqueConstraint(fields=['execucao', 'ordem'], name='fase_unica_por_ordem')]
+
+    def __str__(self):
+        return f'Fase #{self.pk}'
+
+    def contem(self, evento):
+        """O evento cai nesta fase (evento sem número cai na última)."""
+        if evento is None or self.evento_inicial is None:
+            return self.evento_final is None
+        return self.evento_inicial <= evento and (self.evento_final is None or evento <= self.evento_final)

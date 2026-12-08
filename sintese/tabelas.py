@@ -78,3 +78,36 @@ def eventos_referidos(complementos):
 def vigencia():
     """A regra da vigência das decisões pelos recursos (sintese/dados/vigencia.toml)."""
     return _ler('vigencia')
+
+
+# --- TPU e fases (S6) -----------------------------------------------------------------------------
+
+TPU = DADOS / 'tpu'
+
+
+@functools.cache
+def _arvore(tabela):
+    """{código: código do pai} da TPU (sintese/dados/tpu/<tabela>.tsv, gerado por manage.py gerar_tpu)."""
+    pais = {}
+    with open(TPU / f'{tabela}.tsv', encoding='utf-8') as f:
+        for linha in f:
+            if linha.startswith('#') or not linha.strip():
+                continue
+            codigo, pai, *_ = linha.rstrip('\n').split('\t')
+            pais[int(codigo)] = int(pai) if pai else None
+    return pais
+
+
+def ancestrais(tabela, codigo):
+    """O código e os seus ancestrais na TPU, do próprio à raiz; [] se o código não existir."""
+    pais = _arvore(tabela)
+    cadeia = []
+    while codigo is not None and codigo in pais and codigo not in cadeia:
+        cadeia.append(codigo)
+        codigo = pais[codigo]
+    return cadeia
+
+
+def tpu_fases():
+    """A tabela de fases (sintese/dados/tpu_fases.toml)."""
+    return _ler('tpu_fases')

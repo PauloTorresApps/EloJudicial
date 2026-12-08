@@ -9,7 +9,7 @@
 # da TPU (ex.: 193 Julgamento cobre procedência, improcedência, extinção, pronúncia...).
 # No eproc, o movimento chega como local; o código TPU é o `codigo_pai_nacional` (Movimento).
 provisorio = false
-versao_tpu = "2025-09-11"
+versao_tpu = "2025-09-11"  # a árvore em dados/tpu é mais nova (2026-11-05); os códigos daqui continuam nela
 
 # Ordem de exibição e nome de cada fase.
 [fases]

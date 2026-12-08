@@ -1,0 +1,851 @@
+# TPU do CNJ, classes: código, código do pai, situação (A ativo, I inativo), nome. Versão 2026-04-09.
+# Fonte: gateway.cloud.pje.jus.br/tpu/api/v1/publico/download/classes (público). Gerado por manage.py gerar_tpu.
+2		A	PROCESSO CÍVEL E DO TRABALHO
+5		A	SUPERIOR TRIBUNAL DE JUSTIÇA
+7	1107	A	Procedimento Comum Cível
+22	1107	I	Procedimento Sumário
+26	1107	A	Procedimentos Especiais
+27	26	A	Procedimentos Especiais de Jurisdição Contenciosa
+28	27	I	Anulação e Substituição de Títulos ao Portador
+29	27	I	Apreensão e Depósito de Coisa Vendida com Reserva de Domínio
+30	27	A	Arrolamento Comum
+31	27	A	Arrolamento Sumário
+32	27	A	Consignação em Pagamento
+34	27	A	Demarcação / Divisão
+35	27	I	Depósito
+37	27	A	Embargos de Terceiro Cível
+38	27	A	Habilitação
+39	27	A	Inventário
+40	27	A	Monitória
+41	27	I	Nunciação de Obra Nova
+44	27	I	Prestação de Contas - Oferecidas
+45	27	A	Ação de Exigir Contas
+46	27	A	Restauração de Autos Cível
+47	27	A	Ação Rescisória
+48	27	A	Sobrepartilha
+49	27	A	Usucapião
+50	26	A	Procedimentos Especiais de Jurisdição Voluntária
+51	50	A	Abertura, Registro e Cumprimento de Testamento
+52	50	A	Alienação Judicial de Bens
+53	50	A	Arrecadação das Coisas Vagas
+54	50	A	Confirmação de Testamento
+55	50	A	Declaração de Ausência
+56	50	I	Especialização de Hipoteca Legal
+57	50	A	Herança Jacente
+58	50	A	Interdição/Curatela
+59	50	A	Organização e Fiscalização de Fundação
+60	50	A	Separação Consensual
+61	50	I	Tutela e Curatela - Nomeação
+62	26	A	Procedimentos Regidos por Outros Códigos, Leis Esparsas e Regimentos
+63	62	A	Ação Civil Coletiva
+64	62	A	Ação Civil de Improbidade Administrativa
+65	62	A	Ação Civil Pública
+66	62	A	Ação Popular
+69	62	A	Alimentos - Lei Especial Nº 5.478/68
+72	62	I	Alteração do Regime de Bens
+74	62	A	Alvará Judicial - Lei 6858/80
+76	62	I	Apreensão de Embarcações
+77	62	I	Arribadas Forçadas
+79	62	I	Regulação de Avaria Grossa
+80	62	I	Avarias
+81	62	A	Busca e Apreensão em Alienação Fiduciária
+82	62	A	Cancelamento de Naturalização
+83	175	A	Cautelar Fiscal
+84	62	A	Cobrança de Cédula de Crédito Industrial
+85	62	A	Compromisso Arbitral
+86	62	A	Consignatória de Aluguéis
+87	62	A	Conversão de Separação Judicial em Divórcio
+88	1198	A	Correição Parcial ou Reclamação Correicional
+89	62	A	Depósito da Lei 8. 866/94
+90	62	A	Desapropriação
+91	62	A	Desapropriação Imóvel Rural por Interesse Social
+92	62	A	Despejo
+93	62	A	Despejo por Falta de Pagamento
+94	62	A	Despejo por Falta de Pagamento Cumulado Com Cobrança
+95	62	A	Ação Direta de Inconstitucionalidade
+96	62	A	Discriminatória
+97	62	I	Dissolução e Liquidação de Sociedade
+98	62	I	Divórcio Consensual
+99	62	I	Divórcio Litigioso
+100	62	A	Dúvida
+107	62	A	Expropriação da Lei 8.257/91
+108	62	A	Falência de Empresários, Sociedades Empresáriais, Microempresas e Empresas de Pequeno Porte
+110	62	A	Habeas Data Cível
+111	62	A	Habilitação de Crédito
+112	62	I	Homologação de Transação Extrajudicial
+113	62	A	Imissão na Posse
+114	62	A	Impugnação de Crédito
+115	62	A	Inquérito Extrajudicial
+118	62	A	Mandado de Injunção
+119	62	A	Mandado de Segurança Coletivo
+120	62	A	Mandado de Segurança Cível
+121	62	A	Naturalização
+122	62	A	Opção de Nacionalidade
+123	62	A	Averiguação de Paternidade
+124	62	A	Pedido de Resposta ou Retificação da Lei de Imprensa
+127	62	I	Protesto Formado a Bordo
+128	62	A	Recuperação Extrajudicial
+129	62	A	Recuperação Judicial
+134	62	A	Registro Torrens
+135	62	A	Relatório Falimentar
+136	62	A	Remição do Imóvel Hipotecado
+137	62	A	Renovatória de Locação
+138	62	A	Restituição de Coisa ou Dinheiro na Falência do Devedor Empresário
+140	62	A	Revisional de Aluguel
+141	62	I	Separação Litigiosa
+142	62	A	Sonegados
+143	62	A	Suprimento de Idade e/ou Consentimento
+144	62	I	Suspensão de Liminar ou Antecipação de Tutela
+145	62	I	Suspensão de Execução de Sentença
+150	1106	A	Procedimento de Liquidação
+151	150	A	Liquidação por Arbitramento
+152	150	A	Liquidação de Sentença pelo Procedimento Comum
+153	150	A	Liquidação Provisória por Arbitramento
+154	150	A	Liquidação Provisória de Sentença pelo Procedimento Comum
+155	1106	A	Procedimento de Cumprimento de Sentença/Decisão
+156	155	A	Cumprimento de sentença
+157	155	A	Cumprimento Provisório de Sentença
+158	2	A	Processo de Execução
+159	158	A	Execução de Título Extrajudicial
+165	158	A	Insolvência Civil
+166	165	A	Insolvência Requerida pelo Credor
+167	165	A	Insolvência Requerida pelo Devedor ou pelo Espólio
+169	158	A	Embargos
+170	169	I	Embargos à Adjudicação
+171	169	I	Embargos à Arrematação
+172	169	A	Embargos à Execução
+173	169	I	Embargos de Retenção por Benfeitorias
+175	2	A	Processo Cautelar
+176	175	I	Alimentos - Provisionais
+177	175	I	Apreensão de Títulos
+178	175	I	Arresto
+179	175	I	Arrolamento de Bens
+180	175	I	Atentado
+181	175	I	Busca e Apreensão
+182	175	I	Caução
+183	175	I	Cautelar Inominada
+186	175	I	Exibição
+188	175	I	Homologação do Penhor Legal
+190	175	I	Justificação
+191	175	I	Protesto
+192	175	I	Posse em Nome do Nascituro
+193	175	I	Produção Antecipada da Prova
+194	175	I	Regulamentação de Visitas
+195	175	I	Separação de Corpos
+196	175	I	Seqüestro
+197	2	A	Recursos
+198	197	A	Apelação Cível
+199	197	A	Remessa Necessária Cível
+200	197	A	Agravos
+202	200	A	Agravo de Instrumento
+203	200	I	Agravo de Instrumento em Recurso Especial
+204	200	A	Agravo de Instrumento em Recurso Extraordinário
+206	200	A	Agravo Regimental Cível
+207	197	A	Embargos
+208	207	I	Embargos Infringentes
+210	207	A	Embargos Infringentes na Execução Fiscal
+211	197	A	Recurso Ordinário Cível
+212	197	A	Recurso Extraordinário
+213	197	A	Recurso Especial
+214	2	A	Outros Procedimentos
+215	214	A	Incidentes
+216	215	A	Incidente De Arguição de Inconstitucionalidade Cível
+218	215	I	Assistência Judiciária
+221	215	A	Conflito de competência cível
+224	215	I	Exceções
+228	215	A	Exibição de Documento ou Coisa Cível
+229	155	I	Impugnação ao Cumprimento de Sentença
+230	215	I	Impugnação ao Pedido de Assistência Litisconsorcial ou Simples
+231	215	I	Impugnação ao Valor da Causa Cível
+232	215	I	Incidente de Falsidade
+233	215	I	Incidente de Uniformização de Jurisprudência
+234	215	A	Remoção de Inventariante
+236	215	A	Oposição
+237	214	A	Atos e expedientes
+238	237	A	Avocatória
+239	237	A	Habilitação para Casamento
+240	237	A	Instrução de Rescisória
+241	237	A	Petição Cível
+242	237	A	Comunicação
+244	62	I	Reclamação
+251	237	A	Registro de Casamento Nuncupativo
+256	1198	A	Representação por Excesso de Prazo
+257	214	A	Cartas
+258	257	A	Carta de Ordem Cível
+261	257	A	Carta Precatória Cível
+264	257	A	Carta Rogatória Cível
+268		A	PROCESSO CRIMINAL
+269	268	A	Medidas Preparatórias
+270	269	I	Notícia-Crime
+271	277	A	Representação Criminal
+272	271	A	Representação Criminal/Notícia de Crime
+273	271	I	Pedido de Arquivamento em Representação Criminal
+274	269	A	Interpelações
+275	274	A	Notificação para Explicações
+276	274	A	Notificação para Explicações (Lei de Imprensa)
+277	268	A	Procedimentos Investigatórios
+278	277	A	Termo Circunstanciado
+279	277	A	Inquérito Policial
+280	277	A	Auto de Prisão em Flagrante
+281	268	A	Procedimento Comum
+282	281	A	Ação Penal de Competência do Júri
+283	281	A	Ação Penal - Procedimento Ordinário
+284	268	A	Processo Especial
+285	284	A	Processo Especial do Código de Processo Penal
+287	285	A	Crimes de Responsabilidade dos Funcionários Públicos
+288	285	A	Crimes de Calúnia, Injúria e Difamação de Competência do Juiz Singular
+289	285	A	Crimes Contra a Propriedade Imaterial
+290	285	I	Processo Sumário (Detenção)
+291	285	A	Restauração de Autos Criminal
+292	284	A	Processo Especial de Leis Esparsas
+293	292	A	Crimes Ambientais
+294	292	A	Crimes Contra a Propriedade Industrial
+295	292	A	Crimes Contra a Propriedade Intelectual
+297	292	A	Crimes de Imprensa
+299	292	I	Procedimento do Juizado Especial Criminal - Sumariíssimo
+300	292	A	Procedimento Especial da Lei Antitóxicos
+302	292	A	Procedimento Especial dos Crimes de Abuso de Autoridade
+303	268	A	Medidas Garantidoras
+304	303	A	Liberdade
+305	304	A	Liberdade Provisória com ou sem fiança
+306	304	A	Relaxamento de Prisão
+307	303	A	Habeas Corpus Criminal
+308	268	A	Medidas Cautelares
+309	308	A	Pedido de Busca e Apreensão Criminal
+310	308	A	Pedido de Quebra de Sigilo de Dados e/ou Telefônico
+311	308	A	Medidas Investigatórias Sobre Organizações Criminosas
+312	308	A	Pedido de Prisão
+313	312	A	Pedido de Prisão Preventiva
+314	312	A	Pedido de Prisão Temporária
+315	312	I	Pedido de Prisão/ Liberdade Vigiada para Fins de Expulsão
+316	268	A	Questões e Processos Incidentes
+317	316	A	Exceções
+318	317	A	Exceção de Suspeição
+319	317	A	Exceção de Incompetência de Juízo
+320	317	A	Exceção de Litispendência
+321	317	A	Exceção de Ilegitimidade de Parte
+322	317	A	Exceção de Coisa Julgada
+323	317	A	Exceção de Impedimento
+324	317	A	Exceção da Verdade
+325	331	A	Conflito de Jurisdição
+326	316	A	Restituição de Coisas Apreendidas
+327	316	A	Embargos de Terceiro Criminal
+328	316	A	Medidas Assecuratórias
+329	328	A	Seqüestro
+330	328	A	Arresto / Hipoteca Legal
+331	316	A	Incidentes
+332	331	A	Incidente de Falsidade
+333	331	A	Insanidade Mental do Acusado
+334	268	A	Cartas
+335	334	A	Carta de Ordem Criminal
+355	334	A	Carta Precatória Criminal
+375	334	A	Carta Rogatória Criminal
+385		A	EXECUÇÃO PENAL E DE MEDIDAS ALTERNATIVAS
+386	385	A	Execução da Pena
+406	385	I	Incidentes
+407	406	I	Conversão de Pena
+408	406	I	Excesso ou Desvio
+409	406	I	Anistia
+410	406	I	Indulto
+411	406	I	Comutação de Pena
+412	268	A	Recursos
+413	412	A	Agravo de Execução Penal
+416	412	I	Apelação em Mandado de Segurança
+417	412	A	Apelação Criminal
+418	412	A	Carta Testemunhável
+419	412	A	Correição Parcial Criminal
+420	412	A	Embargos de Declaração Criminal
+421	412	A	Embargos Infringentes e de Nulidade
+422	412	I	Protesto por Novo Júri
+424	412	A	Recurso de Medida Cautelar Criminal
+425	412	I	Recurso de Sentença Criminal
+426	412	A	Recurso em Sentido Estrito
+427	412	A	Remessa Necessária Criminal
+428	412	I	Revisão Criminal
+432	331	A	Desaforamento de Julgamento
+433	331	I	Incidente de Uniformização de Jurisprudência
+436	1107	A	Procedimento do Juizado Especial Cível
+457	215	A	Pedido de Uniformização de Interpretação de Lei Cível
+460	197	A	Recurso Inominado Cível
+547		A	PROCEDIMENTOS DE INFÂNCIA E JUVENTUDE
+976	1067	A	Ação Anulatória de Cláusulas Convencionais
+980	1067	A	Ação de Cumprimento
+985	1067	A	Ação Trabalhista - Rito Ordinário
+986	1067	A	Inquérito para Apuração de Falta Grave
+987	1067	A	Dissídio Coletivo
+988	1067	A	Dissídio Coletivo de Greve
+990	1068	A	Execução de Título Extrajudicial
+991	1068	A	Execução de Termo de Ajuste de Conduta
+992	1068	A	Execução de Termo de Conciliação de CCP
+993	1068	A	Execução de Certidão de Crédito Judicial
+994	1068	A	Execução Provisória em Autos Suplementares
+1000	1209	A	Agravo
+1001	1209	A	Agravo de Instrumento em Agravo de Petição
+1002	1209	A	Agravo de Instrumento em Recurso de Revista
+1003	1209	A	Agravo de Instrumento em Recurso Ordinário
+1004	1209	A	Agravo de Petição
+1005	1209	A	Agravo Regimental Trabalhista
+1006	1071	A	Embargos
+1007	1071	A	Embargos Infringentes
+1008	1071	A	Recurso de Revista
+1009	1071	A	Recurso Ordinário Trabalhista
+1013	5	A	Agravo em Recurso de Habeas Corpus
+1015	5	I	Embargos de Divergência em Recurso de Mandado de Segurança
+1016	5	A	Embargos de Divergência em Agravo Regimental
+1017	5	A	Embargos à Execução em Mandado de Segurança
+1018	5	A	Embargos à Execução em Ação Recisoria
+1019	5	A	Embargos à Execução em Medida Cautelar
+1020	5	A	Execução em Ação Rescisória
+1021	5	A	Execução em Sentença Estrangeira
+1022	5	A	Execução em Sentença Estrangeira Contestada
+1023	5	A	Execução em Mandado de Segurança
+1024	5	A	Execução em Medida Cautelar
+1025	5	A	Incidente de Deslocamento de Competência
+1026	5	A	Homologação de Decisão Estrangeira
+1027	5	A	Sentença Estrangeira Contestada
+1028	5	A	Sindicância
+1029	5	A	Mandado de Segurança
+1030	5	A	Reclamação
+1031	5	A	Recurso Ordinário
+1032	5	A	Recurso Especial
+1033	5	A	Ação Penal
+1034	5	A	Interpelação Judicial
+1035	5	I	Apelação Cível
+1036	5	A	Suspensão de Liminar e de Sentença
+1037	5	I	Embargos Infringentes em Apelação Cível
+1038	5	A	Representação
+1040	5	A	Requisição de Pequeno Valor
+1042	5	A	Inquérito
+1044	5	A	Agravo de Instrumento
+1045	5	A	Agravo em Recurso Extraordinário
+1046	5	A	Agravo em Recurso de Mandado de Segurança
+1047	5	A	Carta Rogatória
+1049	5	A	Habeas Data
+1053	5	A	Conflito de Atribuição
+1054	5	A	Conflito de Competência
+1057	5	A	Petição
+1062	5	A	Medida Cautelar
+1063	5	A	Exceção da Verdade
+1064	5	A	Remessa Necessária em Habeas Corpus
+1066	5	I	Embargos Infringentes em Ação Rescisória
+1067	1107	A	Procedimentos Trabalhistas
+1068	158	A	Processo de Execução Trabalhista
+1070	214	A	Incidentes Trabalhistas
+1071	197	A	Recursos Trabalhistas
+1072	1070	A	Pedido de Revisão do Valor da Causa
+1106	2	A	Processo de Conhecimento
+1107	1106	A	Procedimento de Conhecimento
+1111	158	I	Execução de Título Judicial
+1112	1111	I	Execução de Alimentos
+1114	1111	I	Execução Contra a Fazenda Pública
+1116	158	A	Execução Fiscal
+1117	158	A	Execução Hipotecária do Sistema Financeiro da Habitação
+1118	169	A	Embargos à Execução Fiscal
+1122	50	I	Tutela e Curatela - Remoção e Dispensa
+1124	62	I	Justificação de Dinheiro a Risco
+1125	1067	A	Ação Trabalhista - Rito Sumaríssimo
+1126	1067	A	Ação Trabalhista - Rito Sumário (Alçada)
+1137	5	A	Embargos de Divergência em Recurso Especial
+1145	1070	I	Conflito de Competência
+1178	331	A	Incidente de Arguição de Inconstitucionalidade Criminal
+1198		A	PROCEDIMENTOS ADMINISTRATIVOS
+1199	1198	A	Pedido de Providências
+1202	1067	A	Reclamação
+1208	200	A	Agravo Interno Cível
+1209	1071	A	Agravos
+1230	224	I	Exceção de Impedimento
+1231	224	I	Exceção de Suspeição
+1232	224	I	Exceção de Incompetência
+1233	175	A	Efeito Suspensivo em Dissídio Coletivo
+1262	1198	A	Processo Administrativo Disciplinar em face de Servidor
+1264	1198	A	Processo Administrativo Disciplinar em face de Magistrado
+1265	1198	A	Precatório
+1266	1198	A	Requisição de Pequeno Valor
+1267	1071	A	Recurso de Multa
+1268	308	A	Medidas Protetivas de Urgência (Lei Maria da Penha) - Criminal
+1269	62	A	Habeas Corpus Cível
+1271	197	A	Recurso de Medida Cautelar Cível
+1283	406	I	Superveniência de doença mental
+1284	406	I	Unificação de penas
+1285	215	I	Conflito de atribuição
+1288	406	I	Transferência entre estabelecimentos penais
+1289	175	I	Outras medidas provisionais
+1291	331	A	Reabilitação
+1294	50	A	Outros procedimentos de jurisdição voluntária
+1295	50	I	Alvará Judicial
+1296	62	A	Ação Declaratória de Constitucionalidade
+1297	62	A	Intervenção em Município
+1298	1198	A	Processo Administrativo
+1299	1198	A	Recurso Administrativo
+1301	1198	A	Reclamação Disciplinar
+1303	1198	A	Correição Extraordinária
+1304	1198	A	Inspeção
+1306	1198	A	Recurso em Processo Administrativo Disciplinar em face de Servidor
+1307	1198	A	Correição Ordinária
+1308	1198	A	Sindicância
+1310		A	SUPREMO TRIBUNAL FEDERAL
+1311	1310	A	Ação Cautelar
+1312	1310	A	Ação Originária
+1313	1310	A	Ação Declaratória de Constitucionalidade
+1314	1310	A	Ação Direta de Inconstitucionalidade
+1315	1310	A	Ação Cível Originária
+1316	1310	A	Ação Originária Especial
+1317	1310	A	Ação Penal
+1318	1310	A	Ação Rescisória
+1319	1310	I	Agravo Interno
+1320	1310	A	Agravo de Instrumento
+1321	1310	A	Agravo Regimental
+1322	1310	A	Arguição de Descumprimento de Preceito Fundamental
+1323	1310	A	Arguição de Suspeição
+1324	1310	I	Carta Rogatória
+1325	1310	A	Comunicação
+1326	1310	A	Conflito de Competência
+1327	1310	A	Embargos de Declaração
+1328	1310	A	Embargos Divergentes
+1329	1310	A	Embargos Infringentes
+1330	1310	A	Extradição
+1331	1310	A	Habeas Corpus
+1332	1310	A	Habeas Data
+1333	1310	A	Inquerito
+1334	1310	A	Intervenção Federal
+1335	1310	A	Mandado de Injunção
+1336	1310	A	Mandado de Segurança
+1337	1310	A	Medida Cautelar
+1338	1310	A	Petição
+1339	1310	A	Prisão Preventiva para Extradição
+1340	1310	I	Processo Administrativo
+1341	1310	A	Questão de Ordem
+1342	1310	A	Reclamação
+1343	1310	A	Recurso Criminal
+1344	1310	A	Recurso em Habeas Corpus
+1345	1310	A	Recurso em Habeas Data
+1346	1310	A	Recurso em Mandado de Injunção
+1347	1310	A	Recurso em Mandado de Segurança
+1348	1310	A	Recurso Extraordinário
+1349	1310	A	Revisão Criminal
+1350	1310	I	Sentença Estrangeira
+1351	1310	I	Sentença Estrangeira Contestada
+1352	1310	A	Suspensão de Liminar
+1353	1310	A	Suspensão de Segurança
+1354	1310	A	Suspensão de Tutela Provisória
+1355	1310	A	Siglas dos Processos Extintos
+1356	1355	A	Ação Ordinária Regressiva
+1357	1355	A	Ação Regressiva
+1358	1355	A	Apelação Cível
+1359	1355	A	Apelação Criminal
+1360	1355	A	Arguição de Relevância
+1361	1355	A	Carta Testemunhável
+1362	1355	A	Conflito de Atribuições
+1363	1355	A	Conflito de Jurisdição
+1364	1355	A	Denúncia
+1365	1355	A	Embargos Remetidos
+1366	1355	A	Exceção da Verdade
+1367	1355	A	Exceção de Suspeição
+1368	1355	A	Inquérito Administrativo
+1369	1355	A	Inquérito Policial
+1370	1355	A	Inquérito Policial Especial
+1371	1355	A	Interpelação
+1372	1355	A	Liquidação de Sentença
+1373	1355	A	Notificação
+1374	1355	A	Pedido de Avocação
+1375	1355	A	Processo Crime
+1376	1355	A	Processo Judicial
+1377	1355	A	Queixa Crime
+1378	1355	A	Recurso de Apreensão de Livro
+1379	1355	A	Recurso de Liquidação de Sentença
+1380	1355	A	Recurso de Revista
+1381	1355	A	Representação
+1382	1355	A	Retificação de Nome Estrangeiro
+1383	1355	A	Sentença Arbitral
+1384	1355	A	Suspensão de Direitos
+1385	547	A	Seção Cível
+1386	1385	A	Processo de Conhecimento
+1389	1386	A	Ação de Alimentos de Infância e Juventude
+1390	1386	A	Revisão Judicial de Decisão do Conselho Tutelar
+1391	1386	A	Apuração de Irregularidades em Entidades de Atendimento
+1392	1386	A	Apuração de Infração Administrativa às Normas de Proteção à Criança ou Adolescente
+1396	1386	A	Tutela Infância e Juventude
+1399	1386	A	Tutela c/c Destituição do Poder Familiar
+1401	1386	A	Adoção
+1412	1386	I	Adoção c/c Destituição do Poder Familiar
+1414	1386	A	Suprimento de Capacidade ou de Consentimento para Casar
+1415	1386	A	Emancipação
+1417	1386	A	Regularização de Registro Civil
+1420	1386	A	Guarda de Infância e Juventude
+1424	1386	A	Providência
+1425	1386	A	Prestação de Contas Infância e Juventude
+1426	1386	I	Perda ou Suspensão do Poder Familiar
+1430	1385	A	Processo de Execução
+1432	1430	A	Execução de Alimentos Infância e Juventude
+1434	1430	A	Execução de Medida de Proteção à Criança e Adolescente
+1435	1430	A	Execução de Multa
+1436	1385	A	Processos Cautelares
+1438	1436	A	Busca e Apreensão Infância e Juventude
+1440	1436	A	Cautelar Inominada Infância e Juventude
+1450	1385	A	Cartas
+1451	1450	A	Carta de Ordem Infância e Juventude
+1455	1450	A	Carta Precatória Infância e Juventude
+1459	547	A	Seção Infracional
+1460	1459	A	Procedimentos Investigatórios
+1461	1460	A	Auto de Apreensão em Flagrante
+1462	1460	A	Relatório de Investigações
+1463	1460	A	Boletim de Ocorrência Circunstanciada
+1464	1459	A	Processo de Apuração de Ato Infracional
+1465	1459	A	Execução de Medidas Socioeducativas
+1466	1465	I	Internação com Atividades Externas
+1467	1465	I	Internação sem Atividades Externas
+1468	1465	I	Semiliberdade
+1469	1465	I	Liberdade Assistida
+1470	1465	I	Prestação de Serviços a Comunidade
+1471	1465	I	Obrigação de Reparar o Dano
+1472	1465	I	Advertência
+1473	1459	A	Cartas
+1474	1473	A	Carta de Ordem Infracional
+1478	1473	A	Carta Precatória Infracional
+1669	5	A	Ação Rescisória
+1670	5	A	Ação de Improbidade Administrativa
+1671	5	A	Comunicação
+1672	5	A	Exceção de Impedimento
+1673	5	A	Exceção de Suspeição
+1674	5	A	Intervenção Federal
+1675	5	A	Mandado de Injunção
+1677	5	A	Precatório
+1678	5	A	Revisão Criminal
+1679	5	A	Suspensão de Segurança
+1680	1198	A	Consulta Administrativa
+1682	62	A	Retificação ou Suprimento ou Restauração de Registro Civil
+1683	62	A	Retificação de Registro de Imóvel
+1685	1071	A	Remessa Necessária Trabalhista
+1689	207	A	Embargos de Declaração Cível
+1690	1386	A	Ação Civil Pública Infância e Juventude
+1691	1386	A	Mandado de Segurança Infância e Juventude Cível
+1701	237	A	Nomeação de Advogado
+1702	215	I	Impugnação de Assistência Judiciária
+1703	1386	A	Autorização judicial
+1704	1386	A	Embargos de Terceiro Infância e Juventude
+1705	1386	A	Remoção, modificação e dispensa de tutor ou curador
+1706	1386	A	Procedimento Comum Infância e Juventude
+1707	27	A	Reintegração / Manutenção de Posse
+1709	27	A	Interdito Proibitório
+1710	292	A	Mandado de Segurança Criminal
+1711	412	A	Agravo de Instrumento em Recurso Especial
+1712	412	I	Agravo de Instrumento em Recurso Extraordinário
+1714	385	I	Execução Provisória
+1715	316	A	Embargos do Acusado
+1717	316	A	Alienação de Bens do Acusado
+1719	331	A	Avaliação para atestar dependência de drogas
+1720	5	A	Habeas Corpus
+1721	5	A	Recurso Ordinário em Mandado de Segurança
+1722	5	A	Recurso Ordinário em Habeas Corpus
+1723	175	I	Contraprotesto Judicial
+1725	175	I	Notificação
+1726	175	I	Interpelação
+1727	268	A	Petição Criminal
+1728	197	A	Apelação / Remessa Necessária
+1729	412	A	Agravo Interno Criminal
+1730	412	A	Recurso Ordinário Criminal
+1731	277	A	Investigação contra magistrado
+1733	277	A	Procedimento Investigatório Criminal (PIC-MP)
+10933	1386	A	Habilitação para Adoção
+10942	197	A	Correição Parcial Cível
+10943	281	A	Ação Penal - Procedimento Sumário
+10944	281	A	Ação Penal - Procedimento Sumaríssimo
+10960	1459	A	Incidente de Sanidade Mental
+10967	308	A	Medidas de Proteção à Pessoa Idosa - Criminal
+10969	1385	A	Incidentes
+10970	10969	A	Conflito de Competência Infância e Juventude
+10971	10969	I	Exceções
+10972	10969	A	Exibição de Documento ou Coisa Infância e Juventude
+10973	10969	A	Impugnação ao Valor da Causa Infância e Juventude
+10974	10969	A	Incidente de Falsidade Infância e Juventude
+10975	10971	I	Exceção de Impedimento Infância e Juventude
+10976	10971	I	Exceção de Incompetência Infância e Juventude
+10977	10971	I	Exceção de Suspeição Infância e Juventude
+10979	1459	A	Petição Infracional
+10980	155	A	Cumprimento Provisório de Decisão
+10981	155	I	Impugnação ao Cumprimento de Decisão
+11026	1385	A	Petição Infância e Juventude Cível
+11027	1071	A	Remessa Necessária / Recurso Ordinário
+11028		A	PROCESSO MILITAR
+11029	11028	A	PROCEDIMENTOS ESPECIAIS PREVISTOS EM LEIS ESPARSAS
+11030	11028	A	PROCESSO CRIMINAL
+11031	11030	A	Procedimento Especial
+11032	11030	A	Procedimentos Investigatórios
+11033	11030	A	Recursos
+11034	11029	A	Conselho de Justificação
+11035	11029	A	Representação p/ Declaração de Indignidade/Incompatibilidade
+11036	11029	A	Representação p/ Perda da Graduação
+11037	11030	A	Ação Penal Militar - Procedimento Ordinário
+11038	11033	A	Embargos em Ação Penal Militar
+11039	11033	A	Reclamação Militar
+11040	11033	A	Recurso Inominado Militar
+11041	11032	A	Inquérito Policial Militar
+11042	11031	A	Correição Parcial Militar
+11043	11031	A	Deserção
+11044	11031	A	Insubmissão
+11045	11043	A	Deserção de Oficial
+11046	11043	A	Deserção de Praça
+11099		A	PROCEDIMENTOS PRÉ-PROCESSUAIS DE RESOLUÇÃO CONSENSUAL DE CONFLITOS
+11397	62	A	Extinção das obrigações do falido
+11398	412	A	Recurso em sentido estrito/Recurso ex officio
+11399	385	I	Execução de Medida de Segurança
+11400	1209	A	Agravo de Instrumento em Recurso Ordinário para o STF
+11427		A	PROCESSO ELEITORAL
+11525	11427	A	Processos Cíveis-Eleitorais
+11526	11525	A	Ação de Impugnação de Mandato Eletivo
+11527	11525	A	Ação de Investigação Judicial Eleitoral
+11528	11427	A	Ação Penal Eleitoral
+11529	11427	A	Procedimentos Relativos a Realização de Eleição
+11530	11529	A	Apuração de Eleição
+11531	11529	I	Prestação de Contas
+11532	11529	A	Registro de Candidatura
+11533	11529	A	Recurso contra Expedição de Diploma
+11534	11427	A	Procedimentos Relativos a Partidos Políticos
+11535	11534	A	Cancelamento de Registro de Partido Político
+11536	11534	A	Propaganda Partidária
+11537	11534	A	Registro de Órgão de Partido Político em Formação
+11538	11529	I	Registro de Comitê Financeiro
+11539	11534	A	Registro de Partido Político
+11540	11427	A	Procedimentos Administrativos da Justiça Eleitoral
+11541	11529	A	Representação
+11542	11540	A	Correição de Eleitorado
+11543	11540	A	Criação de Zona Eleitoral ou Remanejamento
+11544	11540	A	Instrução
+11545	11540	A	Lista Tríplice
+11546	11540	A	Revisão de Eleitorado
+11547	11427	A	Recursos Eleitorais
+11548	11547	A	Recurso Eleitoral
+11549	11547	A	Recurso Especial Eleitoral
+11550	11547	A	Recurso Ordinário Eleitoral
+11551	11427	A	Consulta
+11552	11427	A	Pedido de Desaforamento
+11553	11043	I	Instrução Provisória de Deserção
+11555	62	A	Suspensão de Liminar e de Sentença
+11556	62	A	Suspensão de Segurança Cível
+11787	331	I	Assistência Judiciária
+11788	331	A	Exibição de Documento ou Coisa Criminal
+11789	331	I	Impugnação ao Valor da Causa
+11790	331	I	Impugnação de Assistência Judiciária
+11791	331	A	Pedido de Uniformização de Interpretação de Lei Criminal
+11793	308	A	Produção Antecipada de Provas Criminal
+11794	1459	A	Restituição de Coisas Apreendidas Infracional
+11798	285	A	Processo de Aplicação de Medida de Segurança Por Fato Não Criminoso
+11799	11032	A	Instrução Provisória de Insubmissão
+11800	11032	A	Instrução Provisória de Deserção
+11875	11099	A	Reclamação Pré-processual
+11880	1310	A	Recurso Extraordinário com Agravo
+11881	5	A	Agravo em Recurso Especial
+11882	1071	A	Recurso de Revista com Agravo
+11886	1071	A	Recurso Ordinário - Rito Sumaríssimo
+11887	1198	A	Acompanhamento de Cumprimento de Decisão
+11888	1198	A	Ato Normativo
+11889	1198	A	Nota Técnica
+11890	1198	A	Parecer de Mérito sobre Anteprojeto de Lei
+11891	1198	A	Procedimento de Controle Administrativo
+11892	1198	A	Revisão Disciplinar
+11893	1198	A	Reclamação para Garantia das Decisões
+11894	1198	A	Comissão
+11953	1198	A	Arguição de Suspeição e de Impedimento
+11955	308	A	Cautelar Inominada Criminal
+11956	5	A	Embargos de Divergência em Agravo em Recurso Especial
+11957	406	I	Remição de Pena
+11976	1460	I	Pedido de Busca e Apreensão Infracional
+12057	11547	I	Reexame Necessário Eleitoral
+12058	11427	I	Suspensão de Segurança
+12059	11525	A	Suspensão de Segurança - Eleitoral
+12060	11525	A	Incidente de Impedimento/Suspeição
+12061	11525	I	Ação Cautelar
+12070	1386	A	Pedido de Medida de Proteção
+12071	1459	A	Procedimentos Cautelares
+12072	12071	A	Busca e Apreensão Infracional
+12073	12071	A	Internação Provisória
+12074	1459	A	Pedido De Desinternação/Reavaliação/Substituição/Suspensão da Medida
+12075	215	A	Procedimento Conciliatório
+12076	1386	A	Restabelecimento do Poder Familiar
+12077	331	A	Homologação em Acordo de Colaboração Premiada
+12078	155	A	Cumprimento de Sentença contra a Fazenda Pública
+12079	159	A	Execução de Título Extrajudicial contra a Fazenda Pública
+12080	215	A	Incidente de Impedimento Cível
+12081	215	A	Incidente de Suspeição Cível
+12082	257	A	Carta Arbitral
+12083	175	I	Tutela Antecipada Antecedente
+12084	175	I	Tutela Cautelar Antecedente
+12085	215	A	Incidente de Resolução de Demandas Repetitivas
+12086	27	A	Dissolução Parcial de Sociedade
+12087	215	A	Incidente de Assunção de Competência
+12088	150	I	Liquidação Provisória de Sentença pelo Procedimento Comum
+12089	406	I	Renovação de Permanência em Estabelecimento Penal Federal
+12117	1310	I	Suspensão do Incidente de Resolução de Demandas Repetitivas
+12118	5	A	Suspensão em Incidente de Resolução de Demandas Repetitivas
+12119	215	A	Incidente de Desconsideração de Personalidade Jurídica
+12120	1459	I	Agravo em Execução de Medidas Sócio-Educativas
+12121	277	A	Comunicado de Mandado de Prisão
+12122	292	A	Reclamação Criminal
+12123	406	I	Roteiro de Pena
+12124	406	I	Roteiro de Pena
+12125	406	I	Progressão de Regime
+12126	406	I	Regressão de Regime
+12127	406	I	Remição
+12128	406	I	Livramento Condicional
+12129	406	I	Outros Incidentes de Execução Iniciados de Ofício
+12132	1070	A	Incidente de Julgamento de Recurso de Revista e de Embargos Repetitivos
+12133	2	A	Tutela Provisória de Urgência e Tutela Provisória de Evidência
+12134	12133	A	Tutela Cautelar Antecedente
+12135	12133	A	Tutela Antecipada Antecedente
+12136	11099	I	Pedido de Mediação Pré-Processual
+12137	214	A	Requerimento de Apreensão de Veículo
+12138	62	A	Requerimento de Reintegração de Posse
+12139	237	A	Contestação em Foro Diverso
+12153	215	A	Embargos Parciais à Ação Monitória
+12154	159	A	Execução de Título Extrajudicial
+12190	1310	A	Suspensão Nacional do Incidente de Resolução de Demandas Repetitivas
+12191	1310	A	Tutela Provisória Antecedente
+12192	1310	A	Tutela Provisória Incidental
+12193	11529	A	Prestação de Contas Eleitorais
+12226	50	A	Notificação
+12227	50	A	Interpelação
+12228	50	A	Protesto
+12229	50	A	Protesto formado a bordo
+12230	1386	A	Guarda c/c destituição do poder familiar
+12231	155	A	Cumprimento de sentença - Lei Arbitral (Lei 9.307/1996)
+12232	214	I	Ação de Partilha
+12233	50	A	Tutela Cível
+12234	50	I	Curatela
+12246	155	A	Cumprimento de Sentença de Obrigação de Prestar Alimentos
+12247	159	A	Execução Extrajudicial de Alimentos
+12248	1198	A	Pedido de Cooperação Judiciária
+12249	1310	I	Suspensão em IRDR
+12250	5	I	Suspensão em IRDR
+12251	1111	I	Execução de Título Judicial - CEJUSC
+12357	237	A	Pedido de Efeito Suspensivo à Apelação
+12369	50	I	Tomada de Decisão Apoiada
+12370	62	A	Tomada de Decisão Apoiada
+12371	50	A	Alteração de Regime de Bens
+12372	50	A	Divórcio Consensual
+12373	50	I	Divórcio Litigioso
+12374	50	A	Homologação da Transação Extrajudicial
+12375	27	A	Reclamação
+12376	27	A	Regulação de Avaria Grossa
+12377	11534	A	Prestação de Contas Anual
+12386	10969	A	Incidente de Impedimento Infância e Juventude
+12388	10969	A	Incidente de Suspeição Infância e Juventude
+12389	62	A	Ação de Partilha
+12390	62	I	ação de partilha
+12391	1070	A	Incidente de Uniformização de Jurisprudência
+12394	285	A	Revisão Criminal
+12423	12071	A	Medidas Protetivas de Urgência (Lei Maria da Penha) - Infracional
+12424	12071	A	Medidas de Proteção à Pessoa Idosa - Infracional
+12464	11427	A	Corregedoria Eleitoral
+12465	12464	A	Petição Corregedoria
+12466	12464	A	Inquérito Administrativo
+12541	27	A	Divórcio Litigioso
+12549	11540	A	Cancelamento de Inscrição Eleitoral (CIE)
+12550	11529	A	Composição de Mesa Receptora
+12551	11540	I	Descarte de Material
+12552	11427	A	Direitos Políticos
+12553	11540	A	Duplicidade/Pluralidade de Inscrições - Coincidências
+12554	11534	A	Filiação Partidária
+12555	11529	A	Impugnação à Composição de Junta Eleitoral
+12556	11529	A	Impugnação Perante as Juntas Eleitorais
+12557	11540	A	Recurso/Impugnação de Alistamento Eleitoral
+12558	11529	I	Registro de Debates
+12559	11540	A	Regularização de Situação do Eleitor
+12560	11534	A	Lista de Apoiamento para Criação de Partido Político
+12561	11529	A	Notícia de Irregularidade em Propaganda Eleitoral
+12562	11540	A	PET-ADM
+12613	11099	I	Pedido de Conciliação Pré-Processual
+12625	11529	A	Direito de Resposta
+12626	11547	A	Agravo em Recurso Especial Eleitoral
+12627	11525	A	Ação Rescisória Eleitoral
+12628	11534	A	Ação de Justificação de Desfiliação Partidária/Perda de Cargo Eletivo
+12629	11534	A	Pedido de Novas Eleições
+12630	11529	A	Representação Especial
+12631	11534	A	Requerimento de Regularização de Omissão de Prestação de Contas Anual
+12632	11534	I	Requerimento de Regularização de Omissão de Prestação de Contas Anual
+12633	11529	A	Requerimento de Regularização de Omissão de Prestação de Contas Eleitorais
+12727	385	A	Execução de Pena de Multa
+12728	385	A	Transferência Entre Estabelecimentos Penais
+12729	385	A	Execução de Medidas Alternativas no Juízo Comum
+12760	1071	A	Recurso de Julgamento Parcial
+12761	27	A	Homologação do Penhor Legal
+12762	50	A	Extinção Consensual de União Estável
+12763	27	A	Reconhecimento e Extinção de União Estável
+12764	27	A	Separação Contenciosa
+12775	1310	A	Ação Direta de Inconstitucionalidade por Omissão
+12776	1310	A	Arguição de Impedimento
+12777	1310	A	Exceção de Incompetência
+12778	1310	A	Exceção de Litispendência
+12779	1310	A	Proposta de Súmula Vinculante
+12780	1310	A	Admissão de Assistente
+12781	1310	A	Impugnação ao Valor da Causa
+12782	1310	A	Incidente de Falsidade
+12783	1310	A	Oposição
+12784	1310	A	Suspeição de Perito
+12785	1310	A	Embargos à Execução
+12786	1310	A	Cumprimento de Sentença
+12787	12786	I	Execução contra a Fazenda Pública
+12788	1310	A	Execução contra a Fazenda Pública
+12789	1310	A	Execução de Pena
+12790	1310	A	Extensão
+12791	1310	A	Incidente de Assunção de Competência
+14123	316	A	Destinação de Bens Apreendidos
+14208	11534	A	Suspensão de Órgão Partidário
+14209	11547	A	Recurso Criminal Eleitoral
+14671	62	A	Guarda de Família
+14676	15195	A	Pedido de Inclusão no Cadastro de Programa de Apadrinhamento
+14677	27	A	Regulamentação da Convivência Familiar
+14678	331	A	Acordo de Não Persecução Penal
+14695	1107	A	Procedimento do Juizado Especial da Fazenda Pública
+14696	385	A	Execução de Medidas Alternativas nos Juizados Especiais
+14701	292	A	Habeas Data Criminal
+14734	308	A	Medidas de Proteção - Criança e Adolescente (Lei 13.431) Criminais
+14774	200	I	Agravo de Instrumento em Mandado de Segurança
+14775	1209	A	Agravo de Instrumento em Mandado de Segurança
+14990	62	I	Classificação de Crédito Público
+14991	215	A	Classificação de Crédito Público
+15011	11534	A	Registro de Federação Partidária
+15090	11547	A	Recurso
+15140	1386	A	Entrega Voluntária
+15159	62	A	Regime Centralizado de Execuções
+15160	155	A	Cumprimento Individual de Sentença de Ações Coletivas
+15161	155	A	Cumprimento Individual Provisório de Sentença de Ações Coletivas
+15167	214	A	Acordo de Não Persecução Cível
+15170	308	A	Medidas Protetivas de Urgência - Crianças e Adolescentes (Lei Henry Borel - Lei 14.344/2022) Criminais
+15171	12071	A	Medidas Protetivas de Urgência - Crianças e Adolescentes (Lei Henry Borel - Lei 14.344/2022) Infracionais
+15172	12071	A	Medidas de Proteção - Criança e Adolescente (Lei 13.431) Infracionais
+15187	1068	A	Plano Especial de Pagamento Trabalhista
+15190	1386	A	Destituição do Poder Familiar
+15191	1401	A	Adoção pelo Cadastro
+15192	1401	A	Adoção Fora do Cadastro
+15193	1401	A	Adoção Fora do Cadastro c/c Destituição do Poder Familiar
+15194	1386	A	Suspensão do Poder Familiar
+15195	547	A	Seção Administrativa
+15196	15195	A	Inspeção
+15215	155	A	Cumprimento de Sentença contra a Fazenda Pública Mediante Execução Invertida
+15217	62	A	Procedimento de Repactuação de Dívidas (Superendividamento)
+15224	5	A	Habeas Corpus Coletivo
+15228	5	A	Queixa-Crime
+15239	1198	A	Proposta de Anteprojeto de Lei
+15240	1198	A	Auditoria
+15241	1198	A	Avaliação de Obras
+15242	1198	A	Pedido de Esclarecimento
+15243	1198	A	Monitoramento de Auditorias e Obras
+15303	11525	A	Representação em Propaganda Partidária
+15309	214	A	Medidas Protetivas de Urgência (Lei Maria da Penha) - Cível
+15321	11028	A	Revisão Judicial - RDII
+15323	11529	A	Reclamação Administrativa Eleitoral
+15423	11028	A	Revisão Judicial - Conselho de Justificação
+15430	155	A	Cumprimento de Sentença - Reclamação Pré-processual
+15532	1070	A	Incidentes de Superação e Revisão de Precedentes Qualificados
+15533	15532	A	Incidente de Superação e Revisão de Precedentes em Recurso de Revista e Embargos Repetitivos
+15534	15532	A	Incidente de Superação e Revisão de Precedentes em Incidente de Assunção de Competência
+15535	15532	A	Incidente de Superação e Revisão de Precedente em Incidente de Resolução de Demandas Repetitivas
+15543	62	A	Arguição de Descumprimento de Preceito Fundamento Previsto em Constituição Estadual
+15545	1198	A	Procedimento Relativo à Posse de Maconha para Consumo Pessoal
+15620	1107	A	Produção Antecipada de Provas
+15694	11529	A	Requerimento de Declaração de Elegibilidade
+15708	1198	A	Procedimento de Justiça Restaurativa Administrativo
+15709	11099	A	Procedimento de Justiça Restaurativa Pré-Processual
+15710	385	A	Procedimento de Justiça Restaurativa em Execução Penal
+15731	155	A	Cumprimento Coletivo de Sentença em Ações Coletivas
+15732	155	A	Cumprimento Coletivo Provisório de Sentença em Ações Coletivas

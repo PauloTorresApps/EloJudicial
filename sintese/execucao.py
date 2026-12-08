@@ -9,7 +9,7 @@ from django.conf import settings
 from django.db import transaction
 from django.db.models import F
 
-from . import fonte, indice, ordem, unidades, vigencia, vinculos
+from . import fases, fonte, indice, ordem, unidades, vigencia, vinculos
 from .models import (Alerta, DocumentoAnalisado, Execucao, MapeamentoUnidade, ResiduoVinculo, TransicaoExecucao,
                      UnidadeAnalise)
 from .tabelas import natureza_bloqueante
@@ -47,6 +47,7 @@ def preparar(execucao):
     """
     dados = fonte.ler(execucao.sintese.usuario, execucao.sintese.processo_id)
     ordem.montar_retrato(execucao, dados)
+    fases.montar_fases(execucao, dados.dados.classe_codigo)
     unidades.montar_unidades(execucao)
     texto = indice.montar_indice(dados, list(execucao.documentos.all()), execucao.teto_sigilo)
     Execucao.objects.filter(pk=execucao.pk).update(indice=texto, indice_sha256=indice.hash_do_indice(texto))

@@ -95,3 +95,13 @@ As decisões de produto pendentes (D3 a D8) estão na seção 9 do
   implementação: aceitam-se como "recorre" também `impugna` e o `responde` do vínculo estrutural, e como
   "aprecia" também o `responde` estrutural, porque o tipo padrão do "Refer." é `responde`.
 - **Autos apartados** (S5): adiados para a S8 (verificação), por escolha do responsável em 2026-12-07.
+- **Fases** (S6, 2026-12-07; `fases.py`, `dados/tpu/`): calculadas na preparação, junto com o retrato,
+  porque dependem só dos metadados (classe, movimentos e tipos de documento) e não da LLM nem dos vínculos.
+  A árvore da TPU fica no repositório em TSV (código, pai, situação, nome), gerada por
+  `manage.py gerar_tpu` a partir do download público do PDPJ, sem acesso à rede no comando. O download de
+  2026-12-07 traz itens até 2026-11-05, mais novo que a versão 2025-09-11 em que a tabela foi montada no
+  C3; todos os códigos da tabela continuam na árvore (um teste confere). Escolhas da implementação:
+  vale o ancestral mais próximo que estiver na tabela; marco no primeiro evento substitui a fase da
+  classe; dois marcos no mesmo evento, vale o primeiro; documento sem evento cai na última fase. No
+  desenvolvimento (190 processos): inquérito → investigação; ação penal → postulação → instrução; três
+  processos reativados depois da baixa voltam à fase inicial da classe.
