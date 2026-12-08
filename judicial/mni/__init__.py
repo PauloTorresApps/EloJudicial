@@ -45,9 +45,12 @@ def consultar_avisos_urgentes(ambiente, login, senha, ao_receber=None, todos_pra
                                         tipos=(URGENTE,))
 
 
-def consultar_processo(ambiente, login, senha, numero, conjuntos=TODOS_OS_CONJUNTOS) -> ResultadoProcesso:
-    """Só os conjuntos pedidos (CABECALHO, MOVIMENTOS, DOCUMENTOS) vêm na resposta."""
-    return cliente(ambiente).consultar_processo(login, senha, numero, conjuntos)
+def consultar_processo(ambiente, login, senha, numero, conjuntos=TODOS_OS_CONJUNTOS, chave='') -> ResultadoProcesso:
+    """Só os conjuntos pedidos (CABECALHO, MOVIMENTOS, DOCUMENTOS) vêm na resposta.
+
+    chave: chave do processo (só MNI 3.0), que libera o que só quem a tem pode ver.
+    """
+    return cliente(ambiente).consultar_processo(login, senha, numero, conjuntos, chave=chave)
 
 
 def consultar_alteracao(ambiente, login, senha, numero) -> ResultadoAlteracao:

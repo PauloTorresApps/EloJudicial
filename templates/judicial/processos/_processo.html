@@ -1,11 +1,18 @@
 {% load unfold %}
 {% url 'sistemas:processo_dados' sistema.pk ambiente.pk numero as url_dados %}
 {% capture as botao_atualizar silent %}
-    <button type="button" class="bg-white border border-base-200 cursor-pointer flex font-medium gap-1 items-center px-3 py-2 rounded-default shadow-xs text-important hover:bg-base-100/80 dark:bg-transparent dark:border-base-700 dark:hover:bg-base-800/80"
-            hx-get="{{ url_dados }}?atualizar=1" hx-target="#processo" hx-swap="innerHTML" hx-disabled-elt="this" x-data="{ carregando: false }" x-on:htmx:before-request="carregando = true"
-            title="Verifica agora se o processo mudou no tribunal">
-        <span class="material-symbols-outlined" x-bind:class="{ 'animate-spin': carregando }">refresh</span> Atualizar
-    </button>
+    {# A chave do processo vai na consulta ao tribunal (parâmetro "chave" do consultarProcesso) junto com o Atualizar. #}
+    <form class="flex gap-2 items-center" hx-get="{{ url_dados }}?atualizar=1" hx-target="#processo" hx-swap="innerHTML"
+          hx-disabled-elt="find input, find button" x-data="{ carregando: false }" x-on:htmx:before-request="carregando = true">
+        <label class="sr-only" for="chave-processo">Chave do processo</label>
+        <input type="text" id="chave-processo" name="chave" value="{{ chave }}" placeholder="Chave do processo" autocomplete="off" spellcheck="false"
+               class="bg-white border border-base-200 px-3 py-2 rounded-default shadow-xs text-font-default-light w-44 focus:outline-2 focus:outline-primary-600 dark:bg-base-900 dark:border-base-700 dark:text-font-default-dark"
+               title="Informe a chave do processo para ver o que só quem a tem pode ver (ex.: alguns documentos). Ela é enviada ao tribunal ao clicar em Atualizar.">
+        <button type="submit" class="bg-white border border-base-200 cursor-pointer flex font-medium gap-1 items-center px-3 py-2 rounded-default shadow-xs text-important hover:bg-base-100/80 dark:bg-transparent dark:border-base-700 dark:hover:bg-base-800/80"
+                title="Verifica agora se o processo mudou no tribunal">
+            <span class="material-symbols-outlined" x-bind:class="{ 'animate-spin': carregando }">refresh</span> Atualizar
+        </button>
+    </form>
 {% endcapture %}
 
 {% if em_sincronizacao %}

@@ -80,31 +80,30 @@ class Verificador:
                 for d in entrada['documentos']:
                     situacoes_por_decisao.setdefault((fase.ordem, d), set()).add(entrada['situacao'])
         for fase, chave, item, entrada in self.itens_do_estado():
+            if item['categoria'] != 'pedido':
+                continue
             docs = entrada['documentos']
-            if item['categoria'] == 'pedido' and entrada['situacao'] in decididas and not any(map(self.do_juizo, docs)):
+            if entrada['situacao'] in decididas and not any(map(self.do_juizo, docs)):
                 self.alerta('citacao_natureza_incompativel', Nivel.AVISO, docs,
                             f'Fase {fase.ordem}: o pedido "{item["descricao"][:120]}" aparece como '
                             f'{entrada["situacao"].replace("_", " ")} citando só '
                             + ', '.join(self.nome(d) for d in docs) + ', que não é ato do juízo.')
-            if item['categoria'] != 'pedido':
-                continue
             # Só é contradição se nenhuma decisão citada sustenta a situação: o item pode citar a que deferiu e
             # uma posterior que decidiu outra coisa (no 193, a progressão deferida no evento 89.1 e a regressão do
             # 127.1, que indeferiu a justificativa da falta grave).
             com_resultado = {}
             for d in docs:
-                documento = self.por_id.get(d)
-                if documento is None or not self.do_juizo(d) or len(situacoes_por_decisao.get((fase.ordem, d), ())) > 1:
+                if not self.do_juizo(d) or len(situacoes_por_decisao.get((fase.ordem, d), ())) > 1:
                     continue
-                if resultado := self.pecas.resultado(documento):
+                if resultado := self.pecas.resultado(self.por_id[d]):
                     com_resultado[d] = resultado
-            contrarias = {d: r for d, r in com_resultado.items() if r in contradicoes.get(entrada['situacao'], [])}
-            if contrarias and len(contrarias) == len(com_resultado):
-                self.alerta('contradicao_resultado', Nivel.AVISO, list(contrarias),
+            contrarios = contradicoes.get(entrada['situacao'], ())
+            if com_resultado and all(r in contrarios for r in com_resultado.values()):
+                self.alerta('contradicao_resultado', Nivel.AVISO, list(com_resultado),
                             f'Fase {fase.ordem}: o pedido "{item["descricao"][:120]}" aparece como '
                             f'{entrada["situacao"].replace("_", " ")}, mas '
                             + '; '.join(f'a análise de {self.nome(d)} registra o resultado {r.replace("_", " ")}'
-                                        for d, r in contrarias.items()) + '.')
+                                        for d, r in com_resultado.items()) + '.')
 
     def omissao_ato_decisorio(self):
         decisorios = set(vigencia()['decisorios'])
@@ -175,10 +174,10 @@ class Verificador:
 def escore(alertas):
     """(escore, versão): 100 menos o peso de cada alerta pelo nível, fora as regras sem peso
     (sintese/dados/verificacao.toml)."""
-    regra = verificacao()['escore']
-    sem_peso = set(regra.get('regras_sem_peso', []))
-    perda = sum(regra['pesos'].get(a.nivel, 0) for a in alertas if getattr(a, 'regra', None) not in sem_peso)
-    return max(0, 100 - perda), regra['versao']
+    tabela = verificacao()['escore']
+    sem_peso = set(tabela['regras_sem_peso'])
+    perda = sum(tabela['pesos'].get(a.nivel, 0) for a in alertas if a.regra not in sem_peso)
+    return max(0, 100 - perda), tabela['versao']
 
 
 def verificar(execucao):

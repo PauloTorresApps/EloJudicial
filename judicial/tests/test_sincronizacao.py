@@ -125,6 +125,22 @@ class EnvelopesTests(TestCase):
         self.assertIn('incluirPartes>true<', corpo)
         self.assertIn('incluirMovimentos>false<', corpo)
 
+    def test_3_0_sem_chave_nao_envia_o_parametro(self):
+        corpo = mni.ClienteMNI300.envelope_consultar_processo('u', 'h', NUMERO).decode()
+        self.assertNotIn('nome="chave"', corpo)
+
+    def test_3_0_chave_do_processo_vai_em_parametros(self):
+        corpo = mni.ClienteMNI300.envelope_consultar_processo('u', 'h', NUMERO, chave='111111').decode()
+        self.assertRegex(corpo, r'<ns\d:parametros nome="incluirDescricoes" valor="true" />'
+                                r'<ns\d:parametros nome="chave" valor="111111" />')
+
+    def test_2_2_2_recusa_a_chave_do_processo(self):
+        cliente = mni.ClienteMNI222(None, 'https://exemplo.invalid')
+        with mock.patch.object(mni.ClienteMNI222, '_enviar_bruto') as enviar:
+            with self.assertRaises(mni.ErroMNI):
+                cliente.consultar_processo('u', 'h', NUMERO, chave='111111')
+        enviar.assert_not_called()
+
     def test_2_2_2_campos_da_versao(self):
         corpo = mni.ClienteMNI222.envelope_consultar_processo('u', 'h', NUMERO, {mni.DOCUMENTOS}).decode()
         self.assertIn('movimentos>false<', corpo)
@@ -186,7 +202,7 @@ class Base(TestCase):
         self.amb = self.eproc.ambientes.order_by('ordem').first()
         self.client.post(reverse('sistemas:informar_senha', args=[self.eproc.pk]), {'login': '123', 'senha': 's'})
 
-    def acessar(self, tribunal, atualizar=False, executar=True):
+    def acessar(self, tribunal, atualizar=False, executar=True, chave=None):
         """Abre o processo na tela; devolve (resposta, mock do agendamento).
 
         executar=True: se a tela veio do banco com a verificação no worker (docs/0005), a tarefa roda (Celery eager,
@@ -198,7 +214,10 @@ class Base(TestCase):
         with mock.patch.object(mni.ClienteMNI, '_enviar_bruto', autospec=True, side_effect=tribunal), \
                 mock.patch(tarefa) as agendar:
             with self.captureOnCommitCallbacks(execute=True):
-                resp = self.client.get(url, {'atualizar': '1'} if atualizar else {})
+                params = {'atualizar': '1'} if atualizar else {}
+                if chave is not None:
+                    params['chave'] = chave
+                resp = self.client.get(url, params)
             if executar and resp.context and resp.context.get('verificando'):
                 with self.captureOnCommitCallbacks(execute=True):
                     resp = self.client.get(url)

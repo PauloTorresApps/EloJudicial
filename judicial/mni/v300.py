@@ -33,6 +33,7 @@ class ClienteMNI300(ClienteMNI):
     PREFIXO_ACAO = NS_MNI
     OPERACAO_DOCUMENTO = 'consultarDocumentosProcesso'
     OPERACAO_TEOR = 'consultarTeorComunicacao'
+    ACEITA_CHAVE_PROCESSO = True
 
     # --- envelopes ---------------------------------------------------------------------------
 
@@ -52,7 +53,7 @@ class ClienteMNI300(ClienteMNI):
         return serializar(env)
 
     @staticmethod
-    def envelope_consultar_processo(login, senha, numero, conjuntos=TODOS_OS_CONJUNTOS):
+    def envelope_consultar_processo(login, senha, numero, conjuntos=TODOS_OS_CONJUNTOS, chave=''):
         """Só os conjuntos pedidos vão com true; os demais, com false explícito (no eproc, ausente vale false).
 
         As partes ficam dentro do cabeçalho: incluirPartes acompanha o incluirCabecalho.
@@ -67,6 +68,8 @@ class ClienteMNI300(ClienteMNI):
         # Parâmetros adicionais (último elemento da sequência): pede as descrições
         # de classe, assuntos, movimentos etc., além dos códigos.
         SubElement(req, f'{{{NS_SERVICO}}}parametros', {'nome': 'incluirDescricoes', 'valor': 'true'})
+        if chave:  # chave do processo informada pelo usuário: libera, por ex., documentos restritos a quem a tem
+            SubElement(req, f'{{{NS_SERVICO}}}parametros', {'nome': 'chave', 'valor': chave})
         return serializar(env)
 
     @staticmethod

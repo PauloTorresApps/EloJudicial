@@ -80,6 +80,7 @@ def processo(request, sistema_pk, pk, numero):
 def processo_dados(request, sistema_pk, pk, numero):
     """Fragmento HTML com o processo. Sincronizado há menos de uma hora, vem do banco sem falar com o
     tribunal; ?atualizar=1 (botão "Atualizar") verifica as alterações mesmo assim (judicial/docs/0004).
+    Com ?chave= (campo "Chave do processo" ao lado do botão), a consulta ao tribunal leva a chave do processo.
     Fora da validade, vem do banco enquanto o worker verifica, e a tela recarrega sozinha (judicial/docs/0005).
     """
     ambiente = ambiente_ativo(sistema_pk, pk)
@@ -87,12 +88,15 @@ def processo_dados(request, sistema_pk, pk, numero):
     sistema = ambiente.sistema
     credencial = credencial_do_usuario(request, sistema)
     senha_hash = senhas.obter(request, sistema)
+    atualizar = request.GET.get('atualizar') == '1'
+    chave = request.GET.get('chave', '').strip() if atualizar else ''  # só vai ao tribunal com o "Atualizar"
     contexto = {
         'ambiente': ambiente, 'sistema': sistema, 'credencial': credencial,
         'numero': numero, 'numero_formatado': mni.formatar_numero_processo(numero),
         'voltar_para': reverse('sistemas:processo', args=[sistema.pk, ambiente.pk, numero]),
         'opcoes_por_pagina': EVENTOS_POR_PAGINA,
         'por_pagina_padrao': EVENTOS_POR_PAGINA_PADRAO,
+        'chave': chave,
     }
     if credencial is None or senha_hash is None:
         contexto['pedir_senha'] = True
@@ -102,7 +106,7 @@ def processo_dados(request, sistema_pk, pk, numero):
         # Sincroniza com o tribunal só no necessário (consultarAlteracao) e monta o processo do banco.
         # Com dados guardados, a tela não espera o tribunal: o worker verifica e a tela recarrega (docs/0005).
         acesso = sincronizacao.abrir(request.user, ambiente, credencial.login, senha_hash, numero,
-                                     forcar=request.GET.get('atualizar') == '1')
+                                     forcar=atualizar, chave=chave)
     except sincronizacao.EmSincronizacao as exc:
         contexto.update(em_sincronizacao=True, carregando=str(exc))  # a tela tenta de novo sozinha
     except mni.ErroMNI as exc:

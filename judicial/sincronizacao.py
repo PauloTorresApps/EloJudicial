@@ -115,17 +115,19 @@ def _trava_processo(usuario, ambiente, numero, espera):
             cache.delete(chave)
 
 
-def abrir(usuario, ambiente, login, senha_hash, numero, forcar=False) -> Acesso:
+def abrir(usuario, ambiente, login, senha_hash, numero, forcar=False, chave='') -> Acesso:
     """Tela do processo: a tela não espera o tribunal quando há dados guardados (judicial/docs/0005).
 
     Processo com dados guardados e fora da validade de uma hora: exibido na hora do banco, enquanto o
     worker verifica as alterações (tarefa judicial.verificar_processo). A tela recarrega sozinha até a
     verificação terminar. Processo sem dados guardados (nunca aberto ou só o registro leve), dentro da
     validade ou com o botão "Atualizar" (forcar): como antes, pelo acessar.
+
+    chave: chave do processo informada junto com o "Atualizar" (força a consulta completa, ver acessar).
     """
     registro = _buscar(usuario, ambiente, numero)
-    if forcar or registro is None or registro.cabecalho_sincronizado_em is None:
-        return acessar(usuario, ambiente, login, senha_hash, numero, forcar=forcar)
+    if forcar or chave or registro is None or registro.cabecalho_sincronizado_em is None:
+        return acessar(usuario, ambiente, login, senha_hash, numero, forcar=forcar or bool(chave), chave=chave)
     if recente(registro):
         return _local(registro, recarregar=False)
     # Uma ida ao cache por recarga da tela (a cada 3 s enquanto a verificação não termina).
@@ -225,10 +227,12 @@ def verificar(processo_id):
         cache.delete(chave)
 
 
-def acessar(usuario, ambiente, login, senha_hash, numero, forcar=False, espera=ESPERA_TRAVA_TELA) -> Acesso:
+def acessar(usuario, ambiente, login, senha_hash, numero, forcar=False, espera=ESPERA_TRAVA_TELA, chave='') -> Acesso:
     """Processo pronto para exibir, consultando o tribunal só no necessário (ver o docstring do módulo).
 
     forcar=True (botão "Atualizar"): verifica no tribunal mesmo dentro da validade de uma hora.
+    chave: chave do processo. Vai na consulta completa (consultarProcesso), sem passar pelos hashes do
+    consultarAlteracao: o que a chave libera não muda os hashes, e a consulta só por eles não o traria.
     espera: quanto aguardar se o processo estiver sendo sincronizado por outra tela ou pela fila.
     """
     registro = _buscar(usuario, ambiente, numero)
@@ -243,6 +247,8 @@ def acessar(usuario, ambiente, login, senha_hash, numero, forcar=False, espera=E
             raise EmSincronizacao('O processo está sendo sincronizado. Ele será exibido assim que terminar.')
         if not forcar and recente(registro):
             return _local(registro, recarregar=False)
+        if chave:
+            return _sincronizar_completo(usuario, ambiente, login, senha_hash, numero, registro, chave=chave)
         return _acessar(usuario, ambiente, login, senha_hash, numero, registro)
 
 
@@ -280,9 +286,9 @@ def _acessar(usuario, ambiente, login, senha_hash, numero, registro) -> Acesso:
     return _local(registro, conjuntos_atualizados=resultado.conjuntos)
 
 
-def _sincronizar_completo(usuario, ambiente, login, senha_hash, numero, registro, capturar=True) -> Acesso:
+def _sincronizar_completo(usuario, ambiente, login, senha_hash, numero, registro, capturar=True, chave='') -> Acesso:
     try:
-        resultado = mni.consultar_processo(ambiente, login, senha_hash, numero)
+        resultado = mni.consultar_processo(ambiente, login, senha_hash, numero, chave=chave)
     except mni.ErroMNI as exc:
         if registro is None or registro.cabecalho_sincronizado_em is None:
             raise  # nada guardado para mostrar (no máximo o registro leve de um aviso): o erro vai para a tela

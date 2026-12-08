@@ -70,6 +70,27 @@ class ValidadeTests(Base):
         self.abrir(tribunal, atualizar=True)
         self.assertEqual(tribunal.operacoes, ['consultarAlteracao', 'consultarProcesso'])
 
+    def test_atualizar_com_chave_consulta_o_processo_completo_com_a_chave(self):
+        self.sincronizado(ha=timedelta(minutes=5))
+        tribunal = Tribunal(consultarProcesso=RESPOSTA_COMPLETA)
+        resp = self.acessar(tribunal, atualizar=True, chave=' 111111 ')[0]
+        # Sem o consultarAlteracao: o que a chave libera não muda os hashes.
+        self.assertEqual(tribunal.operacoes, ['consultarProcesso'])
+        self.assertRegex(tribunal.chamadas[0][1], r'<ns\d:parametros nome="chave" valor="111111" />')
+        self.assertContains(resp, 'name="chave" value="111111"')  # o campo continua preenchido
+
+    def test_chave_sem_o_atualizar_nao_vai_ao_tribunal(self):
+        self.sincronizado(ha=timedelta(minutes=5))
+        tribunal = Tribunal()
+        self.acessar(tribunal, chave='111111')
+        self.assertEqual(tribunal.chamadas, [])
+
+    def test_atualizar_sem_chave_nao_envia_o_parametro(self):
+        self.sincronizado(ha=timedelta(minutes=5))
+        tribunal = Tribunal(consultarAlteracao=alteracao(movimentos='m2'), consultarProcesso=RESPOSTA_COMPLETA)
+        self.abrir(tribunal, atualizar=True)
+        self.assertNotIn('nome="chave"', tribunal.chamadas[-1][1])
+
     def test_processo_so_com_o_registro_leve_sincroniza_por_completo(self):
         m.Processo.objects.create(usuario=self.user, ambiente=self.amb, numero=NUMERO, sincronizado_em=timezone.now())
         tribunal = Tribunal(consultarProcesso=RESPOSTA_COMPLETA)

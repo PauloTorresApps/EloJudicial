@@ -39,6 +39,7 @@ class ClienteMNI(ABC):
     OPERACAO_PROCESSO = 'consultarProcesso'
     OPERACAO_ALTERACAO = 'consultarAlteracao'
     OPERACAO_DOCUMENTO = ''  # operação usada para obter o conteúdo de um documento
+    ACEITA_CHAVE_PROCESSO = False  # a requisição do consultarProcesso aceita a chave do processo (parametros)
 
     def __init__(self, ambiente, endereco):
         self.ambiente = ambiente
@@ -56,7 +57,7 @@ class ClienteMNI(ABC):
 
     @staticmethod
     @abstractmethod
-    def envelope_consultar_processo(login, senha, numero, conjuntos=TODOS_OS_CONJUNTOS) -> bytes: ...
+    def envelope_consultar_processo(login, senha, numero, conjuntos=TODOS_OS_CONJUNTOS, chave='') -> bytes: ...
 
     @staticmethod
     @abstractmethod
@@ -139,10 +140,15 @@ class ClienteMNI(ABC):
             ao_receber(conteudo)
         return self.interpretar_avisos_pendentes(conteudo)
 
-    def consultar_processo(self, login, senha, numero, conjuntos=TODOS_OS_CONJUNTOS) -> ResultadoProcesso:
-        """Só os conjuntos pedidos (cabeçalho, movimentos, documentos) vêm na resposta: veja resultado.conjuntos."""
+    def consultar_processo(self, login, senha, numero, conjuntos=TODOS_OS_CONJUNTOS, chave='') -> ResultadoProcesso:
+        """Só os conjuntos pedidos (cabeçalho, movimentos, documentos) vêm na resposta: veja resultado.conjuntos.
+
+        chave: chave do processo, que libera o que só quem a tem pode ver (ex.: alguns documentos).
+        """
         conjuntos = frozenset(conjuntos)
-        corpo = self.envelope_consultar_processo(login, senha, numero, conjuntos)
+        if chave and not self.ACEITA_CHAVE_PROCESSO:
+            raise ErroMNI(f'O MNI {self.VERSAO} não permite enviar a chave do processo.')
+        corpo = self.envelope_consultar_processo(login, senha, numero, conjuntos, chave)
         try:
             conteudo = self._enviar(self.OPERACAO_PROCESSO, corpo)
         except RespostaGrandeDemais:
@@ -151,7 +157,7 @@ class ClienteMNI(ABC):
             # Processo muito grande com documentos: consulta de novo sem eles para não deixar o usuário sem resposta.
             logger.warning('consultarProcesso %s: resposta grande demais com documentos; repetindo sem documentos', numero)
             conjuntos = conjuntos - {DOCUMENTOS}
-            corpo = self.envelope_consultar_processo(login, senha, numero, conjuntos)
+            corpo = self.envelope_consultar_processo(login, senha, numero, conjuntos, chave)
             resultado = self.interpretar_processo(self._enviar(self.OPERACAO_PROCESSO, corpo))
             resultado.documentos_omitidos = True
         else:

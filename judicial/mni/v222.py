@@ -43,7 +43,8 @@ class ClienteMNI222(ClienteMNI):
         return serializar(env)
 
     @staticmethod
-    def envelope_consultar_processo(login, senha, numero, conjuntos=TODOS_OS_CONJUNTOS):
+    def envelope_consultar_processo(login, senha, numero, conjuntos=TODOS_OS_CONJUNTOS, chave=''):
+        # O tipoConsultarProcesso do 2.2.2 não tem parametros: a chave não vai (ACEITA_CHAVE_PROCESSO = False).
         # A ordem dos elementos segue a <sequence> de tipoConsultarProcesso. No 2.2.2 as partes vêm no cabeçalho.
         return _envelope_processo(login, senha, numero, movimentos=MOVIMENTOS in conjuntos,
                                   cabecalho=CABECALHO in conjuntos, documentos=DOCUMENTOS in conjuntos)

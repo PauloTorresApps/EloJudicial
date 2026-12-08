@@ -16,9 +16,9 @@ from sintese.tests.test_vinculos import TEXTO_PETICAO, peca, residuo
 
 class Escore(SimpleTestCase):
     def test_pesos_por_nivel(self):
-        alertas = [SimpleNamespace(nivel=n) for n in ('erro', 'aviso', 'aviso', 'info')]
+        alertas = [SimpleNamespace(nivel=n, regra='x') for n in ('erro', 'aviso', 'aviso', 'info')]
         self.assertEqual(verificacao.escore(alertas), (70, 2))
-        self.assertEqual(verificacao.escore([SimpleNamespace(nivel='erro')] * 9)[0], 0)
+        self.assertEqual(verificacao.escore([SimpleNamespace(nivel='erro', regra='x')] * 9)[0], 0)
 
     def test_decisao_nao_ingerida_nao_pesa(self):
         """Mede a entrada, não a síntese: na execução 206, 15 despachos não ingeridos zeravam o escore."""
