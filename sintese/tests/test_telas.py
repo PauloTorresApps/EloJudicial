@@ -1,0 +1,188 @@
+"""Telas, estimativa e confirmação do dono (planos/sintese.md, S9), com o cliente do OpenRouter simulado."""
+from django.template import Context, Template
+from django.test import RequestFactory
+from django.urls import reverse
+
+from sintese import execucao as fluxo
+from sintese import llm
+from sintese.models import DecisaoGate, Execucao, VersaoSintese
+from sintese.tests.test_consolidacao import TEXTO_DECISAO, BaseConsolidacao, delta, item, narrativa
+from sintese.tests.test_fonte import DECISAO, NUMERO
+from sintese.tests.test_fundacao import sintese
+from sintese.tests.test_vinculos import peca, residuo
+
+Estado = Execucao.Estado
+
+
+@sintese(HABILITADO=True)
+class Telas(BaseConsolidacao):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.ana)
+
+    def url(self, nome, e):
+        return reverse(f'sintese:{nome}', args=[e.pk])
+
+    def gerar_pela_tela(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            resposta = self.client.post(reverse('sintese:gerar', args=[self.ambiente.pk, NUMERO]))
+        e = Execucao.objects.get()
+        self.assertRedirects(resposta, self.url('execucao', e))
+        e.refresh_from_db()
+        return e
+
+    def aprovar_e_gerar(self):
+        """Gera pela tela, aprova a estimativa e roda o pipeline com as respostas simuladas."""
+        self.com_paginas(DECISAO, TEXTO_DECISAO)
+        self.simular(peca('decisao', resultado='deferido', trecho=TEXTO_DECISAO), residuo('sem_vinculo'),
+                     delta([item(situacao='deferido')]), narrativa())
+        e = self.gerar_pela_tela()
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(self.url('aprovar', e))
+        e.refresh_from_db()
+        return e
+
+    def decidir(self, e, decisao, **dados):
+        return self.client.post(self.url('decidir', e), {'decisao': decisao, **dados}, follow=True)
+
+    # --- gerar e estimar ---------------------------------------------------------------------------
+
+    def test_gerar_prepara_e_mostra_a_estimativa_antes_de_gastar(self):
+        self.com_paginas(DECISAO, TEXTO_DECISAO)
+        simulado = self.simular()
+        e = self.gerar_pela_tela()
+        self.assertEqual(e.estado, Estado.PREPARADA)
+        simulado.assert_not_called()
+        pagina = self.client.get(self.url('execucao', e))
+        self.assertContains(pagina, 'Estimativa de custo')
+        self.assertContains(pagina, 'Aprovar e gerar')
+
+    def test_gerar_de_novo_reaproveita_a_execucao_em_andamento(self):
+        e = self.gerar_pela_tela()
+        self.client.post(reverse('sintese:gerar', args=[self.ambiente.pk, NUMERO]))
+        self.assertEqual(Execucao.objects.count(), 1)
+        self.assertEqual(e.estado, Estado.PREPARADA)
+
+    def test_processo_nao_consultado(self):
+        resposta = self.client.post(reverse('sintese:gerar', args=[self.ambiente.pk, '00000000000000000000']), follow=True)
+        self.assertContains(resposta, 'Consulte o processo antes')
+        self.assertFalse(Execucao.objects.exists())
+
+    def test_estimativa_desconta_o_que_esta_no_cache(self):
+        self.com_paginas(DECISAO, TEXTO_DECISAO)
+        e = self.gerar_pela_tela()
+        antes = llm.estimar_execucao(e)
+        self.assertEqual((antes.unidades, antes.no_cache, antes.fases), (1, 0, 1))
+        self.assertGreater(antes.total, 0)
+        u = e.unidades.get()
+        from sintese.models import Extracao
+        Extracao.objects.create(usuario=self.ana, unidade_sha256=u.sha256, resultado={}, versao_esquema=2,
+                                retrato_hash=llm.hash_do_retrato(e.perfis['mapear']))
+        depois = llm.estimar_execucao(e)
+        self.assertEqual((depois.unidades, depois.no_cache, depois.mapear), (0, 1, 0))
+
+    # --- revisar e decidir -------------------------------------------------------------------------
+
+    def test_aprovar_gera_e_a_revisao_mostra_a_sintese_com_citacoes_clicaveis(self):
+        e = self.aprovar_e_gerar()
+        self.assertEqual(e.estado, Estado.CONSOLIDADA)
+        self.assertEqual(e.transicoes.get(para=Estado.MAPEANDO).autor, self.ana)
+        pagina = self.client.get(self.url('execucao', e))
+        arquivo = e.documentos.get(id_documento=DECISAO).arquivo_id
+        self.assertContains(pagina, f'href="{reverse("ingestao:texto", args=[arquivo])}"')
+        self.assertContains(pagina, 'evento 2.1, 0002_001_DECDESPA1</a>]')
+        self.assertNotContains(pagina, DECISAO)
+        self.assertContains(pagina, 'Confirmar')
+
+    def test_confirmar(self):
+        e = self.aprovar_e_gerar()
+        self.decidir(e, 'confirmar', versao=1)
+        e.refresh_from_db()
+        self.assertEqual(e.estado, Estado.CONFIRMADA)
+        d = DecisaoGate.objects.get(execucao=e)
+        self.assertEqual((d.usuario, d.versao_resultante.numero, d.escore), (self.ana, 1, e.escore))
+        self.assertEqual(fluxo.sintese_confirmada(self.ana, self.processo), e.versoes.get())
+
+    def test_versao_desatualizada_e_recusada(self):
+        e = self.aprovar_e_gerar()
+        self.decidir(e, 'editar', versao=1, texto='# Outro texto')
+        resposta = self.decidir(e, 'confirmar', versao=1)
+        self.assertContains(resposta, 'A síntese mudou desde que você abriu a tela')
+        e.refresh_from_db()
+        self.assertEqual(e.estado, Estado.CONSOLIDADA)
+
+    def test_editar_cria_versao_com_diff_e_ainda_pede_confirmacao(self):
+        e = self.aprovar_e_gerar()
+        original = e.versoes.get().markdown
+        self.decidir(e, 'editar', versao=1, texto=original + '\nObservação do revisor.')
+        nova = VersaoSintese.objects.get(execucao=e, numero=2)
+        self.assertEqual((nova.origem, nova.versao_base.numero), (VersaoSintese.Origem.EDITADA, 1))
+        pagina = self.client.get(self.url('execucao', e))
+        self.assertContains(pagina, 'Diferenças para a versão 1')
+        self.assertContains(pagina, '+ Observação do revisor.')
+        self.decidir(e, 'confirmar', versao=2)
+        self.assertEqual(fluxo.sintese_confirmada(self.ana, self.processo), nova)
+
+    def test_rejeitar_exige_comentario(self):
+        e = self.aprovar_e_gerar()
+        self.assertContains(self.decidir(e, 'rejeitar', versao=1), 'Diga por que')
+        self.decidir(e, 'rejeitar', versao=1, comentario='Faltou a audiência.')
+        e.refresh_from_db()
+        self.assertEqual(e.estado, Estado.REJEITADA)
+        self.assertIsNone(fluxo.sintese_confirmada(self.ana, self.processo))
+
+    def test_descartar_a_estimativa(self):
+        e = self.gerar_pela_tela()
+        self.decidir(e, 'descartar')
+        e.refresh_from_db()
+        self.assertEqual(e.estado, Estado.DESCARTADA)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(self.url('aprovar', e))
+        e.refresh_from_db()
+        self.assertEqual(e.estado, Estado.DESCARTADA)
+
+    # --- acompanhamento, histórico, isolamento -----------------------------------------------------
+
+    def test_andamento_recarrega_quando_a_etapa_espera_o_usuario(self):
+        e = self.gerar_pela_tela()
+        self.assertEqual(self.client.get(self.url('andamento', e))['HX-Refresh'], 'true')
+
+    def test_historico_mostra_modelo_e_custo(self):
+        e = self.aprovar_e_gerar()
+        pagina = self.client.get(reverse('sintese:sintese', args=[e.sintese_id]))
+        self.assertContains(pagina, 'qwen/qwen3.7-flash')
+        self.assertContains(pagina, 'US$ 0,00')
+
+    def test_execucao_de_outro_usuario(self):
+        e = self.gerar_pela_tela()
+        self.client.force_login(self.beto)
+        for nome in ('execucao', 'andamento'):
+            self.assertEqual(self.client.get(self.url(nome, e)).status_code, 404)
+        self.assertEqual(self.decidir(e, 'descartar').status_code, 404)
+
+    def test_botao_nas_telas_do_processo_e_do_lote(self):
+        request = RequestFactory().get('/processo/')
+        request.user = self.ana
+        modelo = Template('{% load sintese %}{% botao_sintese ambiente numero %}')
+        html = modelo.render(Context({'request': request, 'ambiente': self.ambiente.pk, 'numero': NUMERO}))
+        self.assertIn('Gerar síntese', html)
+        self.assertNotIn('Gerar síntese', modelo.render(Context({'request': request, 'ambiente': self.ambiente.pk,
+                                                                 'numero': '00000000000000000000'})))
+
+    @sintese(HABILITADO=False)
+    def test_botao_some_com_o_modulo_desligado(self):
+        request = RequestFactory().get('/processo/')
+        request.user = self.ana
+        html = Template('{% load sintese %}{% botao_sintese a n %}').render(
+            Context({'request': request, 'a': self.ambiente.pk, 'n': NUMERO}))
+        self.assertNotIn('Gerar síntese', html)
+
+    def test_versao_antiga_com_doc_id_nao_mostra_o_id(self):
+        e = self.aprovar_e_gerar()
+        v = e.versoes.get()
+        VersaoSintese.objects.create(execucao=e, numero=2, markdown=f'# Síntese\n\nDecisão [doc:{DECISAO}].\n',
+                                     origem=VersaoSintese.Origem.EDITADA, ultimo_documento=v.ultimo_documento)
+        pagina = self.client.get(self.url('execucao', e))
+        self.assertNotContains(pagina, DECISAO)
+        self.assertContains(pagina, 'evento 2.1, 0002_001_DECDESPA1</a>]')
+        self.assertContains(pagina, 'Decisão [evento 2.1, 0002_001_DECDESPA1].\n</textarea>')

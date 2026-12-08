@@ -1,0 +1,27 @@
+"""{% botao_sintese ambiente_pk numero %}: o botão "Gerar síntese" nas telas do processo e do lote.
+
+As telas do judicial e da ingestão só carregam a tag; não importam nada da síntese. Com o módulo desligado,
+ou sem o processo guardado para o usuário, não mostra nada.
+"""
+
+from django import template
+
+from sintese import fonte
+from sintese.execucao import habilitado
+from sintese.models import Sintese
+
+register = template.Library()
+
+
+@register.inclusion_tag('sintese/_botao.html', takes_context=True)
+def botao_sintese(context, ambiente_pk, numero):
+    request = context.get('request')
+    if not habilitado() or request is None or not request.user.is_authenticated:
+        return {'mostrar': False}
+    try:
+        processo_id = fonte.processo_por_numero(request.user, ambiente_pk, numero)
+    except fonte.NaoEncontrado:
+        return {'mostrar': False}
+    return {'mostrar': True, 'ambiente_pk': ambiente_pk, 'numero': numero, 'voltar_para': request.path,
+            'sintese': Sintese.objects.filter(usuario=request.user, processo_id=processo_id).first(),
+            'csrf_token': context.get('csrf_token')}

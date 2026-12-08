@@ -40,7 +40,10 @@ class Execucao(models.Model):
         VINCULANDO = 'vinculando', 'Ligando as peças'
         VINCULADA = 'vinculada', 'Peças ligadas'
         CONSOLIDANDO = 'consolidando', 'Redigindo as fases'
-        CONSOLIDADA = 'consolidada', 'Síntese redigida'
+        CONSOLIDADA = 'consolidada', 'Aguardando a sua revisão'
+        CONFIRMADA = 'confirmada', 'Confirmada'
+        REJEITADA = 'rejeitada', 'Rejeitada'
+        DESCARTADA = 'descartada', 'Descartada'
         FALHOU = 'falhou', 'Falhou'
 
     sintese = models.ForeignKey(Sintese, on_delete=models.CASCADE, related_name='execucoes', verbose_name='síntese')
@@ -152,6 +155,11 @@ class Alerta(Imutavel):
 
     def __str__(self):
         return f'Alerta #{self.pk}'
+
+    @property
+    def variante(self):
+        """Cor da etiqueta do nível (unfold/helpers/label.html)."""
+        return {self.Nivel.ERRO: 'danger', self.Nivel.AVISO: 'warning'}.get(self.nivel, 'info')
 
 
 class UnidadeAnalise(Imutavel):
@@ -514,3 +522,41 @@ class VersaoSintese(Imutavel):
 
     def __str__(self):
         return f'Versão {self.numero} da execução #{self.execucao_id}'
+
+
+class DecisaoGate(Imutavel):
+    """A decisão do dono sobre a síntese (sintese/docs/0003): confirmar, editar, rejeitar ou descartar.
+
+    Controle otimista: a decisão vale para a versão que o usuário viu (`versao_avaliada`); se outra versão
+    entrou no meio, ela é recusada. Política "sempre confirmação do dono": nada é confirmado sozinho (R10).
+    """
+
+    class Decisao(models.TextChoices):
+        CONFIRMAR = 'confirmar', 'Confirmou'
+        EDITAR = 'editar', 'Editou'
+        REJEITAR = 'rejeitar', 'Rejeitou'
+        DESCARTAR = 'descartar', 'Descartou'
+
+    execucao = models.ForeignKey(Execucao, on_delete=models.CASCADE, related_name='decisoes', verbose_name='execução')
+    decisao = models.CharField('decisão', max_length=20, choices=Decisao)
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name='+', verbose_name='usuário', help_text='Vazio: o próprio sistema.')
+    versao_avaliada = models.ForeignKey(VersaoSintese, on_delete=models.CASCADE, null=True, blank=True,
+                                        related_name='+', verbose_name='versão avaliada')
+    versao_resultante = models.ForeignKey(VersaoSintese, on_delete=models.CASCADE, null=True, blank=True,
+                                          related_name='+', verbose_name='versão resultante')
+    comentario = models.TextField('comentário', blank=True)
+    escore = models.PositiveSmallIntegerField('escore', null=True, blank=True)
+    versao_escore = models.PositiveSmallIntegerField('versão do escore', null=True, blank=True)
+    alertas = models.JSONField('alertas no momento', default=dict, blank=True, help_text='Contagem por nível.')
+    corrige = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+                                verbose_name='decisão corrigida')
+    em = models.DateTimeField('em', auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'decisão sobre a síntese'
+        verbose_name_plural = 'decisões sobre a síntese'
+        ordering = ['em', 'pk']
+
+    def __str__(self):
+        return f'Decisão #{self.pk}'

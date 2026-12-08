@@ -149,6 +149,33 @@ def processo_do_usuario(usuario, processo_id):
         raise NaoEncontrado from None
 
 
+@dataclass(frozen=True)
+class ResumoDoProcesso:
+    """O mínimo para as telas da síntese: número e onde o processo é aberto (judicial: sistemas:processo)."""
+    numero: str
+    numero_formatado: str
+    ambiente_id: int
+    sistema_id: int
+    ambiente: str  # "Sistema · Ambiente"
+
+
+def resumos(usuario, processo_ids):
+    """{processo_id: ResumoDoProcesso} dos processos do usuário."""
+    registros = Processo.objects.filter(usuario=usuario, pk__in=processo_ids).select_related('ambiente__sistema')
+    return {r.pk: ResumoDoProcesso(numero=r.numero, numero_formatado=formatar_numero_processo(r.numero),
+                                   ambiente_id=r.ambiente_id, sistema_id=r.ambiente.sistema_id,
+                                   ambiente=f'{r.ambiente.sistema.nome} · {r.ambiente.descricao}')
+            for r in registros}
+
+
+def processo_por_numero(usuario, ambiente_id, numero):
+    """O id do processo guardado do usuário no ambiente; NaoEncontrado se ele ainda não foi consultado."""
+    pk = Processo.objects.filter(usuario=usuario, ambiente_id=ambiente_id, numero=numero).values_list('pk', flat=True).first()
+    if pk is None:
+        raise NaoEncontrado
+    return pk
+
+
 def ler(usuario, processo_id):
     """Os dados do processo guardado, os movimentos e os documentos, com a ocorrência ingerida de cada um."""
     registro = processo_do_usuario(usuario, processo_id)

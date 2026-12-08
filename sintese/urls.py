@@ -6,4 +6,10 @@ app_name = 'sintese'
 
 urlpatterns = [
     path('', views.sinteses, name='sinteses'),
+    path('<int:pk>/', views.sintese, name='sintese'),
+    path('gerar/<int:ambiente_pk>/<str:numero>/', views.gerar, name='gerar'),
+    path('execucoes/<int:pk>/', views.execucao, name='execucao'),
+    path('execucoes/<int:pk>/andamento/', views.andamento, name='andamento'),
+    path('execucoes/<int:pk>/aprovar/', views.aprovar, name='aprovar'),
+    path('execucoes/<int:pk>/decidir/', views.decidir, name='decidir'),
 ]

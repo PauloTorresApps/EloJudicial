@@ -142,3 +142,14 @@ As decisões de produto pendentes (D3 a D8) estão na seção 9 do
   Escore: 100 menos 20 por erro e 5 por aviso (versão 1, gravada na execução).
 - **Autos apartados** (S8, 2026-12-07, escolha do responsável): todo processo vinculado (MNI) vira um
   alerta `autos_apartados` de informação, com o número e o código do vínculo; não pesa no escore.
+- **Confirmação do dono e telas** (S9, 2026-12-07): "Gerar síntese" (botão por template tag nas telas do
+  processo e do lote, que só carregam a tag) cria a execução, fixa os perfis e prepara na fila; PREPARADA
+  espera a aprovação da estimativa de custo (preços do catálogo, para mais, descontando as unidades já no
+  cache; tokens por etapa provisórios em `llm.py`) e mostra as decisões não ingeridas. Aprovar é a
+  transição PREPARADA → MAPEANDO, com o autor gravado. CONSOLIDADA = aguardando revisão; a decisão
+  (`DecisaoGate`: confirmar, editar, rejeitar com comentário obrigatório, descartar) vale para a versão que
+  o usuário viu (controle otimista: outra versão no meio é recusada). Editar cria nova versão e continua
+  pedindo confirmação. Estados finais: CONFIRMADA, REJEITADA, DESCARTADA. Porta única para usos futuros:
+  `execucao.sintese_confirmada(usuario, processo)`. A síntese é mostrada por um conversor próprio do
+  subconjunto de Markdown do template (sem dependência nova; escapa tudo antes), com as citações
+  "[evento N.S, arquivo]" como links para o texto extraído (ou o original) pela ingestão.

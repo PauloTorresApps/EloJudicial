@@ -10,8 +10,8 @@ from django.db import transaction
 from django.db.models import F
 
 from . import estado, fases, fonte, indice, montagem, ordem, unidades, verificacao, vigencia, vinculos
-from .models import (Alerta, DocumentoAnalisado, EstadoFase, Execucao, MapeamentoUnidade, NarrativaFase, ResiduoVinculo,
-                     TransicaoExecucao, UnidadeAnalise)
+from .models import (Alerta, DecisaoGate, DocumentoAnalisado, EstadoFase, Execucao, MapeamentoUnidade, NarrativaFase,
+                     ResiduoVinculo, Sintese, TransicaoExecucao, UnidadeAnalise, VersaoSintese)
 from .tabelas import natureza_bloqueante
 
 Estado = Execucao.Estado
@@ -105,15 +105,16 @@ def _travar(execucao_id):
 
 # --- MAP: fan-in por contador ---------------------------------------------------------------------
 
-def iniciar_mapeamento(execucao):
+def iniciar_mapeamento(execucao, autor=None):
     """PREPARADA → MAPEANDO, com o contador = número de unidades. Devolve os ids das unidades a enfileirar.
 
-    Sem unidades, conclui na hora. Chame dentro de uma transação e enfileire em on_commit.
+    Sem unidades, conclui na hora. Chame dentro de uma transação e enfileire em on_commit. `autor`: quem
+    aprovou a estimativa de custo (D5: sempre confirmação do dono).
     """
     with transaction.atomic():
         execucao = _travar(execucao.pk)
         ids = list(UnidadeAnalise.objects.filter(execucao=execucao).order_by('pk').values_list('pk', flat=True))
-        _transicionar(execucao, Estado.PREPARADA, Estado.MAPEANDO)
+        _transicionar(execucao, Estado.PREPARADA, Estado.MAPEANDO, motivo='estimativa de custo aprovada', autor=autor)
         Execucao.objects.filter(pk=execucao.pk).update(unidades_restantes=len(ids))
         if not ids:
             concluir_mapeamento(execucao)
@@ -292,3 +293,95 @@ def falhar_consolidacao(execucao_id, motivo):
         execucao = _travar(execucao_id)
         if execucao.estado == Estado.CONSOLIDANDO:
             _transicionar(execucao, Estado.CONSOLIDANDO, Estado.FALHOU, motivo=motivo)
+
+
+# --- execução pelo usuário e confirmação (S9) -----------------------------------------------------
+
+EM_ANDAMENTO = (Estado.PREPARANDO, Estado.PREPARADA, Estado.MAPEANDO, Estado.MAPEADA, Estado.VINCULANDO,
+                Estado.VINCULADA, Estado.CONSOLIDANDO)
+FINAIS = (Estado.CONFIRMADA, Estado.REJEITADA, Estado.DESCARTADA, Estado.FALHOU)
+
+
+class Conflito(Exception):
+    """Outra decisão ou versão entrou depois que a tela foi aberta (controle otimista)."""
+
+
+class DecisaoInvalida(Exception):
+    """A decisão não cabe no estado da execução ou falta um dado; a mensagem vai ao usuário."""
+
+
+def nova_execucao(usuario, processo_id):
+    """(execução, criada): a execução em andamento da síntese do processo, se houver; senão uma nova, em
+    PREPARANDO. Quem cria fixa os perfis e enfileira a preparação (sintese.tasks.gerar)."""
+    verificar_execucao_permitida()
+    fonte.processo_do_usuario(usuario, processo_id)  # NaoEncontrado se não for do usuário
+    sintese, _ = Sintese.objects.get_or_create(usuario=usuario, processo_id=processo_id)
+    with transaction.atomic():
+        Sintese.objects.select_for_update().get(pk=sintese.pk)
+        if atual := sintese.execucoes.filter(estado__in=EM_ANDAMENTO).order_by('-pk').first():
+            return atual, False
+        return Execucao.objects.create(sintese=sintese), True
+
+
+def versao_atual(execucao):
+    return execucao.versoes.order_by('-numero').first()
+
+
+def _contagem_de_alertas(execucao):
+    contagem = {}
+    for nivel in execucao.alertas.values_list('nivel', flat=True):
+        contagem[nivel] = contagem.get(nivel, 0) + 1
+    return contagem
+
+
+def decidir(execucao_id, usuario, decisao, versao_numero=None, texto='', comentario=''):
+    """Grava a decisão do dono. Confirmar, editar e rejeitar valem só para a síntese aguardando revisão e para a
+    versão que o usuário viu (Conflito se outra entrou); descartar vale para qualquer execução não encerrada.
+    Editar cria uma nova versão e a síntese continua aguardando a confirmação."""
+    Decisao = DecisaoGate.Decisao
+    with transaction.atomic():
+        execucao = _travar(execucao_id)
+        if execucao.sintese.usuario_id != usuario.pk:
+            raise DecisaoInvalida('Esta síntese não é sua.')
+        atual = versao_atual(execucao)
+        registro = dict(execucao=execucao, decisao=decisao, usuario=usuario, versao_avaliada=atual,
+                        versao_resultante=atual, escore=execucao.escore, versao_escore=execucao.versao_escore,
+                        alertas=_contagem_de_alertas(execucao), comentario=comentario.strip())
+        if decisao == Decisao.DESCARTAR:
+            if execucao.estado in FINAIS and execucao.estado != Estado.FALHOU:
+                raise DecisaoInvalida('Esta execução já está encerrada.')
+            DecisaoGate.objects.create(**registro)
+            _transicionar(execucao, execucao.estado, Estado.DESCARTADA, motivo='descartada pelo usuário', autor=usuario)
+            return None
+        if execucao.estado != Estado.CONSOLIDADA:
+            raise DecisaoInvalida('A síntese não está aguardando revisão.')
+        if atual is None or versao_numero != atual.numero:
+            raise Conflito('A síntese mudou desde que você abriu a tela (outra versão foi gravada). Confira a versão atual.')
+        if decisao == Decisao.CONFIRMAR:
+            DecisaoGate.objects.create(**registro)
+            _transicionar(execucao, Estado.CONSOLIDADA, Estado.CONFIRMADA, motivo='confirmada pelo usuário', autor=usuario)
+            return atual
+        if decisao == Decisao.REJEITAR:
+            if not registro['comentario']:
+                raise DecisaoInvalida('Diga por que a síntese foi rejeitada.')
+            DecisaoGate.objects.create(**registro)
+            _transicionar(execucao, Estado.CONSOLIDADA, Estado.REJEITADA, motivo='rejeitada pelo usuário', autor=usuario)
+            return atual
+        if decisao == Decisao.EDITAR:
+            texto = texto.replace('\r\n', '\n').strip() + '\n'
+            if not texto.strip() or texto == atual.markdown:
+                raise DecisaoInvalida('O texto não mudou.')
+            nova = VersaoSintese.objects.create(
+                execucao=execucao, numero=atual.numero + 1, markdown=texto, origem=VersaoSintese.Origem.EDITADA,
+                versao_base=atual, ultimo_documento=atual.ultimo_documento, sigilo_maximo=atual.sigilo_maximo)
+            DecisaoGate.objects.create(**{**registro, 'versao_resultante': nova})
+            return nova
+        raise DecisaoInvalida('Decisão desconhecida.')
+
+
+def sintese_confirmada(usuario, processo):
+    """Porta única para usos futuros: a versão confirmada mais recente da síntese do processo, ou None."""
+    decisao = (DecisaoGate.objects.filter(execucao__sintese__usuario=usuario, execucao__sintese__processo=processo,
+                                          execucao__estado=Estado.CONFIRMADA, decisao=DecisaoGate.Decisao.CONFIRMAR)
+               .select_related('versao_resultante').order_by('-em', '-pk').first())
+    return decisao.versao_resultante if decisao else None

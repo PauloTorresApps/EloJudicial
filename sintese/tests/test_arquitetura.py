@@ -20,6 +20,9 @@ MODULOS_COM_LLM = {
     'sintese.llm', 'sintese.mapeamento', 'sintese.residuo', 'sintese.consolidacao', 'sintese.tasks',
     # Não é etapa do pipeline nem chama o modelo: só cria os perfis (llm.criar_perfis).
     'sintese.management.commands.criar_perfis_sintese',
+    # As telas não chamam o modelo: só leem a estimativa e o gasto (llm.estimar_execucao, llm.gasto_da_execucao)
+    # e enfileiram pelas tarefas.
+    'sintese.views',
 }
 LEITURA_DO_SISTEMA = {'judicial', 'ingestao'}
 SO_FONTE = {'sintese.fonte'}

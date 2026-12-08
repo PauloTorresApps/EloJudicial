@@ -1,0 +1,40 @@
+{% extends "layouts/app.html" %}
+{% block titulo %}Sínteses · Processo {{ processo.numero_formatado }}{% endblock %}
+{% block trilha %}
+    {% url 'sintese:sinteses' as url_sinteses %}{% include "layouts/_trilha_item.html" with rotulo="Sínteses" url=url_sinteses %}
+    {% include "layouts/_trilha_item.html" with rotulo="Processo "|add:processo.numero_formatado %}
+{% endblock %}
+{% block content %}
+    <div class="mb-6">
+        <h1 class="font-semibold text-2xl text-important tracking-tight">Sínteses · Processo {{ processo.numero_formatado }}</h1>
+        <p class="mt-1 text-subtle">{{ processo.ambiente }} · cada execução guarda os modelos e a configuração usados.</p>
+    </div>
+    <section class="bg-white border border-base-200 overflow-hidden rounded-default shadow-xs dark:bg-base-900 dark:border-base-800">
+        <div class="overflow-x-auto">
+            <table class="border-separate border-spacing-none w-full">
+                <thead class="text-important">
+                    <tr class="bg-base-50 dark:bg-base-900">
+                        <th class="border-b border-base-200 font-semibold px-4 py-2 text-left dark:border-base-800">Execução</th>
+                        <th class="border-b border-base-200 font-semibold px-3 py-2 text-left dark:border-base-800">Situação</th>
+                        <th class="border-b border-base-200 font-semibold px-3 py-2 text-left dark:border-base-800">Retrato</th>
+                        <th class="border-b border-base-200 font-semibold px-3 py-2 text-left dark:border-base-800">Modelo(s)</th>
+                        <th class="border-b border-base-200 font-semibold px-3 py-2 text-right dark:border-base-800">Escore</th>
+                        <th class="border-b border-base-200 font-semibold px-4 py-2 text-right dark:border-base-800">Custo</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for i in execucoes %}
+                        <tr>
+                            <td class="border-b border-base-200 px-4 py-2 dark:border-base-800"><a href="{% url 'sintese:execucao' i.execucao.pk %}" class="text-primary-600 hover:text-primary-700 dark:text-primary-500">#{{ i.execucao.pk }}</a> <span class="text-subtle text-xs">{{ i.execucao.criada_em|date:"d/m/Y H:i" }}</span></td>
+                            <td class="border-b border-base-200 px-3 py-2 dark:border-base-800">{{ i.execucao.get_estado_display }}</td>
+                            <td class="border-b border-base-200 px-3 py-2 text-subtle text-xs dark:border-base-800">{{ i.documentos }} documento{{ i.documentos|pluralize }} · {{ i.fases }} fase{{ i.fases|pluralize }} · {{ i.versoes }} versão{{ i.versoes|pluralize:"ões" }}</td>
+                            <td class="border-b border-base-200 px-3 py-2 text-xs dark:border-base-800">{{ i.modelos|join:", "|default:"—" }}</td>
+                            <td class="border-b border-base-200 px-3 py-2 text-right tabular-nums dark:border-base-800">{{ i.execucao.escore|default_if_none:"—" }}</td>
+                            <td class="border-b border-base-200 px-4 py-2 text-right tabular-nums dark:border-base-800">US$ {{ i.custo|floatformat:4 }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+{% endblock %}

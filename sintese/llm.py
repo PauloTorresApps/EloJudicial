@@ -22,6 +22,7 @@ from openrouter.models import Geracao, Modelo, Perfil
 from . import esquemas, fonte
 from .comum import estimar_tokens
 from .minimizacao import minimizar
+from .models import Extracao
 
 logger = logging.getLogger(__name__)
 
@@ -199,6 +200,56 @@ def estimar_custo(retrato, tokens_entrada):
     preco_entrada = (modelo.preco_entrada if modelo else None) or Decimal(0)
     preco_saida = (modelo.preco_saida if modelo else None) or Decimal(0)
     return preco_entrada * tokens_entrada + preco_saida * saida
+
+
+# Provisório (calibrar com Geracao.tokens_entrada): o que vai ao modelo, além do índice, por etapa.
+TOKENS_POR_PECA_NO_CONTEXTO = 1_500  # extração de uma peça na consolidação e na narrativa
+TOKENS_DO_RESIDUO = 4_000  # começo da peça e candidatos, na camada 4 da vinculação
+TOKENS_FIXOS_DA_FASE = 2_000  # estado anterior, delta e cabeçalhos
+
+
+@dataclass
+class Estimativa:
+    mapear: Decimal
+    vincular: Decimal
+    consolidar: Decimal
+    unidades: int  # unidades que vão ao modelo
+    no_cache: int  # unidades já analisadas antes (custo zero)
+    fases: int
+
+    @property
+    def total(self):
+        return self.mapear + self.vincular + self.consolidar
+
+
+def estimar_execucao(execucao):
+    """Estimativa para mais do custo da execução preparada, pelos preços do catálogo (D5: mostrada sempre).
+
+    MAP: cada unidade não formal que não está no cache. Vinculação: como se toda peça analisada fosse à
+    camada 4. Consolidação e narrativa: duas chamadas por fase com peça analisada.
+    """
+    retratos = execucao.perfis or {}
+    indice = estimar_tokens(execucao.indice)
+    unidades = list(execucao.unidades.filter(formal=False).select_related('documento'))
+    usuario = execucao.sintese.usuario
+    hash_mapear = hash_do_retrato(retratos['mapear']) if 'mapear' in retratos else ''
+    em_cache = set(Extracao.objects.filter(usuario=usuario, retrato_hash=hash_mapear,
+                                           versao_esquema=esquemas.VERSAO_EXTRACAO_PECA,
+                                           unidade_sha256__in=[u.sha256 for u in unidades])
+                   .values_list('unidade_sha256', flat=True))
+    a_mapear = [u for u in unidades if u.sha256 not in em_cache]
+    mapear = sum((estimar_custo(retratos['mapear'], indice + u.tokens) for u in a_mapear), Decimal(0))
+    pecas = {u.documento_id for u in unidades}
+    vincular = estimar_custo(retratos['vincular'], indice + TOKENS_DO_RESIDUO) * len(pecas) if pecas else Decimal(0)
+    documentos = {d.pk: d.evento for d in execucao.documentos.filter(pk__in=pecas)}
+    fases = [f for f in execucao.fases.all() if any(f.contem(ev) for ev in documentos.values())]
+    consolidar = Decimal(0)
+    for f in fases:
+        n = sum(1 for ev in documentos.values() if f.contem(ev))
+        tokens = indice + TOKENS_FIXOS_DA_FASE + TOKENS_POR_PECA_NO_CONTEXTO * n
+        consolidar += estimar_custo(retratos['consolidar'], tokens) + estimar_custo(retratos['narrar'], tokens)
+    return Estimativa(mapear=mapear, vincular=vincular, consolidar=consolidar, unidades=len(a_mapear),
+                      no_cache=len(unidades) - len(a_mapear), fases=len(fases))
 
 
 def verificar_orcamento(execucao, estimativa):

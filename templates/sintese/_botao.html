@@ -1,0 +1,10 @@
+{# Botão "Gerar síntese" nas telas do processo e do lote (sintese/templatetags/sintese.py). #}
+{% if mostrar %}
+{% load unfold %}
+<form method="post" action="{% url 'sintese:gerar' ambiente_pk numero %}" class="flex gap-3">
+    {% csrf_token %}
+    <input type="hidden" name="voltar_para" value="{{ voltar_para }}">
+    {% component "unfold/components/button.html" with submit=1 variant="default" icon="summarize" title="Síntese cronológica do processo a partir dos documentos ingeridos, com o auxílio de um modelo de IA" %}Gerar síntese{% endcomponent %}
+    {% if sintese %}{% url 'sintese:sintese' sintese.pk as url_sintese %}{% component "unfold/components/button.html" with href=url_sintese variant="default" icon="history" %}Sínteses deste processo{% endcomponent %}{% endif %}
+</form>
+{% endif %}

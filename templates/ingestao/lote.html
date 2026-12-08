@@ -1,5 +1,5 @@
 {% extends "layouts/app.html" %}
-{% load unfold %}
+{% load unfold sintese %}
 {% block titulo %}Análise #{{ lote.pk }} · Processo {{ lote.numero_formatado }}{% endblock %}
 {% block trilha %}
     {% url 'ingestao:lotes' as url_lotes %}{% include "layouts/_trilha_item.html" with rotulo="Análises" url=url_lotes %}
@@ -27,6 +27,7 @@
                     {% include "judicial/sistemas/_modal_senha.html" with voltar_para=request.path login_inicial=credencial.login|default:lote.login %}
                 {% endif %}
             {% endif %}
+            {% botao_sintese lote.ambiente_id lote.numero_processo %}
             {% url 'sistemas:processo' sistema.pk lote.ambiente_id lote.numero_processo as url_processo %}
             {% component "unfold/components/button.html" with href=url_processo variant="default" icon="gavel" %}Abrir processo{% endcomponent %}
         </div>

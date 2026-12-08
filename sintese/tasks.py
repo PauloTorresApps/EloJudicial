@@ -20,9 +20,42 @@ logger = logging.getLogger(__name__)
 Situacao = MapeamentoUnidade.Situacao
 
 
-def iniciar_mapeamento(execucao):
+def gerar(usuario, processo_id):
+    """(execução, criada). Nova execução: fixa os perfis (llm.ConfiguracaoInvalida se faltar algum) e enfileira
+    a preparação; a geração só segue depois que o dono aprovar a estimativa de custo (aprovar)."""
+    with transaction.atomic():
+        execucao, criada = fluxo.nova_execucao(usuario, processo_id)
+        if criada:
+            llm.fixar_perfis(execucao)
+            transaction.on_commit(lambda: preparar_execucao.delay(execucao.pk))
+    return execucao, criada
+
+
+@shared_task(name='sintese.preparar_execucao', soft_time_limit=10 * 60, time_limit=11 * 60)
+def preparar_execucao(execucao_id):
+    """Retrato, fases, índice e unidades (sem LLM); a execução fica PREPARADA, esperando a aprovação do custo."""
+    execucao = Execucao.objects.select_related('sintese').filter(pk=execucao_id, estado=Execucao.Estado.PREPARANDO).first()
+    if execucao is None:
+        return
+    try:
+        fluxo.preparar(execucao)
+    except Exception:
+        logger.exception('execucao=%s: erro na preparação', execucao_id)
+        with transaction.atomic():
+            e = fluxo._travar(execucao_id)
+            if e.estado == Execucao.Estado.PREPARANDO:
+                fluxo._transicionar(e, e.estado, Execucao.Estado.FALHOU, motivo='Erro interno na preparação.')
+
+
+def aprovar(execucao, usuario):
+    """O dono aprovou a estimativa: PREPARADA → MAPEANDO e o MAP na fila."""
+    with transaction.atomic():
+        return iniciar_mapeamento(execucao, autor=usuario)
+
+
+def iniciar_mapeamento(execucao, autor=None):
     """Põe a execução preparada em MAPEANDO e enfileira uma tarefa por unidade, depois do commit."""
-    ids = fluxo.iniciar_mapeamento(execucao)
+    ids = fluxo.iniciar_mapeamento(execucao, autor=autor)
     transaction.on_commit(lambda: [mapear_unidade.delay(i) for i in ids])
     _seguir_se_mapeada(execucao.pk)
     return ids
