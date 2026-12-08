@@ -1,11 +1,14 @@
 """Montagem da síntese por template (planos/sintese.md, S7), sem LLM (regra R1).
 
-A situação atual sai só do estado ao fim da última fase (EstadoFase); o histórico, das narrativas. As
-citações ficam como [doc:<id_documento>]: a tela (S9) as troca pelo número oficial do evento.
+A situação atual sai só do estado ao fim da última fase (EstadoFase); o histórico, das narrativas.
+O texto para o usuário nunca traz o id_documento (pedido do responsável em 2026-12-07): cada citação
+[doc:<id>] dos registros internos vira o evento e o nome do arquivo, como a ingestão o grava
+("[evento 8.1, 0008_001_DECDESPA1]"). Os ids ficam só no estado e nas narrativas, para a verificação (S8).
 """
 
 from django.template.loader import render_to_string
 
+from .estado import CITACAO
 from .models import DocumentoAnalisado, EstadoFase, NarrativaFase, StatusDecisao, VersaoSintese
 from .tabelas import tpu_fases
 
@@ -40,6 +43,34 @@ def _decisoes(execucao, estado_final):
             if i in por_id]
 
 
+def nome_do_arquivo(documento):
+    """O nome do arquivo como a ingestão o grava, sem extensão: evento_sequência_rótulo (0008_001_DECDESPA1)."""
+    rotulo = documento.rotulo or documento.descricao or 'documento'
+    if documento.evento and documento.sequencia:
+        return f'{documento.evento:04d}_{documento.sequencia:03d}_{rotulo}'
+    return rotulo
+
+
+def citacao(documento):
+    return f'[evento {documento.numero_exibido}, {nome_do_arquivo(documento)}]'
+
+
+def legivel(texto, documentos):
+    """Troca cada [doc:<id>] pelo evento e o nome do arquivo; id desconhecido vira 'documento não identificado'."""
+    por_id = {d.id_documento: d for d in documentos}
+    return CITACAO.sub(lambda m: citacao(por_id[m.group(1)]) if m.group(1) in por_id
+                       else '[documento não identificado]', texto)
+
+
+def sem_ids(texto, documentos):
+    """Como `legivel`, e também os ids soltos (em mensagens de erro de validação, que podem chegar ao usuário)."""
+    texto = legivel(texto, documentos)
+    for d in sorted(documentos, key=lambda d: -len(d.id_documento)):
+        if d.id_documento in texto:
+            texto = texto.replace(f'doc:{d.id_documento}', d.id_documento).replace(d.id_documento, citacao(d))
+    return texto
+
+
 def markdown(execucao, dados_basicos):
     fases = list(execucao.fases.order_by('ordem'))
     estados = {e.fase_id: e for e in EstadoFase.objects.filter(execucao=execucao)}
@@ -60,7 +91,7 @@ def markdown(execucao, dados_basicos):
                    + (f', eventos {f.evento_inicial} a {f.evento_final}' if f.evento_inicial else '')} for f in fases],
         'alertas': list(execucao.alertas.exclude(nivel='info')),
     }
-    return render_to_string('sintese/sintese.md', contexto).strip() + '\n'
+    return legivel(render_to_string('sintese/sintese.md', contexto), documentos).strip() + '\n'
 
 
 def gerar_versao(execucao, dados_basicos):

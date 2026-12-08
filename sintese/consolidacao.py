@@ -16,6 +16,7 @@ import logging
 from dataclasses import asdict, dataclass
 
 from . import esquemas, estado, llm
+from .montagem import sem_ids
 from .comum import identificador
 from .esquemas import DeltaFase, NarrativaDaFase
 from .models import EstadoFase, NarrativaFase
@@ -180,7 +181,7 @@ def consolidar_fase(execucao, fase, anterior):
     except llm.ErroTransitorio:
         raise
     except llm.ErroLLM as exc:
-        raise ConsolidacaoFalhou(f'Fase {fase.ordem} ({nome_da_fase(fase)}): {exc}') from None
+        raise ConsolidacaoFalhou(sem_ids(f'Fase {fase.ordem} ({nome_da_fase(fase)}): {exc}', contexto.pecas.documentos)) from None
     novo = estado.aplicar(anterior, delta, fase.ordem)
     novo['decisoes'] = contexto.decisoes
     resultado = ResultadoFase(EstadoFase.Situacao.CONSOLIDADA, asdict(delta), novo, '', NarrativaFase.Origem.LLM,
@@ -193,5 +194,5 @@ def consolidar_fase(execucao, fase, anterior):
         logger.info('execucao=%s fase=%s: narrativa automática (%s)', execucao.pk, fase.ordem, type(exc).__name__)
         resultado.narrativa = narrativa_automatica(contexto)
         resultado.origem_narrativa = NarrativaFase.Origem.AUTOMATICA
-        resultado.alerta = str(exc)
+        resultado.alerta = sem_ids(str(exc), contexto.pecas.documentos)
     return resultado

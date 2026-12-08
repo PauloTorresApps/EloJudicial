@@ -55,8 +55,10 @@ class Fluxo(BaseConsolidacao):
         self.assertEqual((n.origem, n.texto), (NarrativaFase.Origem.LLM, f'O juízo deferiu a liberdade [doc:{DECISAO}].'))
         texto = VersaoSintese.objects.get(execucao=e).markdown
         self.assertIn('## Situação atual', texto)
-        self.assertIn(f'- **deferido**: Liberdade provisória (defesa) [doc:{DECISAO}]', texto)
-        self.assertIn(f'- Evento 2.1 (decisão/despacho): **vigente** [doc:{DECISAO}]', texto)
+        self.assertIn('- **deferido**: Liberdade provisória (defesa) [evento 2.1, 0002_001_DECDESPA1]', texto)
+        self.assertIn('- Evento 2.1 (decisão/despacho): **vigente** [evento 2.1, 0002_001_DECDESPA1]', texto)
+        self.assertIn('O juízo deferiu a liberdade [evento 2.1, 0002_001_DECDESPA1].', texto)
+        self.assertNotIn(DECISAO, texto)  # o texto para o usuário nunca traz o id do documento
         self.assertIn('### 1. Postulação, eventos 1 a 2', texto)
         # o que foi ao modelo: o estado anterior e o que o MAP extraiu, não o texto da peça
         consolidar = [m['content'] for m in self.corpo(simulado, 2)['messages']]
@@ -70,7 +72,7 @@ class Fluxo(BaseConsolidacao):
         simulado.assert_not_called()
         self.assertEqual(e.estado, Estado.CONSOLIDADA)
         self.assertEqual(EstadoFase.objects.get(execucao=e).situacao, EstadoFase.Situacao.SEM_PECAS)
-        self.assertIn(f'- Evento 1.1: PETIÇÃO INICIAL [doc:{INICIAL}]', VersaoSintese.objects.get(execucao=e).markdown)
+        self.assertIn('- Evento 1.1: PETIÇÃO INICIAL [evento 1.1, 0001_001_INIC1]', VersaoSintese.objects.get(execucao=e).markdown)
 
     def test_delta_invalido_pede_de_novo(self):
         e, simulado = self.uma_fase(delta([item(situacao='vigente', documentos=('inexistente',))]),
@@ -84,6 +86,12 @@ class Fluxo(BaseConsolidacao):
         e, _ = self.uma_fase(*[resposta('não é JSON')] * 3)
         self.assertEqual(e.estado, Estado.FALHOU)
         self.assertIn('Fase 1', e.transicoes.get(para=Estado.FALHOU).motivo)
+
+    def test_motivo_da_falha_sem_id_de_documento(self):
+        e, _ = self.uma_fase(*[delta([item(documentos=('d99',)), item(chave='outro', documentos=(INICIAL, DECISAO))])] * 3)
+        motivo = e.transicoes.get(para=Estado.FALHOU).motivo
+        self.assertNotIn(DECISAO, motivo)
+        self.assertNotIn(INICIAL, motivo)
 
     def test_narrativa_sem_citacao_vira_texto_automatico_com_alerta(self):
         e, _ = self.uma_fase(delta([item()]), *[narrativa('O juízo decidiu.')] * 3)
@@ -148,6 +156,18 @@ class Aplicacao(SimpleTestCase):
         self.assertIn('"nao-existe" não existe', erros)
         self.assertIn('cumprida não vale para pedido', erros)
         self.assertIn('a não é peça desta fase', erros)
+
+    def test_citacao_desconhecida(self):
+        from sintese.montagem import legivel
+        self.assertEqual(legivel('Fez [doc:x].', []), 'Fez [documento não identificado].')
+
+    def test_ids_soltos_em_mensagens(self):
+        from types import SimpleNamespace
+        from sintese.montagem import sem_ids
+        d = SimpleNamespace(id_documento='123', evento=8, sequencia=1, rotulo='DECDESPA1', descricao='', numero_exibido='8.1')
+        self.assertEqual(sem_ids('documentos: doc:123 e 123 e [doc:123]', [d]),
+                         'documentos: [evento 8.1, 0008_001_DECDESPA1] e [evento 8.1, 0008_001_DECDESPA1] '
+                         'e [evento 8.1, 0008_001_DECDESPA1]')
 
     def test_citacoes(self):
         self.assertEqual(estado.citacoes('Fez [doc:1] e [doc:2], de novo [doc:1].'), ['1', '2'])

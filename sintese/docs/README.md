@@ -123,3 +123,8 @@ As decisões de produto pendentes (D3 a D8) estão na seção 9 do
     `[doc:<id>]` (a tela da S9 as troca pelo número do evento);
   - sem cache da consolidação entre execuções; sem limite de tamanho do contexto de uma fase (uma fase
     com centenas de peças pode passar do contexto do modelo: medir antes de dividir).
+- **Citação para o usuário** (2026-12-07, pedido do responsável): o texto que o usuário lê nunca traz o
+  `id_documento`. A síntese montada cita "[evento 8.1, 0008_001_DECDESPA1]": o evento e o nome do arquivo
+  como a ingestão o grava (`ArquivoIngerido.nome_ordenado`), também para documentos não ingeridos. Os
+  motivos de falha e os alertas passam pela mesma troca (`montagem.sem_ids`). O `[doc:<id>]` continua só
+  nos registros internos e nas mensagens ao modelo (identidade, [0005](0005-identidade-e-numero-do-evento.md)).
