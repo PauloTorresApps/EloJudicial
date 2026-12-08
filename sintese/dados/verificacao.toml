@@ -19,5 +19,8 @@ indeferido = ["deferido", "procedente", "provido", "homologado"]
 
 # Escore da execução: 100 menos o peso de cada alerta pelo nível, nunca abaixo de 0.
 [escore]
-versao = 1
+# Versão 2 (2026-12-07): regras que medem a completude da entrada, e não a qualidade da síntese, não pesam (o
+# usuário já as vê na estimativa, antes de aprovar). Na execução 205/206, 15 despachos não ingeridos zeravam o escore.
+versao = 2
 pesos = { erro = 20, aviso = 5, info = 0 }
+regras_sem_peso = ["decisao_nao_ingerida"]

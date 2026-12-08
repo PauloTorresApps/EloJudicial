@@ -86,17 +86,25 @@ class Verificador:
                             f'Fase {fase.ordem}: o pedido "{item["descricao"][:120]}" aparece como '
                             f'{entrada["situacao"].replace("_", " ")} citando só '
                             + ', '.join(self.nome(d) for d in docs) + ', que não é ato do juízo.')
+            if item['categoria'] != 'pedido':
+                continue
+            # Só é contradição se nenhuma decisão citada sustenta a situação: o item pode citar a que deferiu e
+            # uma posterior que decidiu outra coisa (no 193, a progressão deferida no evento 89.1 e a regressão do
+            # 127.1, que indeferiu a justificativa da falta grave).
+            com_resultado = {}
             for d in docs:
                 documento = self.por_id.get(d)
-                if documento is None or not self.do_juizo(d):
+                if documento is None or not self.do_juizo(d) or len(situacoes_por_decisao.get((fase.ordem, d), ())) > 1:
                     continue
-                resultado = self.pecas.resultado(documento)
-                mista = len(situacoes_por_decisao.get((fase.ordem, d), ())) > 1
-                if item['categoria'] == 'pedido' and not mista and resultado in contradicoes.get(entrada['situacao'], []):
-                    self.alerta('contradicao_resultado', Nivel.AVISO, [d],
-                                f'Fase {fase.ordem}: o pedido "{item["descricao"][:120]}" aparece como '
-                                f'{entrada["situacao"].replace("_", " ")}, mas a análise de {self.nome(d)} '
-                                f'registra o resultado {resultado.replace("_", " ")}.')
+                if resultado := self.pecas.resultado(documento):
+                    com_resultado[d] = resultado
+            contrarias = {d: r for d, r in com_resultado.items() if r in contradicoes.get(entrada['situacao'], [])}
+            if contrarias and len(contrarias) == len(com_resultado):
+                self.alerta('contradicao_resultado', Nivel.AVISO, list(contrarias),
+                            f'Fase {fase.ordem}: o pedido "{item["descricao"][:120]}" aparece como '
+                            f'{entrada["situacao"].replace("_", " ")}, mas '
+                            + '; '.join(f'a análise de {self.nome(d)} registra o resultado {r.replace("_", " ")}'
+                                        for d, r in contrarias.items()) + '.')
 
     def omissao_ato_decisorio(self):
         decisorios = set(vigencia()['decisorios'])
@@ -165,9 +173,12 @@ class Verificador:
 
 
 def escore(alertas):
-    """(escore, versão): 100 menos o peso de cada alerta pelo nível (sintese/dados/verificacao.toml)."""
+    """(escore, versão): 100 menos o peso de cada alerta pelo nível, fora as regras sem peso
+    (sintese/dados/verificacao.toml)."""
     regra = verificacao()['escore']
-    return max(0, 100 - sum(regra['pesos'].get(a.nivel, 0) for a in alertas)), regra['versao']
+    sem_peso = set(regra.get('regras_sem_peso', []))
+    perda = sum(regra['pesos'].get(a.nivel, 0) for a in alertas if getattr(a, 'regra', None) not in sem_peso)
+    return max(0, 100 - perda), regra['versao']
 
 
 def verificar(execucao):

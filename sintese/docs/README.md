@@ -158,3 +158,8 @@ As decisões de produto pendentes (D3 a D8) estão na seção 9 do
   (`mapeamento.Paginas.confere`, também usada pelo resíduo) aceita o trecho na página indicada ou atravessando
   a virada dela, desconsiderando a numeração impressa; o trecho precisa tocar a página indicada. Antes, duas
   sentenças falharam três vezes cada por isso e derrubaram a execução.
+- **Escore v2 e contradição** (2026-12-07, execução 206): `decisao_nao_ingerida` não pesa no escore (mede a
+  entrada, já mostrada na estimativa; 15 despachos não ingeridos zeravam o escore). `contradicao_resultado` só
+  quando todas as decisões citadas com resultado contrariam a situação do pedido: o item pode citar a decisão
+  que deferiu e uma posterior que decidiu outra coisa (progressão deferida no evento 89.1; regressão no 127.1,
+  que indeferiu a justificativa da falta grave). A seco na 206: escore de 0 para 75.
