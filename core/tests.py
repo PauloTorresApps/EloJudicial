@@ -1,5 +1,5 @@
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 
@@ -402,3 +402,40 @@ class TrilhaDeNavegacaoTests(TestCase):
     def test_paginas_publicas_nao_tem_trilha(self):
         self.client.logout()
         self.assertNotContains(self.client.get(reverse('login')), 'Trilha de navegação')
+
+
+class RegistroDeLoginsRecusadosTests(TestCase):
+    """core/docs/0002: recusa registrada sem a senha; pico de recusas vira alerta por e-mail."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        get_user_model().objects.create_user('paula', email='paula@exemplo.com', password='senha-forte-123')
+
+    def entrar(self, senha, ip='203.0.113.9'):
+        return self.client.post(reverse('login'), {'username': 'paula', 'password': senha}, HTTP_X_REAL_IP=ip)
+
+    def test_recusa_registra_usuario_e_ip_sem_a_senha(self):
+        with self.assertLogs('core.seguranca', 'WARNING') as logs:
+            self.entrar('senha-errada-777')
+        self.assertEqual(len(logs.output), 1)
+        self.assertIn("usuario='paula'", logs.output[0])
+        self.assertIn('ip=203.0.113.9', logs.output[0])
+        self.assertNotIn('senha-errada-777', logs.output[0])
+
+    def test_login_certo_nao_registra(self):
+        with self.assertNoLogs('core.seguranca'):
+            self.assertRedirects(self.entrar('senha-forte-123'), reverse('inicio'), fetch_redirect_response=False)
+
+    @override_settings(ADMINS=[('Adm', 'adm@exemplo.com')])
+    def test_pico_de_recusas_avisa_os_admins_uma_vez(self):
+        from unittest import mock
+        from django.core import mail
+        from core import seguranca
+        # Sem assertLogs: ele troca os handlers do logger, e o e-mail aos ADMINS não sairia.
+        with mock.patch.object(seguranca, 'LIMITE', 3):
+            for _ in range(5):
+                self.entrar('errada')
+        self.assertEqual(len(mail.outbox), 1)  # um alerta só, na 3ª recusa
+        self.assertEqual(mail.outbox[0].to, ['adm@exemplo.com'])
+        self.assertIn('3 logins recusados', mail.outbox[0].subject)

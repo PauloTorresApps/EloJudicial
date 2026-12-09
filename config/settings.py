@@ -313,17 +313,27 @@ SINTESE = {
     },
 }
 
-# Logs: mensagens da integração (judicial) no console do container.
+# Logs: mensagens da integração (judicial) no console do container. Segurança (core/docs/0002): logins
+# recusados no console; o pico de recusas, os erros 500 e as requisições suspeitas (django.security, ex.:
+# CSRF) também por e-mail aos ADMINS.
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
     'formatters': {'simples': {'format': '{asctime} {levelname} {name}: {message}', 'style': '{'}},
-    'handlers': {'console': {'class': 'logging.StreamHandler', 'formatter': 'simples'}},
+    'handlers': {
+        'console': {'class': 'logging.StreamHandler', 'formatter': 'simples'},
+        'email_admins': {'class': 'django.utils.log.AdminEmailHandler', 'level': 'ERROR'},
+    },
     'loggers': {
-        nome: {'handlers': ['console'], 'level': os.environ.get('ELOJUDICIAL_LOG_NIVEL', 'INFO')}
-        for nome in ('judicial', 'ingestao', 'openrouter', 'sintese')
+        **{nome: {'handlers': ['console'], 'level': os.environ.get('ELOJUDICIAL_LOG_NIVEL', 'INFO')}
+           for nome in ('judicial', 'ingestao', 'openrouter', 'sintese')},
+        'core.seguranca': {'handlers': ['console', 'email_admins'], 'level': 'WARNING'},
+        'django.security': {'handlers': ['console', 'email_admins'], 'level': 'WARNING'},
+        'django.request': {'handlers': ['console', 'email_admins'], 'level': 'ERROR'},
     },
 }
+# Quem recebe os alertas por e-mail: ELOJUDICIAL_ADMINS=email1,email2 (vazio: só o console).
+ADMINS = [('Administração', e.strip()) for e in os.environ.get('ELOJUDICIAL_ADMINS', '').split(',') if e.strip()]
 
 # E-mail
 # Sem EMAIL_HOST definido, os e-mails são exibidos no console (útil fora do Docker).
