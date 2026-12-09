@@ -20,4 +20,5 @@ nem reescrita. Se mudar, uma nova decisão a substitui.
 | [0010](0010-chave-do-processo-no-download-dos-documentos.md) | Chave do processo também no download dos documentos (lembrada na sessão) | Aceita | 2026-12-08 |
 | [0011](0011-chave-do-processo-fora-do-endereco.md) | Chave do processo no corpo do POST, nunca no endereço (registros de acesso) | Aceita | 2026-12-08 |
 | [0012](0012-sincronizacao-dos-avisos-com-o-tribunal.md) | Avisos guardados espelham a consulta ao tribunal (atualiza, retira os que não vieram, `todosPrazos` sempre ligado) | Aceita | 2026-12-09 |
-| [0013](0013-painel-espelha-as-caixinhas-do-eproc.md) | Painel com as petições à parte (cartões das caixinhas do eproc) e indicadores por processo | Aceita | 2026-12-09 |
+| [0013](0013-painel-espelha-as-caixinhas-do-eproc.md) | Painel com as petições à parte (cartões das caixinhas do eproc) e indicadores por processo | Aceita (destaques e indicadores substituídos pela 0014) | 2026-12-09 |
+| [0014](0014-painel-em-fila-de-trabalho.md) | Painel em "Precisa da sua atenção", audiências de hoje e Fila de trabalho por etapa, com as listas recolhidas | Aceita | 2026-12-09 |

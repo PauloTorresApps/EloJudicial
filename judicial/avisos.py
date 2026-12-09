@@ -485,25 +485,26 @@ class DefinicaoDeSecao:
     titulo: str
     descricao: str = ''
     sempre: bool = False  # aparece no Painel mesmo sem avisos
-    indicador: str = ''  # rótulo do indicador no resumo do Painel; vazio: a seção não tem indicador
-    icone: str = ''  # do indicador
+    etapa: str = ''  # rótulo curto, na aba da Fila de trabalho do Painel
     agrupar: object = agrupar_por_tipo  # avisos da seção → grupos (cartões)
 
 
+# Na ordem do trabalho (Fila de trabalho do Painel, docs/0014): ciência → prazo → petição → audiência.
 SECOES = (
-    DefinicaoDeSecao(ABERTAS, 'Intimações com prazo aberto', 'Prazo já em curso.', sempre=True,
-                     indicador='Prazo aberto', icone='hourglass_top'),
-    DefinicaoDeSecao(AGUARDANDO_ABERTURA, 'Aguardando abertura', 'Ainda sem ciência: o prazo não começou.', sempre=True,
-                     indicador='Aguardando abertura', icone='mark_email_unread'),
+    DefinicaoDeSecao(AGUARDANDO_ABERTURA, 'Aguardando abertura',
+                     'Ainda sem ciência: o prazo só começa quando você confirmar.', sempre=True,
+                     etapa='Aguardando abertura'),
+    DefinicaoDeSecao(ABERTAS, 'Intimações com prazo aberto', 'Prazo já em curso — priorize pela data de vencimento.',
+                     sempre=True, etapa='Prazo aberto'),
     # Comunicações com tipo de petição (outroParametro tipoPeticao): relatório final da polícia, pedidos de dilação
     # etc. No eproc ficam em caixinhas próprias, separadas das citações/intimações.
     DefinicaoDeSecao(PETICOES, 'Petições pendentes',
                      'Relatórios finais, pedidos de dilação e de apreciação, como no eproc.',
-                     indicador='Petições', icone='description', agrupar=agrupar_peticoes),
-    # Sem indicador no resumo: o destaque é o das audiências de hoje (resumir_audiencias).
-    DefinicaoDeSecao(AGUARDANDO_AUDIENCIA, 'Aguardando audiência'),
+                     etapa='Petições pendentes', agrupar=agrupar_peticoes),
+    DefinicaoDeSecao(AGUARDANDO_AUDIENCIA, 'Aguardando audiência', 'Intimações vinculadas a audiências já designadas.',
+                     etapa='Aguardando audiência'),
     # Sem situação nem audiência (ex.: MNI 2.2.2).
-    DefinicaoDeSecao(OUTROS, 'Outros avisos', indicador='Outros avisos', icone='inbox'),
+    DefinicaoDeSecao(OUTROS, 'Outros avisos', 'Sem situação informada pelo tribunal.', etapa='Outros avisos'),
 )
 
 
@@ -526,8 +527,13 @@ class SecaoDeAvisos:
     grupos: list[GrupoDeAvisos]
     total_avisos: int
     total_processos: int
-    indicador: str = ''  # rótulo do indicador no resumo do Painel (DefinicaoDeSecao.indicador)
-    icone: str = ''
+    etapa: str = ''  # rótulo da aba na Fila de trabalho (DefinicaoDeSecao.etapa)
+
+    @property
+    def processos_nos_grupos(self):
+        """Escala da barra de participação de cada tipo: a soma das linhas da tabela da etapa (um processo com
+        avisos de tipos diferentes conta em cada linha)."""
+        return sum(len(g.processos) for g in self.grupos)
 
 
 PRAZO_PROXIMO_DIAS = 5  # o Painel destaca os prazos finais de hoje até estes dias à frente
@@ -573,41 +579,47 @@ def secao_do_aviso(aviso):
     return PETICOES if aviso.tipo_peticao else situacao_de_abertura(aviso)
 
 
-HORARIOS_NO_DESTAQUE = 4  # horários de hoje escritos no destaque do Painel; os demais viram "e mais N"
+AUDIENCIAS_VISIVEIS = 4  # audiências de hoje listadas no Painel antes do "Ver todas"
+
+
+@dataclass
+class Audiencia:
+    horario: object  # datetime local
+    aviso: object  # um dos avisos da audiência (número do processo, descrição e situação)
 
 
 @dataclass
 class ResumoDeAudiencias:
-    """Para o Painel: os horários (locais) das audiências de hoje, em ordem, e o da próxima depois de hoje."""
-    hoje: list = field(default_factory=list)
+    """Para o Painel: as audiências de hoje, por horário, e o horário da próxima depois de hoje."""
+    hoje: list[Audiencia] = field(default_factory=list)
     proxima: object = None
 
     @property
-    def horarios_visiveis(self):
-        return self.hoje[:HORARIOS_NO_DESTAQUE]
+    def visiveis(self):
+        return self.hoje[:AUDIENCIAS_VISIVEIS]
 
     @property
-    def restantes(self):
-        return max(len(self.hoje) - HORARIOS_NO_DESTAQUE, 0)
+    def demais(self):
+        return self.hoje[AUDIENCIAS_VISIVEIS:]
 
 
 def resumir_audiencias(avisos, hoje) -> ResumoDeAudiencias:
     """Audiências dos avisos (dataAudiencia do tribunal), de hoje em diante. Vários avisos da mesma audiência
     (mesmo processo e horário) contam uma vez."""
-    audiencias = sorted(
-        {(chave_do_processo(a), horario) for a in avisos
-         if a.data_audiencia and (horario := timezone.localtime(a.data_audiencia)).date() >= hoje},
-        key=lambda audiencia: audiencia[1],
-    )
+    audiencias = {}
+    for aviso in avisos:
+        if aviso.data_audiencia and (horario := timezone.localtime(aviso.data_audiencia)).date() >= hoje:
+            audiencias.setdefault((chave_do_processo(aviso), horario), Audiencia(horario, aviso))
+    em_ordem = sorted(audiencias.values(), key=lambda a: a.horario)
     return ResumoDeAudiencias(
-        hoje=[horario for _, horario in audiencias if horario.date() == hoje],
-        proxima=next((horario for _, horario in audiencias if horario.date() > hoje), None),
+        hoje=[a for a in em_ordem if a.horario.date() == hoje],
+        proxima=next((a.horario for a in em_ordem if a.horario.date() > hoje), None),
     )
 
 
 def separar_por_situacao(avisos, com_abertas=True):
-    """Seções do Painel: abertas, aguardando abertura e, se houver, petições, aguardando audiência e outros avisos.
-    As duas primeiras aparecem sempre; as demais, só quando há aviso. As petições são agrupadas como as caixinhas
+    """Seções do Painel (etapas da Fila de trabalho): aguardando abertura, abertas e, se houver, petições,
+    aguardando audiência e outros avisos. As duas primeiras aparecem sempre; as demais, só quando há aviso. As petições são agrupadas como as caixinhas
     do eproc (agrupar_peticoes); as outras seções, por tipo de comunicação (agrupar_por_tipo).
     Cada aviso fica em uma seção e um grupo só. com_abertas=False (toggle "Todos os prazos" desligado): sem a
     seção das abertas.
@@ -623,6 +635,6 @@ def separar_por_situacao(avisos, com_abertas=True):
         secoes.append(SecaoDeAvisos(
             d.codigo, d.titulo, d.descricao, d.agrupar(lista),
             total_avisos=len(lista), total_processos=len({chave_do_processo(a) for a in lista}),
-            indicador=d.indicador, icone=d.icone,
+            etapa=d.etapa,
         ))
     return secoes

@@ -145,8 +145,9 @@ class AbrirPrazoTests(Base):
         self.mesmo_processo.refresh_from_db()
         self.assertIsNone(self.mesmo_processo.ciencia_em)
         html = resp.content.decode()
-        self.assertLess(html.index('id="secao-abertas"'), html.index(f'Movimento do aviso {ID_AVISO}'))
-        self.assertLess(html.index(f'Movimento do aviso {ID_AVISO}'), html.index('id="secao-aguardando"'))
+        # Saiu do "Aguardando abertura" e foi para o "Prazo aberto" (a etapa seguinte na Fila de trabalho).
+        self.assertNotIn(f'Movimento do aviso {ID_AVISO}', html[html.index('id="secao-aguardando"'):html.index('id="secao-abertas"')])
+        self.assertIn(f'Movimento do aviso {ID_AVISO}', html[html.index('id="secao-abertas"'):])
         self.assertIn('Prazo: 15/12/2026', html)
 
     def test_sem_prazo_calculado_registra_so_a_ciencia(self):

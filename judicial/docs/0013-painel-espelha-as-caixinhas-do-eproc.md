@@ -2,6 +2,9 @@
 
 - **Status:** Aceita (implementada em 2026-12-09: `judicial/avisos.py`, `_avisos_por_tipo.html`,
   `_grupo_avisos.html`)
+- **Nota (2026-12-09):** a forma de exibir dos itens 3 e 5 (faixa de destaques e indicadores
+  `elo-kpi`) e a ordem das seções foram substituídas pela [0014](0014-painel-em-fila-de-trabalho.md).
+  Continuam valendo os itens 1, 2 e 4 e a contagem por processo do item 3, agora nas abas das etapas.
 - **Data:** 2026-12-09
 - **Origem:** comparação feita pelo responsável pelo projeto entre as caixinhas do painel do eproc
   (homologação do TJTO, login MP123614) e o Painel do EloJudicial, logo depois de uma consulta.

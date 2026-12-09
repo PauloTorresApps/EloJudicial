@@ -1,0 +1,15 @@
+{% comment %}
+Uma audiência de hoje no Painel. Parâmetros: a (avisos.Audiencia), sistema, ambiente e oculta (além das primeiras:
+aparece com o "Ver todas").
+{% endcomment %}
+<li class="elo-pauta-item"{% if oculta %} x-show="todas" x-cloak{% endif %}>
+    <span class="elo-pauta-hora">{{ a.horario|time:"H:i" }}</span>
+    <span class="elo-pauta-texto">
+        {{ a.aviso.audiencia_descricao|default:"Audiência" }}
+        {% if a.aviso.numero_processo %}<span class="elo-pauta-numero">{{ a.aviso.numero_formatado }}</span>{% endif %}
+    </span>
+    {% if a.aviso.numero_processo %}
+        <a href="{% url 'sistemas:processo' sistema.pk ambiente.pk a.aviso.numero_processo %}" class="elo-pauta-abrir"
+           aria-label="Abrir o processo {{ a.aviso.numero_formatado }}"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></a>
+    {% endif %}
+</li>

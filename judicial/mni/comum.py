@@ -156,6 +156,10 @@ class DescricaoAviso:
         return '—'
 
     @property
+    def numero_formatado(self):
+        return formatar_numero_processo(self.numero_processo) if self.numero_processo else ''
+
+    @property
     def prazo_aberto(self):
         """O eproc informa "Aberto" (outroParametro status) quando o prazo já começou a correr."""
         return (self.situacao_tribunal or '').strip().lower() == 'aberto'

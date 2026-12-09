@@ -493,7 +493,9 @@ html.dark .elo-botao-primario:hover {
 
 .elo-botao:focus-visible,
 .elo-botao-primario:focus-visible,
-.elo-kpi:focus-visible {
+.elo-fila-aba:focus-visible,
+.elo-abrir-lista:focus-visible,
+.elo-link-acao:focus-visible {
     outline: 2px solid var(--color-primary-600);
     outline-offset: 2px;
 }
@@ -599,207 +601,18 @@ html.dark .elo-filtro {
     margin-top: 1rem;
 }
 
-/* ---------- Indicadores (cartões) ---------- */
-/* Destaques (urgentes, próximo prazo final, audiências de hoje): três lado a lado, maiores e com fundo na cor. */
-.elo-destaques {
-    display: grid;
-    gap: 0.875rem;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    margin-top: 1.25rem;
-}
-
-.elo-kpi--destaque {
-    background: linear-gradient(180deg, color-mix(in srgb, var(--kpi-fundo) 70%, var(--elo-superficie)), var(--elo-superficie));
-    border-color: color-mix(in srgb, var(--kpi-cor) 35%, var(--elo-borda));
-    box-shadow: var(--elo-sombra-1);
-    padding: 1.125rem 1.25rem 1.125rem 1.375rem;
-}
-
-.elo-kpi--destaque::before {
-    width: 5px;
-}
-
-.elo-kpi--destaque .elo-kpi-icone {
-    font-size: 1.375rem !important;
-    height: 2.25rem;
-    width: 2.25rem;
-}
-
-.elo-kpi--destaque .elo-kpi-rotulo {
-    color: var(--elo-texto-forte);
-    font-size: 0.9375rem;
-}
-
-.elo-kpi--destaque .elo-kpi-valor {
-    color: var(--kpi-cor);
-    font-size: 2.5rem;
-}
-
-.elo-kpi--destaque.elo-kpi--calmo .elo-kpi-valor {
-    color: var(--elo-texto-suave);
-}
-
-.elo-kpi--audiencias {
-    --kpi-cor: var(--elo-ciano);
-    --kpi-fundo: var(--elo-ciano-fundo);
-}
-
-.elo-kpis {
-    display: grid;
-    gap: 0.75rem;
-    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-    margin-top: 1.25rem;
-}
-
-.elo-kpi {
-    --kpi-cor: var(--elo-azul);
-    --kpi-fundo: var(--elo-azul-fundo);
-    animation: elo-surgir 380ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
-    background: var(--elo-superficie);
-    border: 1px solid var(--elo-borda);
-    border-radius: 0.75rem;
-    color: inherit;
-    column-gap: 0.625rem;
-    display: grid;
-    grid-template-areas: "icone rotulo" "valor valor" "detalhe detalhe";
-    grid-template-columns: auto 1fr;
-    grid-template-rows: minmax(2.125rem, auto) auto 1fr;  /* rótulo de 1 ou 2 linhas: os números ficam alinhados */
-    overflow: hidden;
-    padding: 0.875rem 1rem 0.875rem 1.125rem;
-    position: relative;
-    transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
-}
-
-/* Faixa colorida à esquerda, na cor do indicador. */
-.elo-kpi::before {
-    background: var(--kpi-cor);
-    content: '';
-    inset: 0 auto 0 0;
-    opacity: 0.85;
-    position: absolute;
-    width: 3px;
-}
-
-a.elo-kpi:hover {
-    border-color: color-mix(in srgb, var(--kpi-cor) 40%, var(--elo-borda));
-    box-shadow: var(--elo-sombra-2);
-    transform: translateY(-2px);
-}
-
-.elo-kpi-icone {
-    align-items: center;
-    align-self: center;
-    background: var(--kpi-fundo);
-    border-radius: 0.5rem;
-    color: var(--kpi-cor);
-    display: flex;
-    font-size: 1.125rem !important;
-    grid-area: icone;
-    height: 1.875rem;
-    justify-content: center;
-    width: 1.875rem;
-}
-
-.elo-kpi-rotulo {
-    align-self: center;
-    color: var(--elo-texto-suave);
-    font-size: 0.8125rem;
-    font-weight: 600;
-    grid-area: rotulo;
-    line-height: 1.25;
-}
-
-.elo-kpi-valor {
-    color: var(--elo-texto-forte);
-    font-size: 1.875rem;
-    font-variant-numeric: tabular-nums;
-    font-weight: 700;
-    grid-area: valor;
-    letter-spacing: -0.02em;
-    line-height: 1.15;
-    margin-top: 0.625rem;
-}
-
-.elo-kpi-detalhe {
-    color: var(--elo-texto-suave);
-    font-size: 0.8125rem;
-    grid-area: detalhe;
-    margin-top: 0.125rem;
-}
-
-.elo-kpi--urgente {
-    --kpi-cor: var(--elo-vermelho);
-    --kpi-fundo: var(--elo-vermelho-fundo);
-}
-
-.elo-kpi--calmo {
-    --kpi-cor: var(--elo-verde);
-    --kpi-fundo: var(--elo-verde-fundo);
-}
-
-.elo-kpi--abertas {
-    --kpi-cor: var(--elo-ambar);
-    --kpi-fundo: var(--elo-ambar-fundo);
-}
-
-.elo-kpi--aguardando {
-    --kpi-cor: var(--elo-azul);
-    --kpi-fundo: var(--elo-azul-fundo);
-}
-
-.elo-kpi--peticoes {
-    --kpi-cor: var(--elo-dourado);
-    --kpi-fundo: var(--elo-dourado-fundo);
-}
-
-.elo-kpi--outros {
-    --kpi-cor: var(--elo-cinza);
-    --kpi-fundo: var(--elo-cinza-fundo);
-}
-
-.elo-kpi.is-vazio {
-    --kpi-cor: var(--elo-cinza);
-    --kpi-fundo: var(--elo-cinza-fundo);
-}
-
-.elo-kpi.is-vazio .elo-kpi-valor {
-    color: var(--elo-texto-suave);
-}
-
-.elo-kpi--prazo.is-tranquilo {
-    --kpi-cor: var(--elo-verde);
-    --kpi-fundo: var(--elo-verde-fundo);
-}
-
-.elo-kpi--prazo.is-atencao {
-    --kpi-cor: var(--elo-ambar);
-    --kpi-fundo: var(--elo-ambar-fundo);
-}
-
-.elo-kpi--prazo.is-critico {
-    --kpi-cor: var(--elo-vermelho);
-    --kpi-fundo: var(--elo-vermelho-fundo);
-}
-
-/* Entrada em cascata dos cartões (também quando a consulta redesenha o resumo). */
-.elo-kpi:nth-child(2) { animation-delay: 40ms; }
-.elo-kpi:nth-child(3) { animation-delay: 80ms; }
-.elo-kpi:nth-child(4) { animation-delay: 120ms; }
-.elo-kpi:nth-child(5) { animation-delay: 160ms; }
-.elo-kpi:nth-child(n+6) { animation-delay: 200ms; }
-
 @keyframes elo-surgir {
     from { opacity: 0; transform: translateY(6px); }
     to { opacity: 1; transform: translateY(0); }
 }
 
-/* Os cartões levam às seções: rolagem suave, sem encostar no topo. */
-html:has(.elo-kpis) {
+/* "Ver prazos" leva à Fila de trabalho: rolagem suave, sem encostar no topo. */
+html:has(.elo-fila) {
     scroll-behavior: smooth;
 }
 
-#avisos-urgentes,
-[id^="secao-"] {
+#fila-de-trabalho,
+#avisos-urgentes {
     scroll-margin-top: 1.5rem;
 }
 
@@ -812,28 +625,19 @@ html:has(.elo-kpis) {
     .elo-painel-icone {
         display: none;
     }
-
-    .elo-kpis {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .elo-destaques {
-        grid-template-columns: minmax(0, 1fr);
-    }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .elo-kpi,
+    .elo-quadro,
     .elo-pulso::after {
         animation: none;
     }
 
-    a.elo-kpi:hover,
     .elo-botao-primario:hover {
         transform: none;
     }
 
-    html:has(.elo-kpis) {
+    html:has(.elo-fila) {
         scroll-behavior: auto;
     }
 }
@@ -860,91 +664,6 @@ html.dark:root {
     --elo-urgente-fundo: rgb(213 24 59 / 0.12);
     --elo-urgente-borda: rgb(251 104 112 / 0.35);
     --elo-linha: var(--color-base-800);
-}
-
-/* ---------- Bloco dos urgentes ---------- */
-.elo-urgentes {
-    background: var(--elo-superficie);
-    border: 1px solid var(--elo-urgente-borda);
-    border-radius: var(--elo-raio);
-    box-shadow: 0 10px 30px -18px rgb(213 24 59 / 0.35), var(--elo-sombra-1);
-    overflow: hidden;
-    scroll-margin-top: 1.5rem;
-}
-
-.elo-urgentes-topo {
-    align-items: center;
-    background: var(--elo-urgente-fundo);
-    border-bottom: 1px solid var(--elo-urgente-borda);
-    display: flex;
-    gap: 0.875rem;
-    padding: 1rem 1.25rem;
-}
-
-.elo-urgentes-icone {
-    align-items: center;
-    background: var(--color-red-700);
-    border-radius: 0.5rem;
-    box-shadow: 0 4px 10px -4px rgb(179 15 47 / 0.6);
-    color: #fff;
-    display: flex;
-    flex-shrink: 0;
-    font-size: 1.125rem !important;
-    font-weight: 700;
-    height: 2rem;
-    justify-content: center;
-    width: 2rem;
-}
-
-.elo-urgentes-titulo {
-    color: var(--color-red-800);
-    font-size: 1.125rem;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-    line-height: 1.25;
-}
-
-.elo-urgentes-resumo {
-    color: var(--color-red-700);
-    font-size: 0.8125rem;
-    margin-top: 0.125rem;
-}
-
-html.dark .elo-urgentes-titulo { color: var(--color-red-300); }
-html.dark .elo-urgentes-resumo { color: var(--color-red-400); }
-
-.elo-botao-recolher {
-    align-items: center;
-    background: var(--elo-superficie);
-    border: 1px solid var(--elo-urgente-borda);
-    border-radius: 9999px;
-    color: var(--color-red-800);
-    cursor: pointer;
-    display: inline-flex;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    gap: 0.25rem;
-    margin-left: auto;
-    padding: 0.4375rem 0.75rem 0.4375rem 0.9375rem;
-    transition: background-color 150ms ease, box-shadow 150ms ease;
-    white-space: nowrap;
-}
-
-.elo-botao-recolher:hover {
-    box-shadow: 0 2px 8px -2px rgb(213 24 59 / 0.25);
-}
-
-.elo-botao-recolher .material-symbols-outlined {
-    font-size: 1.125rem;
-    transition: transform 200ms ease;
-}
-
-.elo-botao-recolher .is-recolhido {
-    transform: rotate(180deg);
-}
-
-html.dark .elo-botao-recolher {
-    color: var(--color-red-300);
 }
 
 /* ---------- Tabela dos avisos ---------- */
@@ -1176,8 +895,7 @@ html.dark .elo-ficha {
 }
 
 .elo-botao-prazo:focus-visible,
-.elo-copiar:focus-visible,
-.elo-botao-recolher:focus-visible {
+.elo-copiar:focus-visible {
     outline: 2px solid var(--color-primary-600);
     outline-offset: 2px;
 }
@@ -1198,7 +916,7 @@ html.dark .elo-ficha {
 
 @media (prefers-reduced-motion: reduce) {
     .elo-botao-prazo:hover { transform: none; }
-    .elo-botao-recolher .material-symbols-outlined { transition: none; }
+    .elo-abrir-lista .material-symbols-outlined { transition: none; }
 }
 
 /* Colunas dos avisos: processo (número, juízo e partes) | classe | assunto | movimento | disponibilização | ação.
@@ -1286,6 +1004,437 @@ td.elo-avisos-assunto {
 .elo-grupo-peticao {
     color: var(--elo-ciano);
     font-size: 1.125rem !important;
+}
+
+/* ==========================================================================
+ * Painel (judicial/docs/0014): cartões "Precisa da sua atenção" e "Audiências de hoje", lado a lado,
+ * e a Fila de trabalho (abas por etapa, tabela dos tipos de aviso e a lista recolhida de cada tipo).
+ * ========================================================================== */
+
+.elo-resumo-totais {
+    color: var(--elo-texto-forte);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+    margin-top: 0.125rem;
+}
+
+.elo-quadro {
+    animation: elo-surgir 380ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+    background: var(--elo-superficie);
+    border: 1px solid var(--elo-borda);
+    border-radius: var(--elo-raio);
+    box-shadow: var(--elo-sombra-1);
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.elo-quadro-topo {
+    align-items: baseline;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+    justify-content: space-between;
+    padding: 1.125rem 1.25rem 0.75rem;
+}
+
+.elo-quadro-titulo {
+    color: var(--elo-texto-forte);
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.elo-quadro-nota {
+    color: var(--elo-texto-suave);
+    font-size: 0.8125rem;
+}
+
+.elo-quadro-calmo {
+    align-items: center;
+    color: var(--elo-texto-suave);
+    display: flex;
+    font-size: 0.875rem;
+    gap: 0.5rem;
+    padding: 0.25rem 1.25rem 1.25rem;
+}
+
+.elo-quadro-calmo .material-symbols-outlined {
+    color: var(--elo-verde);
+    font-size: 1.25rem;
+}
+
+/* Atenção (mais larga) e audiências lado a lado; empilham quando falta espaço. */
+.elo-hoje {
+    align-items: stretch;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+}
+
+.elo-atencao { flex: 999 1 34rem; }
+.elo-pauta { flex: 1 1 18rem; }
+
+.elo-atencao-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0 0.75rem 0.75rem;
+}
+
+.elo-atencao-lista:empty { display: none; }
+
+.elo-atencao-item {
+    --atencao-cor: var(--elo-ambar);
+    --atencao-fundo: var(--elo-ambar-fundo);
+    align-items: center;
+    background: color-mix(in srgb, var(--atencao-fundo) 45%, var(--elo-superficie));
+    border: 1px solid color-mix(in srgb, var(--atencao-cor) 25%, var(--elo-borda));
+    border-radius: 0.625rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1rem;
+    padding: 0.875rem 1rem;
+}
+
+.elo-atencao-item.is-urgente {
+    --atencao-cor: var(--elo-vermelho);
+    --atencao-fundo: var(--elo-urgente-fundo);
+    align-items: flex-start;
+}
+
+.elo-atencao-prazo.is-critico { --atencao-cor: var(--elo-vermelho); --atencao-fundo: var(--elo-vermelho-fundo); }
+.elo-atencao-prazo.is-tranquilo { --atencao-cor: var(--elo-verde); --atencao-fundo: var(--elo-verde-fundo); }
+
+.elo-atencao-icone {
+    align-items: center;
+    background: var(--atencao-fundo);
+    border-radius: 0.5rem;
+    color: var(--atencao-cor);
+    display: flex;
+    flex: none;
+    font-size: 1.25rem !important;
+    height: 2.25rem;
+    justify-content: center;
+    width: 2.25rem;
+}
+
+.elo-atencao-item.is-urgente .elo-atencao-icone {
+    background: var(--elo-vermelho);
+    color: #fff;
+}
+
+.elo-atencao-corpo {
+    display: flex;
+    flex: 1 1 18rem;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+}
+
+.elo-atencao-linha {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem 0.625rem;
+}
+
+.elo-atencao-titulo {
+    color: var(--elo-texto-forte);
+    font-size: 0.9375rem;
+    font-weight: 600;
+}
+
+.elo-atencao-detalhe {
+    color: var(--elo-texto-suave);
+    font-size: 0.8125rem;
+}
+
+.elo-atencao-detalhe strong { color: var(--atencao-cor); }
+
+.elo-atencao-situacao {
+    color: var(--atencao-cor);
+    font-size: 0.8125rem;
+}
+
+.elo-botao-prazo--urgente {
+    background: var(--elo-vermelho);
+    color: #fff;
+}
+
+.elo-botao-prazo--urgente:hover {
+    background: color-mix(in srgb, var(--elo-vermelho) 85%, #000);
+    box-shadow: 0 8px 18px -8px rgb(179 15 47 / 0.7);
+}
+
+.elo-link-acao {
+    align-items: center;
+    background: none;
+    border: 0;
+    border-radius: 0.375rem;
+    color: var(--elo-azul);
+    cursor: pointer;
+    display: inline-flex;
+    font-size: 0.875rem;
+    font-weight: 600;
+    gap: 0.125rem;
+    min-height: 2.75rem;
+    padding: 0 0.25rem;
+}
+
+.elo-link-acao:hover { text-decoration: underline; }
+.elo-link-acao .material-symbols-outlined { font-size: 1.125rem; }
+.elo-pauta .elo-link-acao { align-self: flex-start; margin: 0 1rem 0.75rem; }
+
+/* Pauta das audiências de hoje. */
+.elo-pauta-lista {
+    display: flex;
+    flex-direction: column;
+    padding: 0 0.75rem 0.25rem;
+}
+
+.elo-pauta-item {
+    align-items: center;
+    border-bottom: 1px solid var(--elo-linha);
+    display: flex;
+    gap: 0.875rem;
+    padding: 0.5rem 0.5rem;
+}
+
+.elo-pauta-item:last-child { border-bottom: 0; }
+
+.elo-pauta-hora {
+    color: var(--elo-ciano);
+    flex: none;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    width: 3rem;
+}
+
+.elo-pauta-texto {
+    color: var(--elo-texto-forte);
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    font-size: 0.875rem;
+    min-width: 0;
+}
+
+.elo-pauta-numero {
+    color: var(--elo-texto-suave);
+    white-space: nowrap;
+    font-family: var(--elo-mono);
+    font-size: 0.75rem;
+}
+
+.elo-pauta-abrir {
+    align-items: center;
+    border-radius: 0.375rem;
+    color: var(--elo-texto-suave);
+    display: flex;
+    height: 2.75rem;
+    justify-content: center;
+    width: 2.75rem;
+}
+
+.elo-pauta-abrir:hover { background: var(--elo-cinza-fundo); color: var(--elo-azul); }
+
+/* Fila de trabalho: abas por etapa (cada uma na cor da etapa). */
+.elo-fila-etapas {
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    padding: 0.25rem 1.25rem 0.75rem;
+}
+
+/* Cores das etapas (canvas da 0014): ciência azul, prazo âmbar, petição roxo, audiência verde-azulado. */
+.elo-fila-aba,
+.elo-fila-painel {
+    --etapa-cor: #1E4B8F;
+}
+
+.elo-fila--abertas { --etapa-cor: #B7791F; }
+.elo-fila--peticoes { --etapa-cor: #6B5BA8; }
+.elo-fila--audiencia { --etapa-cor: #2F7D6D; }
+.elo-fila--outros { --etapa-cor: #64748B; }
+
+html.dark .elo-fila-aba,
+html.dark .elo-fila-painel { --etapa-cor: #82AEE6; }
+html.dark .elo-fila--abertas { --etapa-cor: #E3AE55; }
+html.dark .elo-fila--peticoes { --etapa-cor: #A99CE0; }
+html.dark .elo-fila--audiencia { --etapa-cor: #5FBCA7; }
+html.dark .elo-fila--outros { --etapa-cor: #94A3B8; }
+
+.elo-fila-aba {
+    align-items: flex-start;
+    background: var(--elo-superficie);
+    border: 2px solid var(--elo-borda);
+    border-radius: 0.625rem;
+    color: inherit;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    padding: 0.75rem 1rem;
+    text-align: left;
+    transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.elo-fila-aba:hover { border-color: color-mix(in srgb, var(--etapa-cor) 45%, var(--elo-borda)); }
+
+.elo-fila-aba.is-ativa {
+    background: #F2F6FC;
+    border-color: var(--etapa-cor);
+}
+
+html.dark .elo-fila-aba.is-ativa { background: rgb(130 174 230 / 0.1); }
+
+.elo-fila-aba-nome {
+    align-items: center;
+    color: var(--elo-texto-suave);
+    display: flex;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    gap: 0.5rem;
+}
+
+.elo-fila-aba-ponto {
+    background: var(--etapa-cor);
+    border-radius: 9999px;
+    height: 0.5rem;
+    width: 0.5rem;
+}
+
+.elo-fila-aba-valor {
+    color: var(--elo-texto-forte);
+    font-size: 1.75rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.elo-fila-aba-detalhe {
+    color: var(--elo-texto-suave);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.elo-fila-painel { padding: 0 0.5rem 0.75rem; }
+
+.elo-fila-dica {
+    color: var(--elo-texto-suave);
+    font-size: 0.8125rem;
+    padding: 0.25rem 0.75rem 0.5rem;
+}
+
+.elo-fila-dica strong { color: var(--elo-texto-forte); font-weight: 600; }
+
+.elo-fila-vazia {
+    color: var(--elo-texto-suave);
+    font-size: 0.875rem;
+    padding: 1rem 0.75rem;
+}
+
+/* Tabela dos tipos de aviso de uma etapa; a lista dos avisos abre numa linha logo abaixo. */
+.elo-fila-tabela {
+    border-collapse: collapse;
+    min-width: 38rem;
+    width: 100%;
+}
+
+.elo-fila-tabela thead th {
+    color: var(--elo-texto-suave);
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.625rem 0.75rem;
+    text-align: left;
+}
+
+.elo-fila-linha { border-top: 1px solid var(--elo-linha); }
+.elo-fila-linha:hover { background: color-mix(in srgb, var(--elo-cinza-fundo) 60%, transparent); }
+
+.elo-fila-linha th,
+.elo-fila-linha td {
+    padding: 0.625rem 0.75rem;
+    vertical-align: middle;
+}
+
+.elo-fila-linha th {
+    color: var(--elo-texto-forte);
+    font-weight: 500;
+    text-align: left;
+}
+
+.elo-fila-tipo {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.elo-fila-tabela .elo-fila-numero {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    width: 6.5rem;
+}
+
+.elo-fila-linha .elo-fila-numero { color: var(--elo-texto-suave); }
+.elo-fila-linha .elo-fila-numero strong { color: var(--elo-texto-forte); }
+.elo-fila-tabela .elo-fila-participacao { width: 28%; }
+.elo-fila-acao { text-align: right; width: 9rem; }
+
+/* Participação do tipo na etapa (processos do tipo / processos da etapa). */
+.elo-barra {
+    appearance: none;
+    background: var(--elo-linha);
+    border: 0;
+    border-radius: 9999px;
+    color: var(--etapa-cor, var(--elo-azul));
+    display: block;
+    height: 0.375rem;
+    overflow: hidden;
+    width: 100%;
+}
+
+.elo-barra::-webkit-progress-bar { background: var(--elo-linha); }
+.elo-barra::-webkit-progress-value { background: var(--etapa-cor, var(--elo-azul)); border-radius: 9999px; }
+.elo-barra::-moz-progress-bar { background: var(--etapa-cor, var(--elo-azul)); border-radius: 9999px; }
+.elo-barra.is-urgente::-webkit-progress-value { background: var(--elo-vermelho); }
+.elo-barra.is-urgente::-moz-progress-bar { background: var(--elo-vermelho); }
+
+.elo-abrir-lista {
+    align-items: center;
+    background: none;
+    border: 0;
+    border-radius: 0.375rem;
+    color: var(--elo-azul);
+    cursor: pointer;
+    display: inline-flex;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    gap: 0.125rem;
+    min-height: 2.75rem;
+    padding: 0 0.5rem;
+    white-space: nowrap;
+}
+
+.elo-abrir-lista:hover { background: var(--elo-azul-fundo); }
+
+.elo-abrir-lista .material-symbols-outlined {
+    font-size: 1.125rem;
+    transition: transform 200ms ease;
+}
+
+.elo-abrir-lista .is-aberta { transform: rotate(180deg); }
+
+.elo-fila-lista > td {
+    border-top: 1px solid var(--elo-linha);
+    padding: 0 0 0.75rem;
+}
+
+@media (max-width: 640px) {
+    .elo-fila-etapas { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: 0.75rem; }
+    .elo-atencao-item .elo-botao-prazo { width: 100%; justify-content: center; }
 }
 
 /* ---------- Lista de /processos: a mesma tabela dos avisos do Painel (elo-avisos), num cartão ---------- */

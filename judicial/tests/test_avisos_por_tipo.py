@@ -15,6 +15,7 @@ from judicial.avisos import (
     ABERTAS, AGUARDANDO_ABERTURA, AGUARDANDO_AUDIENCIA, OUTROS, PETICOES, agrupar_peticoes, agrupar_por_tipo, agrupar_urgentes, resumir_audiencias, resumir_prazos,
     separar_por_situacao, situacao_de_abertura,
 )
+from judicial.mni.comum import formatar_numero_processo
 from judicial.models import AvisoPendente, ConsultaAvisos, SistemaJudicial
 from judicial.preferencias import avisos_todos_prazos, definir_ambiente_padrao
 
@@ -187,12 +188,13 @@ class SepararPorSituacaoTests(TestCase):
 
     def test_secoes_na_ordem_e_sem_situacao_so_quando_ha(self):
         secoes = separar_por_situacao([self.aviso(1, 'Aguardando Abertura'), self.aviso(2, 'Aguardando Abertura', 'URG')])
-        self.assertEqual([s.codigo for s in secoes], [ABERTAS, AGUARDANDO_ABERTURA])
-        self.assertEqual((secoes[0].total_avisos, secoes[0].grupos), (0, []))
-        self.assertEqual((secoes[1].total_avisos, secoes[1].total_processos), (2, 2))
-        self.assertEqual([g.codigo for g in secoes[1].grupos], ['INT', 'URG'])
+        # Na ordem do trabalho: ciência → prazo → petição → audiência.
+        self.assertEqual([s.codigo for s in secoes], [AGUARDANDO_ABERTURA, ABERTAS])
+        self.assertEqual((secoes[1].total_avisos, secoes[1].grupos), (0, []))
+        self.assertEqual((secoes[0].total_avisos, secoes[0].total_processos), (2, 2))
+        self.assertEqual([g.codigo for g in secoes[0].grupos], ['INT', 'URG'])
         secoes = separar_por_situacao([self.aviso(1, ''), self.aviso(2, '', 'IAD', datetime(2026, 12, 9, tzinfo=tz.utc))])
-        self.assertEqual([s.codigo for s in secoes], [ABERTAS, AGUARDANDO_ABERTURA, AGUARDANDO_AUDIENCIA, OUTROS])
+        self.assertEqual([s.codigo for s in secoes], [AGUARDANDO_ABERTURA, ABERTAS, AGUARDANDO_AUDIENCIA, OUTROS])
         self.assertEqual([s.titulo for s in secoes[2:]], ['Aguardando audiência', 'Outros avisos'])
 
 
@@ -227,7 +229,7 @@ class ResumoDeAudienciasTests(TestCase):
         ]
         with timezone.override(brasilia):
             resumo = resumir_audiencias(avisos, date(2026, 12, 9))
-            self.assertEqual([h.strftime('%H:%M') for h in resumo.hoje], ['09:00', '15:30'])
+            self.assertEqual([(a.horario.strftime('%H:%M'), a.aviso.pk) for a in resumo.hoje], [('09:00', 2), ('15:30', 1)])
             self.assertEqual(resumo.proxima, datetime(2026, 12, 11, 14, 0, tzinfo=brasilia))
 
     def test_sem_audiencias(self):
@@ -235,34 +237,34 @@ class ResumoDeAudienciasTests(TestCase):
         self.assertEqual((resumo.hoje, resumo.proxima), ([], None))
 
 
-class IndicadoresDoPainelTests(Base):
-    def test_destaques_lado_a_lado_sempre_presentes(self):
+class PainelDoDiaTests(Base):
+    """Atenção (urgentes e prazos), audiências de hoje e a Fila de trabalho por etapa (docs/0014)."""
+
+    def test_atencao_e_audiencias_lado_a_lado_antes_da_fila(self):
         self.informar_senha()
         resp, _ = self.consultar(resposta_avisos(
             aviso_xml('1', 'INT', NUMERO, '2026-11-20T10:00:00-03:00', status='Aguardando Abertura')))
         html = resp.content.decode()
-        destaques = html[html.index('class="elo-destaques"'):html.index('class="elo-kpis"')]
-        # Na ordem: urgentes, próximo prazo final e audiências de hoje, mesmo sem nada a destacar.
-        posicoes = [destaques.index(r) for r in ('>Urgentes<', '>Próximo prazo final<', '>Audiências hoje<')]
-        self.assertEqual(posicoes, sorted(posicoes))
-        self.assertIn('nenhum aviso urgente', destaques)
-        self.assertIn('nenhum prazo em curso', destaques)
-        self.assertIn('nenhuma audiência marcada', destaques)
-        self.assertNotIn('Aguardando audiência', html[html.index('class="elo-kpis"'):html.index('</section>')])
+        hoje = html[html.index('class="elo-hoje"'):html.index('id="fila-de-trabalho"')]
+        self.assertLess(hoje.index('>Precisa da sua atenção<'), hoje.index('>Audiências de hoje<'))
+        self.assertIn('Nenhum aviso urgente e nenhum prazo em curso.', hoje)
+        self.assertIn('Nenhuma audiência hoje.', hoje)
+        self.assertNotIn('id="aba-audiencia"', html)  # a etapa só aparece quando há aviso
 
-    def test_audiencias_de_hoje_no_destaque(self):
+    def test_audiencias_de_hoje_na_pauta(self):
         self.informar_senha()
         hoje = timezone.localdate()
         audiencia = (aviso_xml('1', 'IAD', NUMERO, '2026-11-20T10:00:00-03:00')
                      .replace('</ns2:avisos>', f'<ns1:outroParametro nome="dataAudiencia" valor="{hoje:%Y%m%d}143000"/>'
                                                '<ns1:outroParametro nome="statusAudiencia" valor="DESIGNADA"/></ns2:avisos>'))
         resp, _ = self.consultar(resposta_avisos(audiencia))
-        self.assertContains(resp, 'aria-label="1 audiência hoje"')
-        self.assertContains(resp, '<span class="elo-kpi-detalhe">14:30</span>', html=False)
-        self.assertContains(resp, 'id="secao-audiencia"')  # a seção continua; só o indicador saiu
+        self.assertContains(resp, '1 no total')
+        self.assertContains(resp, '<span class="elo-pauta-hora">14:30</span>', html=False)
+        self.assertContains(resp, 'Audiência designada')
+        self.assertContains(resp, f'aria-label="Abrir o processo {formatar_numero_processo(NUMERO)}"')
+        self.assertContains(resp, 'id="aba-audiencia"')  # e a etapa na Fila de trabalho
 
-
-    def test_cartoes_com_os_totais_por_situacao_e_o_proximo_prazo(self):
+    def test_etapas_com_os_totais_e_os_prazos_que_vencem_logo(self):
         self.informar_senha()
         respostas = resposta_avisos(
             aviso_xml('1', 'INT', NUMERO, '2026-11-20T10:00:00-03:00', status='Aberto', final='20261209120000'),
@@ -271,13 +273,17 @@ class IndicadoresDoPainelTests(Base):
         )
         with mock.patch('django.utils.timezone.localdate', return_value=date(2026, 12, 8)):
             resp, _ = self.consultar(respostas)
-        self.assertContains(resp, 'aria-label="2 processos com 3 avisos pendentes"')  # o indicador conta processos
-        self.assertContains(resp, 'href="#secao-abertas" class="elo-kpi elo-kpi--abertas"')
-        self.assertContains(resp, 'href="#secao-aguardando" class="elo-kpi elo-kpi--aguardando"')
-        self.assertContains(resp, 'nenhum aviso urgente')
-        self.assertContains(resp, 'elo-kpi--prazo is-critico')  # vence amanhã
-        self.assertContains(resp, '<span class="elo-kpi-valor">amanhã</span>', html=False)
-        self.assertContains(resp, '09/12/2026 · 1 vence em até 5 dias')
+        html = resp.content.decode()
+        self.assertContains(resp, '2 processos com 3 avisos pendentes')
+        # Cada aba leva à lista da sua etapa; abre na primeira etapa com avisos.
+        self.assertLess(html.index('id="aba-aguardando"'), html.index('id="aba-abertas"'))
+        self.assertContains(resp, 'aria-controls="secao-abertas"')
+        self.assertContains(resp, "x-on:click=\"etapa = 'abertas'\"", count=2)  # a aba e o "Ver prazos"
+        self.assertContains(resp, "etapa: 'aguardando'")
+        self.assertContains(resp, 'processo · 2 avisos')  # aguardando: o mesmo processo
+        self.assertContains(resp, 'elo-atencao-prazo is-critico')  # vence amanhã
+        self.assertContains(resp, '1 prazo vence nos próximos 5 dias')
+        self.assertContains(resp, 'O primeiro vence <strong>amanhã, 09/12/2026</strong>', html=False)
 
     def test_filtro_todos_os_prazos_acompanha_o_resumo_redesenhado(self):
         self.informar_senha()
@@ -301,7 +307,7 @@ class GruposPorPeticaoNaTelaTests(Base):
         # Cartão como a caixinha do eproc, com o ícone de petição; em cada aviso, o tipo de petição.
         self.assertIn('description</span>Relatório Final - Polícia', secao)
         self.assertIn('title="Tipo de petição">Relatório final ipl</span>', secao)
-        self.assertContains(resp, 'href="#secao-peticoes" class="elo-kpi elo-kpi--peticoes"')
+        self.assertContains(resp, 'id="aba-peticoes"')
 
 
 class TelaDeAvisosPorTipoTests(Base):
@@ -331,20 +337,21 @@ class TelaDeAvisosPorTipoTests(Base):
         resp, tribunal = self.consultar()
         self.assertEqual(tribunal.operacoes, ['consultarAvisosPendentes'])
         html = resp.content.decode()
-        # Urgentes no topo, antes de todas as seções, sempre visíveis (sem o botão de recolher).
-        self.assertLess(html.index('aria-label="Avisos urgentes"'), html.index('id="secao-abertas"'))
-        # Sem situação do prazo nem audiência, os avisos ficam em "Outros avisos", depois das demais seções.
+        # Urgentes no topo, antes da Fila de trabalho, sempre visíveis, aviso por aviso.
+        self.assertLess(html.index('id="avisos-urgentes"'), html.index('id="fila-de-trabalho"'))
+        # Sem situação do prazo nem audiência, os avisos ficam em "Outros avisos", depois das demais etapas.
         inicio = html.index('id="secao-outros"')
-        self.assertLess(html.index('id="secao-abertas"'), html.index('id="secao-aguardando"'))
-        self.assertLess(html.index('id="secao-aguardando"'), inicio)
-        # Nas seções, os grupos por tipo, recolhidos (o urgente também aparece no grupo do seu tipo).
+        self.assertLess(html.index('id="secao-aguardando"'), html.index('id="secao-abertas"'))
+        self.assertLess(html.index('id="secao-abertas"'), inicio)
+        # Nas etapas, uma linha por tipo, com a lista recolhida (o urgente também aparece no grupo do seu tipo).
         posicoes = [html.index(t, inicio) for t in ('Citações', 'Intimações', 'Urgentes', 'Outras comunicações (XYZ)')]
         self.assertEqual(posicoes, sorted(posicoes))
         self.assertEqual(html.count('x-data="{ aberta: false }"'), 4)
         self.assertNotIn('x-data="{ aberta: true }"', html)
-        self.assertContains(resp, 'aria-label="1 processo com urgente: ir para os avisos urgentes"')
-        self.assertContains(resp, 'aria-label="2 processos com 5 avisos pendentes"')
-        self.assertContains(resp, '(1 processo · 2 avisos)')  # intimações: o mesmo processo, dois avisos
+        self.assertContains(resp, '1 processo com urgente</span>', html=False)
+        self.assertContains(resp, '2 processos com 5 avisos pendentes')
+        # Intimações: o mesmo processo, dois avisos.
+        self.assertRegex(html[inicio:], r'(?s)Intimações\s.*?<strong>1</strong></td>\s*<td class="elo-fila-numero">2</td>')
         self.assertContains(resp, 'Movimento do aviso 4')
         self.assertContains(resp, 'Prazo: 5 dias')
         self.assertContains(resp, 'elo-etiqueta--novo">novo</span>', count=6)  # 5 avisos recebidos agora; o urgente aparece 2 vezes
@@ -362,16 +369,13 @@ class TelaDeAvisosPorTipoTests(Base):
         abertas, aguardando = html.index('id="secao-abertas"'), html.index('id="secao-aguardando"')
         self.assertNotIn('id="secao-audiencia"', html)  # só aparecem quando há aviso
         self.assertNotIn('id="secao-outros"', html)
-        self.assertLess(abertas, html.index('Movimento do aviso 1'))
-        self.assertLess(html.index('Movimento do aviso 1'), aguardando)
         self.assertLess(aguardando, html.index('Movimento do aviso 2'))
-        self.assertLess(html.index('aria-label="Avisos urgentes"'), abertas)  # urgentes no topo, antes das seções
-        # Contadores só nas caixas de cada tipo, não no cabeçalho das seções.
-        cabecalho = html[aguardando:html.index('</div>', aguardando)]
-        self.assertNotIn('processo', cabecalho)
-        self.assertContains(resp, '(1 processo · 1 aviso)')  # urgente
-        # bloco dos urgentes + intimação aberta + intimação aguardando + grupo do tipo URG na seção
-        self.assertContains(resp, '1 processo · 1 aviso', count=4)
+        self.assertLess(html.index('Movimento do aviso 2'), abertas)
+        self.assertLess(abertas, html.index('Movimento do aviso 1'))
+        self.assertLess(html.index('id="avisos-urgentes"'), aguardando)  # urgentes no topo, antes das etapas
+        # Nas abas, os totais da etapa: aguardando (1 processo, 2 avisos) e prazo aberto (1 processo, 1 aviso).
+        self.assertContains(resp, 'processo · 2 avisos</span>', html=False)
+        self.assertContains(resp, 'processo · 1 aviso</span>', html=False)
 
     def test_prazo_aberto_mostra_a_data_final(self):
         self.informar_senha()
@@ -401,7 +405,7 @@ class TelaDeAvisosPorTipoTests(Base):
             aviso_xml('1', 'INT', NUMERO, '2026-11-20T10:00:00-03:00', status='Aguardando Abertura'),
         ))
         html = resp.content.decode()
-        self.assertIn('Nenhum aviso', html[html.index('id="secao-abertas"'):html.index('id="secao-aguardando"')])
+        self.assertIn('Nenhum aviso nesta etapa.', html[html.index('id="secao-abertas"'):])
 
     def test_avisos_guardados_aparecem_ja_na_pagina(self):
         self.informar_senha()
@@ -453,7 +457,7 @@ class TelaDeAvisosPorTipoTests(Base):
         self.assertNotContains(resp, 'id="secao-abertas"')
         self.assertNotContains(resp, 'Movimento do aviso 1')
         self.assertContains(resp, 'Movimento do aviso 2')
-        self.assertContains(resp, 'elo-kpi--prazo')  # o próximo prazo final não some com o filtro
+        self.assertContains(resp, 'elo-atencao-prazo')  # o próximo prazo final não some com o filtro
         self.assertFalse(avisos_todos_prazos(self.user))
         self.assertNotContains(self.pagina(), 'class="elo-switch" checked')  # a posição fica guardada
 
@@ -515,12 +519,12 @@ class UrgentesTests(Base):
         self.assertEqual(AvisoPendente.objects.count(), 2)  # o devolvido nas duas não é duplicado
 
         html = resp.content.decode()
-        bloco = html[html.index('aria-label="Avisos urgentes"'):html.index('id="secao-abertas"')]
+        bloco = html[html.index('id="avisos-urgentes"'):html.index('id="fila-de-trabalho"')]
         self.assertIn('Movimento do aviso 7', bloco)
         self.assertIn('Intimação de decisão', bloco)  # no bloco, o tipo de cada urgente
         self.assertNotIn('Movimento do aviso 8', bloco)
-        self.assertContains(resp, '1 processo com urgente: ir para os avisos urgentes')
-        secoes = html[html.index('id="secao-abertas"'):]
+        self.assertContains(resp, '1 processo com urgente</span>', html=False)
+        secoes = html[html.index('id="fila-de-trabalho"'):]
         self.assertIn('elo-etiqueta--urgente">urgente</span>', secoes)  # etiqueta no grupo do tipo (Intimações de decisão)
         self.assertContains(self.client.get(reverse('processos:lista')), 'elo-etiqueta--urgente">urgente</span>', count=1)
 
@@ -577,7 +581,7 @@ class UrgentesTests(Base):
         self.informar_senha()
         resp, _ = self.consultar_duas(resposta_avisos(URGENTE_IDC), mni.ErroMNI('Não foi possível conectar ao tribunal.'))
         self.assertContains(resp, 'Não foi possível conectar ao tribunal.')
-        self.assertContains(resp, 'aria-label="Avisos urgentes"')
+        self.assertContains(resp, 'elo-atencao-item is-urgente')
         self.assertTrue(AvisoPendente.objects.get(id_aviso='7').urgente)
 
 
@@ -639,8 +643,8 @@ class SincronizacaoDosAvisosTests(Base):
         self.assertGreater(aviso.visto_em, aviso.recebido_em)
         self.assertEqual(AvisoPendente.objects.count(), 1)
         html = resp.content.decode()
+        self.assertLess(html.index('id="secao-aguardando"'), html.index('id="secao-abertas"'))
         self.assertLess(html.index('id="secao-abertas"'), html.index('Movimento do aviso 1'))
-        self.assertLess(html.index('Movimento do aviso 1'), html.index('id="secao-aguardando"'))
         self.assertContains(resp, '0 novos, 1 atualizado, 0 saíram')
 
     def test_novos_atualizados_e_os_que_sairam(self):
@@ -700,8 +704,8 @@ class SincronizacaoDosAvisosTests(Base):
         resp, _ = self.consultar(resposta_avisos(urgente_aberto, self.AGUARDANDO), todos_prazos=None)
         html = resp.content.decode()
         self.assertNotIn('id="secao-abertas"', html)
-        self.assertIn('Movimento do aviso 4', html[html.index('aria-label="Avisos urgentes"'):])
-        self.assertContains(resp, 'elo-kpi--prazo')
+        self.assertIn('Movimento do aviso 4', html[html.index('id="avisos-urgentes"'):html.index('id="fila-de-trabalho"')])
+        self.assertContains(resp, 'elo-atencao-prazo')
 
     def test_ultima_consulta_e_a_geral_bem_sucedida(self):
         from judicial.avisos import ultima_consulta
