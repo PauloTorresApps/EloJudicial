@@ -193,9 +193,16 @@ class ViewDocumentoTests(Base):
         self.amb1.save(update_fields=['homologacao'])
         self.informar_senha()
         recusa = CABECALHO.replace(b'true', b'false').replace(b'>ok<', b'>Erro processando opera\xc3\xa7\xc3\xa3o consultar<') + RODAPE
-        self.abrir(_Resposta(recusa))
+        self.abrir(_Resposta(recusa), nome='CERTANTCRIM1', evento='7')
         resp = self.client.get(self.url_processo(self.amb1))
-        self.assertContains(resp, 'Erro processando operação consultar. Este é um ambiente de homologação')
+        self.assertContains(resp, 'Não foi possível abrir o documento CERTANTCRIM1 do evento 7: Erro processando '
+                                  'operação consultar. Este é um ambiente de homologação')
+
+    def test_sem_nome_no_link_a_mensagem_usa_o_identificador(self):
+        self.informar_senha()
+        self.abrir(_Resposta(CABECALHO.replace(b'true', b'false') + RODAPE), evento='x')
+        self.assertContains(self.client.get(self.url_processo(self.amb1)),
+                            'Não foi possível abrir o documento d1:')
 
     def test_fora_da_homologacao_nao_fala_de_homologacao(self):
         self.informar_senha()
@@ -218,6 +225,6 @@ class ViewDocumentoTests(Base):
         self.informar_senha()
         with mock.patch('urllib.request.urlopen', return_value=_Resposta(RESPOSTA_PROCESSO)):
             resp = self.client.get(self.url_dados(self.amb1))
-        self.assertContains(resp, f'href="{self.url("d1")}?nome=INIC1"')
-        self.assertContains(resp, f'href="{self.url("d1a")}?nome=PROC1"')
+        self.assertContains(resp, f'href="{self.url("d1")}?nome=INIC1&amp;evento=1"')
+        self.assertContains(resp, f'href="{self.url("d1a")}?nome=PROC1&amp;evento=1"')  # anexo: evento do principal
         self.assertContains(resp, 'target="_blank" rel="noopener"')

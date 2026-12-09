@@ -24,3 +24,5 @@ nem reescrita. Se mudar, uma nova decisão a substitui.
 | [0014](0014-painel-em-fila-de-trabalho.md) | Painel em "Precisa da sua atenção", audiências de hoje e Fila de trabalho por etapa, com as listas recolhidas | Aceita | 2026-12-09 |
 | [0015](0015-prazos-abertos-por-vencimento-e-linha-ambar.md) | Prazo aberto em ordem de vencimento e linha dos prazos que vencem logo sempre âmbar | Aceita | 2026-12-09 |
 | [0016](0016-documento-indisponivel-em-homologacao.md) | Em homologação, a falha ao abrir um documento explica que o tribunal pode não ter o arquivo | Aceita | 2026-12-09 |
+| [0017](0017-partes-recolhidas-em-e-outros.md) | Polo com 3 ou mais partes mostra só a 1ª e recolhe as demais em "e outros" | Aceita | 2026-12-09 |
+| [0018](0018-nome-do-documento-nas-mensagens-de-erro.md) | Mensagens de erro ao abrir documento dizem qual documento e de qual evento | Aceita | 2026-12-09 |

@@ -155,15 +155,21 @@ def documento(request, sistema_pk, pk, numero, id_documento):
         messages.warning(request, f'Informe sua senha do {sistema.nome} para abrir o documento.')
         return redirect(pagina_processo)
 
+    # Nome do documento (ex.: CERTANTCRIM1) e número do evento vêm do link da tela do processo, só para as
+    # mensagens de erro dizerem qual documento falhou (judicial/docs/0018).
+    nome_documento = request.GET.get('nome', '').strip()[:120] or id_documento
+    evento = request.GET.get('evento', '').strip()
+    qual = f'o documento {nome_documento}' + (f' do evento {evento}' if evento.isdigit() else '')
+
     try:
         resultado = mni.consultar_documento(ambiente, credencial.login, senha_hash, numero, id_documento,
                                             chave=chaves_processo.lembrada(request, ambiente, numero))
     except mni.ErroMNI as exc:
-        messages.error(request, f'Não foi possível abrir o documento: {exc}')
+        messages.error(request, f'Não foi possível abrir {qual}: {exc}')
         return redirect(pagina_processo)
     if mni.falha_de_autenticacao(resultado):
         senhas.esquecer(request, sistema)
-        messages.error(request, 'O tribunal recusou a senha. Informe-a novamente para abrir o documento.')
+        messages.error(request, f'O tribunal recusou a senha. Informe-a novamente para abrir {qual}.')
         return redirect(pagina_processo)
     doc = resultado.por_id([id_documento]).get(id_documento) if resultado.sucesso else None
     if doc is None:
@@ -174,7 +180,7 @@ def documento(request, sistema_pk, pk, numero, id_documento):
             # recusa vem genérica (ex.: "Erro processando operação consultar"). judicial/docs/0016.
             motivo = motivo.rstrip('.') + ('. Este é um ambiente de homologação, onde o tribunal nem sempre tem o '
                                            'arquivo dos documentos: confira se ele abre no próprio sistema de homologação.')
-        messages.error(request, f'Não foi possível abrir o documento: {motivo}')
+        messages.error(request, f'Não foi possível abrir {qual}: {motivo}')
         return redirect(pagina_processo)
     return resposta_documento(request, doc.dados, doc.mimetype_base, doc.encoding, request.GET.get('nome', id_documento))
 

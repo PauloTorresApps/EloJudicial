@@ -344,15 +344,30 @@ def interromper_se_parada(execucao, agora=None):
     return True
 
 
+def ingestao_mudou(execucao):
+    """Se algum documento do retrato foi ingerido (ou reingerido) depois da preparação: o retrato, os alertas e a
+    estimativa da execução PREPARADA ficaram velhos (sintese/docs/0010)."""
+    atuais = fonte.arquivos_ingeridos(execucao.sintese.usuario, execucao.sintese.processo_id)
+    return any(atuais.get(id_doc) != arquivo_id
+               for id_doc, arquivo_id in execucao.documentos.values_list('id_documento', 'arquivo_id'))
+
+
 def nova_execucao(usuario, processo_id):
     """(execução, criada): a execução em andamento da síntese do processo, se houver; senão uma nova, em
-    PREPARANDO. Quem cria fixa os perfis e enfileira a preparação (sintese.tasks.gerar)."""
+    PREPARANDO. Quem cria fixa os perfis e enfileira a preparação (sintese.tasks.gerar).
+
+    A execução PREPARADA (ainda sem custo) cujos documentos foram ingeridos depois da preparação é descartada e
+    dá lugar a uma nova, para a síntese considerar o que foi ingerido (sintese/docs/0010)."""
     verificar_execucao_permitida()
     fonte.processo_do_usuario(usuario, processo_id)  # NaoEncontrado se não for do usuário
     sintese, _ = Sintese.objects.get_or_create(usuario=usuario, processo_id=processo_id)
     with transaction.atomic():
         Sintese.objects.select_for_update().get(pk=sintese.pk)
         for atual in sintese.execucoes.filter(estado__in=EM_ANDAMENTO).order_by('-pk'):
+            if atual.estado == Estado.PREPARADA and ingestao_mudou(atual):
+                _transicionar(_travar(atual.pk), Estado.PREPARADA, Estado.DESCARTADA,
+                              motivo='documentos ingeridos depois da preparação; preparada de novo')
+                continue
             if not interromper_se_parada(atual):
                 return atual, False
         return Execucao.objects.create(sintese=sintese), True

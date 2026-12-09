@@ -41,7 +41,17 @@
                 <li>Ligação entre peças: até US$ {{ estimativa.vincular|floatformat:4 }}</li>
                 <li>Redação: US$ {{ estimativa.consolidar|floatformat:4 }} · {{ estimativa.fases }} fase{{ estimativa.fases|pluralize }}</li>
             </ul>
-            {% if nao_ingeridas %}
+            {% if ingestao_mudou %}
+                {# Documentos ingeridos depois da preparação: estimativa e alertas estão velhos (sintese/docs/0010). #}
+                <div class="bg-orange-50 border border-orange-200 mb-4 px-3 py-2 rounded-default text-sm dark:bg-orange-500/10 dark:border-orange-500/30">
+                    <p class="font-medium text-important mb-1">Há documentos ingeridos depois desta preparação.</p>
+                    <p class="mb-2">A estimativa e os alertas abaixo não os consideram. Prepare de novo para incluí-los.</p>
+                    <form method="post" action="{% url 'sintese:gerar' processo.ambiente_id processo.numero %}">
+                        {% csrf_token %}
+                        {% component "unfold/components/button.html" with submit=1 variant="primary" icon="refresh" %}Preparar de novo{% endcomponent %}
+                    </form>
+                </div>
+            {% elif nao_ingeridas %}
                 <div class="bg-orange-50 border border-orange-200 mb-4 px-3 py-2 rounded-default text-sm dark:bg-orange-500/10 dark:border-orange-500/30">
                     <p class="font-medium text-important mb-1">Decisões não ingeridas: a síntese não as considera.</p>
                     <ul class="list-disc pl-6">{% for a in nao_ingeridas %}<li>{{ a.mensagem }}</li>{% endfor %}</ul>

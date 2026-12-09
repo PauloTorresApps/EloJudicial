@@ -257,6 +257,11 @@ _PRIORIDADE = {ArquivoIngerido.Situacao.PRONTO: 0, ArquivoIngerido.Situacao.PARC
                ArquivoIngerido.Situacao.SEM_TEXTO: 1}
 
 
+def arquivos_ingeridos(usuario, processo_id):
+    """{id_documento: id do arquivo} que a síntese usaria agora (o mesmo critério de ler)."""
+    return {id_doc: oc.arquivo_id for id_doc, oc in _ocorrencias(processo_do_usuario(usuario, processo_id)).items()}
+
+
 def _ocorrencias(registro):
     """{id_documento: Ocorrencia}: o arquivo concluído mais recente do usuário, preferindo os com texto."""
     arquivos = (ArquivoIngerido.objects

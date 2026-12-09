@@ -63,6 +63,25 @@ class Telas(BaseConsolidacao):
         self.assertEqual(Execucao.objects.count(), 1)
         self.assertEqual(e.estado, Estado.PREPARADA)
 
+    def test_ingerir_depois_da_preparacao_prepara_de_novo(self):
+        e = self.gerar_pela_tela()  # a decisão ainda não foi ingerida
+        self.assertTrue(e.alertas.filter(regra='decisao_nao_ingerida').exists())
+        self.assertNotContains(self.client.get(self.url('execucao', e)), 'Preparar de novo')
+
+        self.com_paginas(DECISAO, TEXTO_DECISAO)
+        pagina = self.client.get(self.url('execucao', e))
+        self.assertContains(pagina, 'Há documentos ingeridos depois desta preparação.')
+        self.assertNotContains(pagina, 'Decisões não ingeridas')
+
+        with self.captureOnCommitCallbacks(execute=True):
+            resposta = self.client.post(reverse('sintese:gerar', args=[self.ambiente.pk, NUMERO]))
+        nova = Execucao.objects.order_by('-pk').first()
+        self.assertRedirects(resposta, self.url('execucao', nova))
+        e.refresh_from_db()
+        self.assertEqual((e.estado, nova.estado), (Estado.DESCARTADA, Estado.PREPARADA))
+        self.assertFalse(nova.alertas.filter(regra='decisao_nao_ingerida').exists())
+        self.assertNotContains(self.client.get(self.url('execucao', nova)), 'Preparar de novo')
+
     def test_processo_nao_consultado(self):
         resposta = self.client.post(reverse('sintese:gerar', args=[self.ambiente.pk, '00000000000000000000']), follow=True)
         self.assertContains(resposta, 'Consulte o processo antes')

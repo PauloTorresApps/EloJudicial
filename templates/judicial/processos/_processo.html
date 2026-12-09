@@ -220,7 +220,7 @@
                                         {% for doc in mov.documentos %}
                                             <li class="elo-documento">
                                                 {% include "judicial/processos/_selecao_documento.html" %}
-                                                <a href="{% url 'sistemas:documento' sistema.pk ambiente.pk numero doc.id %}?nome={{ doc.nome|urlencode }}" target="_blank" rel="noopener"
+                                                <a href="{% url 'sistemas:documento' sistema.pk ambiente.pk numero doc.id %}?nome={{ doc.nome|urlencode }}&amp;evento={{ mov.numero }}" target="_blank" rel="noopener"
                                                    title="Abrir {{ doc.descricao|default:doc.nome }}{% if doc.data_hora %} · {{ doc.data_hora|date:'d/m/Y H:i' }}{% endif %}{% if doc.tamanho_formatado %} · {{ doc.tamanho_formatado }}{% endif %}">
                                                     <span class="material-symbols-outlined" aria-hidden="true">{% if doc.mimetype == 'application/pdf' %}picture_as_pdf{% else %}description{% endif %}</span>{{ doc.nome }}
                                                     {% if doc.nivel_sigilo %}<span class="material-symbols-outlined" title="Sigiloso">lock</span>{% endif %}
@@ -229,7 +229,7 @@
                                             {% for v in doc.vinculados %}
                                                 <li class="elo-documento elo-documento--vinculado">
                                                     {% include "judicial/processos/_selecao_documento.html" with doc=v %}
-                                                    <a href="{% url 'sistemas:documento' sistema.pk ambiente.pk numero v.id %}?nome={{ v.nome|urlencode }}" target="_blank" rel="noopener" title="Abrir {{ v.descricao|default:v.nome }}">
+                                                    <a href="{% url 'sistemas:documento' sistema.pk ambiente.pk numero v.id %}?nome={{ v.nome|urlencode }}&amp;evento={{ mov.numero }}" target="_blank" rel="noopener" title="Abrir {{ v.descricao|default:v.nome }}">
                                                         <span class="material-symbols-outlined" aria-hidden="true">attach_file</span>{{ v.nome }}
                                                     </a>
                                                 </li>

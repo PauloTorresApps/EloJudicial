@@ -89,6 +89,7 @@ def _contexto_da_execucao(request, e):
     if e.estado == Estado.PREPARADA:
         contexto['estimativa'] = llm.estimar_execucao(e)
         contexto['nao_ingeridas'] = [a for a in alertas if a.regra == 'decisao_nao_ingerida']
+        contexto['ingestao_mudou'] = fluxo.ingestao_mudou(e)
     contexto.update(_andamento(e))
     versao = fluxo.versao_atual(e)
     if versao:
