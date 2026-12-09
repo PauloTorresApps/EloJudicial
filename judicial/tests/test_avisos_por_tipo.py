@@ -299,6 +299,15 @@ class PainelDoDiaTests(Base):
         self.assertContains(resp, '1 prazo vence nos próximos 5 dias')
         self.assertContains(resp, 'O primeiro vence <strong>amanhã, 09/12/2026</strong>', html=False)
 
+    def test_nota_dos_urgentes_no_plural(self):
+        self.informar_senha()
+        resp, _ = self.consultar(resposta_avisos(
+            aviso_xml('1', 'URG', NUMERO, '2026-11-20T10:00:00-03:00', status='Aguardando Abertura'),
+            aviso_xml('2', 'URG', NUMERO, '2026-11-21T10:00:00-03:00', status='Aguardando Abertura'),
+            aviso_xml('3', 'URG', OUTRO, '2026-11-22T10:00:00-03:00', status='Aguardando Abertura'),
+        ))
+        self.assertContains(resp, '2 processos com urgentes</span>', html=False)
+
     def test_filtro_todos_os_prazos_acompanha_o_resumo_redesenhado(self):
         self.informar_senha()
         resp, _ = self.consultar(SEM_AVISOS, todos_prazos='true')

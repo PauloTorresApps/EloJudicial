@@ -279,6 +279,12 @@ html:root {
     --elo-azul-fundo: var(--color-primary-100);
     --elo-cinza: var(--color-base-500);
     --elo-cinza-fundo: var(--color-base-100);
+    /* Etapas da Fila de trabalho do Painel (canvas da judicial/docs/0014). */
+    --elo-etapa-ciencia: #1E4B8F;
+    --elo-etapa-prazo: #B7791F;
+    --elo-etapa-peticao: #6B5BA8;
+    --elo-etapa-audiencia: #2F7D6D;
+    --elo-etapa-ativa-fundo: #F2F6FC;
 }
 
 html.dark:root {
@@ -298,6 +304,11 @@ html.dark:root {
     --elo-azul-fundo: rgb(130 174 230 / 0.14);
     --elo-cinza: var(--color-base-400);
     --elo-cinza-fundo: rgb(148 163 184 / 0.12);
+    --elo-etapa-ciencia: var(--color-primary-400);
+    --elo-etapa-prazo: #E3AE55;
+    --elo-etapa-peticao: #A99CE0;
+    --elo-etapa-audiencia: #5FBCA7;
+    --elo-etapa-ativa-fundo: var(--elo-azul-fundo);
 }
 
 /* ---------- Cabeçalho do Painel ---------- */
@@ -994,12 +1005,6 @@ td.elo-avisos-assunto {
     white-space: normal;
 }
 
-/* Título das seções do Painel (situação) e a descrição ao lado. */
-.elo-secao-titulo {
-    column-gap: 0.75rem;
-    row-gap: 0.25rem;
-}
-
 /* ---------- Grupos por tipo de petição (tipoPeticao do eproc): ícone antes do título do cartão ---------- */
 .elo-grupo-peticao {
     color: var(--elo-ciano);
@@ -1099,7 +1104,7 @@ td.elo-avisos-assunto {
 
 .elo-atencao-item.is-urgente {
     --atencao-cor: var(--elo-vermelho);
-    --atencao-fundo: var(--elo-urgente-fundo);
+    --atencao-fundo: var(--elo-vermelho-fundo);  /* o do ícone, o mesmo da etiqueta URGENTE */
     align-items: flex-start;
     background: var(--elo-superficie);  /* fundo branco; o tom claro de vermelho fica no botão */
 }
@@ -1116,12 +1121,6 @@ td.elo-avisos-assunto {
     height: 2.25rem;
     justify-content: center;
     width: 2.25rem;
-}
-
-.elo-atencao-item.is-urgente .elo-atencao-icone {
-    /* Mesmo tom da etiqueta URGENTE (elo-etiqueta--urgente). */
-    background: var(--elo-vermelho-fundo);
-    color: var(--elo-vermelho);
 }
 
 .elo-atencao-corpo {
@@ -1166,10 +1165,11 @@ td.elo-avisos-assunto {
 
 .elo-botao-prazo--urgente:hover {
     background: var(--elo-urgente-fundo);
-    box-shadow: 0 6px 14px -8px rgb(179 15 47 / 0.45);
+    box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--elo-vermelho) 45%, transparent);
 }
 
-.elo-link-acao {
+.elo-link-acao,
+.elo-abrir-lista {
     align-items: center;
     background: none;
     border: 0;
@@ -1249,23 +1249,12 @@ td.elo-avisos-assunto {
     padding: 0.25rem 1.25rem 0.75rem;
 }
 
-/* Cores das etapas (canvas da 0014): ciência azul, prazo âmbar, petição roxo, audiência verde-azulado. */
-.elo-fila-aba,
-.elo-fila-painel {
-    --etapa-cor: #1E4B8F;
-}
-
-.elo-fila--abertas { --etapa-cor: #B7791F; }
-.elo-fila--peticoes { --etapa-cor: #6B5BA8; }
-.elo-fila--audiencia { --etapa-cor: #2F7D6D; }
-.elo-fila--outros { --etapa-cor: #64748B; }
-
-html.dark .elo-fila-aba,
-html.dark .elo-fila-painel { --etapa-cor: #82AEE6; }
-html.dark .elo-fila--abertas { --etapa-cor: #E3AE55; }
-html.dark .elo-fila--peticoes { --etapa-cor: #A99CE0; }
-html.dark .elo-fila--audiencia { --etapa-cor: #5FBCA7; }
-html.dark .elo-fila--outros { --etapa-cor: #94A3B8; }
+/* Cada aba na cor da sua etapa (tokens --elo-etapa-*). */
+.elo-fila-aba { --etapa-cor: var(--elo-etapa-ciencia); }
+.elo-fila--abertas { --etapa-cor: var(--elo-etapa-prazo); }
+.elo-fila--peticoes { --etapa-cor: var(--elo-etapa-peticao); }
+.elo-fila--audiencia { --etapa-cor: var(--elo-etapa-audiencia); }
+.elo-fila--outros { --etapa-cor: var(--elo-cinza); }
 
 .elo-fila-aba {
     align-items: flex-start;
@@ -1285,11 +1274,9 @@ html.dark .elo-fila--outros { --etapa-cor: #94A3B8; }
 .elo-fila-aba:hover { border-color: color-mix(in srgb, var(--etapa-cor) 45%, var(--elo-borda)); }
 
 .elo-fila-aba.is-ativa {
-    background: #F2F6FC;
+    background: var(--elo-etapa-ativa-fundo);
     border-color: var(--etapa-cor);
 }
-
-html.dark .elo-fila-aba.is-ativa { background: rgb(130 174 230 / 0.1); }
 
 .elo-fila-aba-nome {
     align-items: center;
@@ -1385,17 +1372,7 @@ html.dark .elo-fila-aba.is-ativa { background: rgb(130 174 230 / 0.1); }
 .elo-fila-acao { text-align: right; width: 9rem; }
 
 .elo-abrir-lista {
-    align-items: center;
-    background: none;
-    border: 0;
-    border-radius: 0.375rem;
-    color: var(--elo-azul);
-    cursor: pointer;
-    display: inline-flex;
     font-size: 0.8125rem;
-    font-weight: 600;
-    gap: 0.125rem;
-    min-height: 2.75rem;
     padding: 0 0.5rem;
     white-space: nowrap;
 }

@@ -69,13 +69,7 @@ Estilos em core/static/elojudicial/tema.css (elo-avisos-*): o CSS do Unfold vem 
                         <td class="elo-avisos-acao">
                             {% if aviso.pode_abrir_prazo %}
                                 {# Confirmação em _modal_abrir_prazo: dá ciência da intimação e não pode ser desfeita. #}
-                                <button type="button" class="elo-botao-prazo"
-                                        data-url="{% url 'painel:abrir_prazo' aviso.pk %}" data-processo="{{ item.numero_formatado|default:'sem número' }}"
-                                        data-aguardando="{{ aviso.aguardando_no_processo|default:1 }}" data-por-processo="{{ aviso.numero_processo|yesno:'1,' }}"
-                                        data-movimento="{% if aviso.evento %}Evento {{ aviso.evento }}{% if aviso.movimento %} · {% endif %}{% endif %}{{ aviso.movimento|default:aviso.tipo }}"
-                                        x-on:click="prazo = { ...$el.dataset }">
-                                    <span class="material-symbols-outlined" aria-hidden="true">timer</span>Abrir prazo
-                                </button>
+                                {% include "judicial/processos/_botao_abrir_prazo.html" with numero_formatado=item.numero_formatado classe="" %}
                             {% elif aviso.ciencia_em and not aviso.prazo_aberto %}
                                 <div class="elo-avisos-suave" title="Ciência dada pelo EloJudicial; o tribunal não informou o prazo final">Ciência em {{ aviso.ciencia_em|date:"d/m/Y H:i" }}</div>
                             {% endif %}

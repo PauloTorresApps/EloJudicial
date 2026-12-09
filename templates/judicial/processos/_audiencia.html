@@ -6,10 +6,10 @@ aparece com o "Ver todas").
     <span class="elo-pauta-hora">{{ a.horario|time:"H:i" }}</span>
     <span class="elo-pauta-texto">
         {{ a.aviso.audiencia_descricao|default:"Audiência" }}
-        {% if a.aviso.numero_processo %}<span class="elo-pauta-numero">{{ a.aviso.numero_formatado }}</span>{% endif %}
+        {% if a.aviso.numero_processo %}<span class="elo-pauta-numero">{{ a.aviso.numero_processo_formatado }}</span>{% endif %}
     </span>
     {% if a.aviso.numero_processo %}
         <a href="{% url 'sistemas:processo' sistema.pk ambiente.pk a.aviso.numero_processo %}" class="elo-pauta-abrir"
-           aria-label="Abrir o processo {{ a.aviso.numero_formatado }}"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></a>
+           aria-label="Abrir o processo {{ a.aviso.numero_processo_formatado }}"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></a>
     {% endif %}
 </li>

@@ -6,7 +6,7 @@ Painel dos avisos pendentes (judicial/docs/0014), redesenhado inteiro pelo botã
   audiências de hoje. Usam todos os avisos: o toggle não os esconde;
 - "Fila de trabalho": uma aba por etapa (seção: aguardando abertura, prazo aberto, petições, aguardando
   audiência, outros), com a tabela dos tipos de aviso; "Abrir lista" mostra os avisos do tipo (recolhidos).
-Contexto: secoes, etapa_inicial, urgentes, total_urgentes, total_avisos, total_processos, prazos, audiencias, novos,
+Contexto: secoes, etapa_inicial, urgentes, total_avisos, total_processos, prazos, audiencias, novos,
 sincronizacao, consultando, pedir_senha, erro, resultado, falha, consultado_em, ultima_consulta, todos_prazos.
 Os avisos espelham a última consulta ao tribunal (judicial/docs/0012); "Todos os prazos" só filtra a exibição.
 "prazo" (Alpine): o aviso cujo prazo o usuário quer abrir; abre o diálogo de confirmação (_modal_abrir_prazo).
@@ -72,7 +72,7 @@ Os avisos espelham a última consulta ao tribunal (judicial/docs/0012); "Todos o
             <section id="avisos-urgentes" class="elo-quadro elo-atencao" aria-labelledby="atencao-titulo">
                 <div class="elo-quadro-topo">
                     <h3 id="atencao-titulo" class="elo-quadro-titulo">Precisa da sua atenção</h3>
-                    {% if urgentes %}<span class="elo-quadro-nota">{{ urgentes.processos|length }} processo{{ urgentes.processos|length|pluralize }} com urgente{{ total_urgentes|pluralize }}</span>{% endif %}
+                    {% if urgentes %}<span class="elo-quadro-nota">{{ urgentes.processos|length }} processo{{ urgentes.processos|length|pluralize }} com urgente{{ urgentes.total_avisos|pluralize }}</span>{% endif %}
                 </div>
                 <ul class="elo-atencao-lista">
                     {% for item in urgentes.processos %}{% with p=item.registro %}{% for aviso in item.avisos %}
@@ -98,14 +98,7 @@ Os avisos espelham a última consulta ao tribunal (judicial/docs/0012); "Todos o
                                 </p>
                             </div>
                             {% if aviso.pode_abrir_prazo %}
-                                {# Mesmo diálogo de confirmação das listas (_modal_abrir_prazo). #}
-                                <button type="button" class="elo-botao-prazo elo-botao-prazo--urgente"
-                                        data-url="{% url 'painel:abrir_prazo' aviso.pk %}" data-processo="{{ item.numero_formatado|default:'sem número' }}"
-                                        data-aguardando="{{ aviso.aguardando_no_processo|default:1 }}" data-por-processo="{{ aviso.numero_processo|yesno:'1,' }}"
-                                        data-movimento="{% if aviso.evento %}Evento {{ aviso.evento }}{% if aviso.movimento %} · {% endif %}{% endif %}{{ aviso.movimento|default:aviso.tipo }}"
-                                        x-on:click="prazo = { ...$el.dataset }">
-                                    <span class="material-symbols-outlined" aria-hidden="true">timer</span>Abrir prazo
-                                </button>
+                                {% include "judicial/processos/_botao_abrir_prazo.html" with numero_formatado=item.numero_formatado classe="elo-botao-prazo--urgente" %}
                             {% endif %}
                         </li>
                     {% endfor %}{% endwith %}{% endfor %}
@@ -168,7 +161,7 @@ Os avisos espelham a última consulta ao tribunal (judicial/docs/0012); "Todos o
                 {% endfor %}
             </div>
             {% for secao in secoes %}
-                <div role="tabpanel" id="secao-{{ secao.codigo }}" aria-labelledby="aba-{{ secao.codigo }}" class="elo-fila-painel elo-fila--{{ secao.codigo }}"
+                <div role="tabpanel" id="secao-{{ secao.codigo }}" aria-labelledby="aba-{{ secao.codigo }}" class="elo-fila-painel"
                      x-show="etapa === '{{ secao.codigo }}'"{% if secao.codigo != etapa_inicial %} x-cloak{% endif %}>
                     <p class="elo-fila-dica">{{ secao.descricao }}</p>
                     {% if secao.grupos %}
@@ -188,7 +181,7 @@ Os avisos espelham a última consulta ao tribunal (judicial/docs/0012); "Todos o
                                             <th scope="row">
                                                 <span class="elo-fila-tipo">
                                                     {% if grupo.por_peticao %}<span class="elo-grupo-peticao material-symbols-outlined" title="Tipo de petição" aria-hidden="true">description</span>{% endif %}{{ grupo.titulo }}
-                                                    {% if grupo.codigo == 'URG' %}<span class="elo-etiqueta elo-etiqueta--urgente">urgente</span>{% endif %}
+                                                    {% if grupo.urgente %}<span class="elo-etiqueta elo-etiqueta--urgente">urgente</span>{% endif %}
                                                 </span>
                                             </th>
                                             <td class="elo-fila-numero"><strong>{{ grupo.processos|length }}</strong></td>

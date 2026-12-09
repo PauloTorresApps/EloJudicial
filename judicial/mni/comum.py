@@ -142,7 +142,7 @@ class DescricaoAviso:
 
     @property
     def numero_processo_formatado(self):
-        return formatar_numero_processo(self.numero_processo)
+        return formatar_numero_processo(self.numero_processo) if self.numero_processo else ''
 
     @property
     def prazo_descricao(self):
@@ -154,10 +154,6 @@ class DescricaoAviso:
             singular, plural = UNIDADES_PRAZO[self.tipo_prazo]
             return f'{self.prazo} {singular if self.prazo == 1 else plural}'
         return '—'
-
-    @property
-    def numero_formatado(self):
-        return formatar_numero_processo(self.numero_processo) if self.numero_processo else ''
 
     @property
     def prazo_aberto(self):

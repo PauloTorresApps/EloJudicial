@@ -1,0 +1,11 @@
+{% comment %}
+Botão "Abrir prazo" de um aviso: abre o diálogo de confirmação (_modal_abrir_prazo), que dá ciência no tribunal e não
+pode ser desfeito. Parâmetros: aviso, numero_formatado (do processo) e classe (modificador opcional, ex.: elo-botao-prazo--urgente).
+{% endcomment %}
+<button type="button" class="elo-botao-prazo{% if classe %} {{ classe }}{% endif %}"
+        data-url="{% url 'painel:abrir_prazo' aviso.pk %}" data-processo="{{ numero_formatado|default:'sem número' }}"
+        data-aguardando="{{ aviso.aguardando_no_processo|default:1 }}" data-por-processo="{{ aviso.numero_processo|yesno:'1,' }}"
+        data-movimento="{% if aviso.evento %}Evento {{ aviso.evento }}{% if aviso.movimento %} · {% endif %}{% endif %}{{ aviso.movimento|default:aviso.tipo }}"
+        x-on:click="prazo = { ...$el.dataset }">
+    <span class="material-symbols-outlined" aria-hidden="true">timer</span>Abrir prazo
+</button>

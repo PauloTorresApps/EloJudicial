@@ -90,6 +90,7 @@ class ClienteMNITests(TestCase):
         self.assertEqual(recente.prazo_descricao, 'Sem prazo')
         self.assertEqual(antigo.tipo, 'Intimação')
         self.assertEqual(antigo.numero_processo_formatado, '0001234-14.2024.8.27.2729')
+        self.assertEqual(AvisoPendente(numero_processo=None).numero_processo_formatado, '')  # sem número: vazio
         self.assertEqual(antigo.destinatario, 'MINISTÉRIO PÚBLICO DO ESTADO DO TOCANTINS')
         self.assertEqual(antigo.orgao_julgador, '1ª Vara Cível de Palmas')
         self.assertEqual(antigo.prazo_descricao, '15 dias')

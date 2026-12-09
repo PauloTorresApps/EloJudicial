@@ -388,6 +388,11 @@ class GrupoDeAvisos:
     _por_chave: dict = field(default_factory=dict, repr=False, compare=False)  # chave_do_processo → item
 
     @property
+    def urgente(self):
+        """Grupo do tipo de comunicação "Urgente" (código URG do MNI)."""
+        return self.codigo == URGENTE
+
+    @property
     def total_avisos(self):
         return sum(len(p.avisos) for p in self.processos)
 
@@ -419,7 +424,7 @@ def _adicionar(grupo, aviso):
 def _por_vencimento(avisos):
     """Do prazo final (finalPrazo do tribunal) mais próximo ao mais distante; sem a data, no fim, do mais recente
     ao mais antigo."""
-    return sorted(_por_data(avisos), key=lambda a: (a.data_final_prazo is None, a.data_final_prazo or 0))
+    return sorted(_por_data(avisos), key=lambda a: ((final := a.data_final_prazo) is None, final or 0))
 
 
 def agrupar_por_tipo(avisos, ordenar=_por_data):

@@ -413,7 +413,6 @@ def _contexto_avisos(request, ambiente, credencial, consulta=None, todos_prazos=
         'secoes': secoes, 'urgentes': urgentes,
         # Aba aberta na Fila de trabalho: a primeira etapa com avisos.
         'etapa_inicial': next((s.codigo for s in secoes if s.total_avisos), secoes[0].codigo),
-        'total_urgentes': urgentes.total_avisos if urgentes else 0,
         'total_avisos': len(guardados),
         'total_processos': len({chave_do_processo(a) for a in guardados}),
         'prazos': resumir_prazos(todos, timezone.localdate()),
