@@ -644,10 +644,10 @@ class LimiteDosAvisosTests(Base):
 
         with mock.patch.object(base, 'TAMANHO_MAXIMO', 1000), \
                 mock.patch('urllib.request.urlopen', return_value=_Resposta(AVISOS_3_0)):
-            resultado, novos = avisos.consultar_e_registrar(self.user, self.amb, '123', 'h')
+            resultado, sinc = avisos.consultar_e_registrar(self.user, self.amb, '123', 'h')
         self.assertGreater(len(AVISOS_3_0), 1000)
         self.assertTrue(resultado.sucesso)
-        self.assertEqual(len(novos), 2)
+        self.assertEqual(len(sinc.novos), 2)
 
     def test_acima_do_limite_dos_avisos_grava_a_parte_que_chegou(self):
         from judicial import avisos

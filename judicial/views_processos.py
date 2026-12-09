@@ -20,7 +20,7 @@ from .preferencias import ambiente_padrao, avisos_todos_prazos, definir_avisos_t
 from . import chaves_processo
 from .selecao_documentos import documentos_da_tabela, lembrar_documentos, selecao_inicial
 from .avisos import (
-    agrupar_urgentes, avisos_guardados, resumir_prazos, separar_por_situacao, ultima_consulta,
+    agrupar_urgentes, avisos_guardados, filtrar_por_prazo, resumir_prazos, separar_por_situacao, ultima_consulta,
 )
 from .views_sistemas import (
     SESSAO_AMBIENTE, _avisos_ja_consultados, _destino_seguro, ambiente_ativo, ambiente_de_trabalho, consultar_avisos,
@@ -299,10 +299,8 @@ def painel(request):
         return redirect('inicio')
     request.session[SESSAO_AMBIENTE] = ambiente.pk
     credencial = credencial_do_usuario(request, ambiente.sistema)
-    senha_ok = senhas.obter(request, ambiente.sistema) is not None
     contexto = _contexto_avisos(request, ambiente, credencial)
-    contexto['senha_ok'] = senha_ok
-    contexto['pedir_senha'] = credencial is None or not senha_ok
+    contexto['senha_ok'] = senhas.obter(request, ambiente.sistema) is not None
     contexto['consultar_agora'] = not contexto['pedir_senha'] and not _avisos_ja_consultados(request, ambiente)
     contexto['padrao'] = ambiente_padrao(request.user)
     return render(request, 'judicial/painel.html', contexto)
@@ -311,8 +309,9 @@ def painel(request):
 def painel_avisos(request):
     """Fragmento: consulta os avisos no tribunal (consultarAvisosPendentes) e redesenha os grupos.
 
-    O toggle "todos os prazos" do Painel chega em ?todos_prazos=true (desligado, não vem) e fica guardado
-    nas preferências do usuário.
+    O toggle "Todos os prazos" do Painel chega em ?todos_prazos=true (desligado, não vem) e fica guardado
+    nas preferências do usuário. Ele só filtra a exibição (judicial/docs/0012): com ?so_filtro=1 (troca do
+    toggle) a tela é redesenhada sem consultar o tribunal.
     """
     ambiente = ambiente_de_trabalho(request)
     if ambiente is None:
@@ -321,7 +320,7 @@ def painel_avisos(request):
     if todos_prazos != avisos_todos_prazos(request.user):
         definir_avisos_todos_prazos(request.user, todos_prazos)
     credencial = credencial_do_usuario(request, ambiente.sistema)
-    consulta = consultar_avisos(request, ambiente, credencial, todos_prazos=todos_prazos)
+    consulta = None if request.GET.get('so_filtro') == '1' else consultar_avisos(request, ambiente, credencial)
     contexto = _contexto_avisos(request, ambiente, credencial, consulta=consulta, todos_prazos=todos_prazos)
     return render(request, 'judicial/processos/_avisos_por_tipo.html', contexto)
 
@@ -392,16 +391,21 @@ def _mensagem_prazos_abertos(request, numero, atingidos, todos):
 
 
 def _contexto_avisos(request, ambiente, credencial, consulta=None, todos_prazos=None):
-    """Contexto de _avisos_por_tipo.html. todos_prazos: o filtro da consulta; sem ele, a preferência guardada."""
-    guardados = list(avisos_guardados(request.user, ambiente).select_related('processo'))
-    secoes = separar_por_situacao(guardados)
-    urgentes = agrupar_urgentes(guardados)
+    """Contexto de _avisos_por_tipo.html. todos_prazos: o filtro da exibição; sem ele, a preferência guardada."""
+    if todos_prazos is None:
+        todos_prazos = avisos_todos_prazos(request.user)
+    todos = list(avisos_guardados(request.user, ambiente).select_related('processo'))
+    # O filtro vale para as seções e os totais. Os urgentes e o próximo prazo final usam todos os avisos: o
+    # toggle não pode esconder um urgente nem o aviso de um prazo que está acabando.
+    guardados = filtrar_por_prazo(todos, todos_prazos)
+    secoes = separar_por_situacao(guardados, com_abertas=todos_prazos)
+    urgentes = agrupar_urgentes(todos)
     registros = {p.registro.pk: p.registro for g in [urgentes, *(g for s in secoes for g in s.grupos)] if g
                  for p in g.processos if p.registro}
     _resumir_processos(registros.values())
     # Para o diálogo de abertura de prazo: quantos avisos de cada processo aguardam abertura.
-    aguardando = Counter(a.numero_processo for a in guardados if a.pode_abrir_prazo and a.numero_processo)
-    for a in guardados:
+    aguardando = Counter(a.numero_processo for a in todos if a.pode_abrir_prazo and a.numero_processo)
+    for a in todos:
         a.aguardando_no_processo = aguardando.get(a.numero_processo, 0)
     return {
         'ambiente': ambiente, 'sistema': ambiente.sistema, 'credencial': credencial,
@@ -409,9 +413,10 @@ def _contexto_avisos(request, ambiente, credencial, consulta=None, todos_prazos=
         'total_urgentes': urgentes.total_avisos if urgentes else 0,
         'total_avisos': len(guardados),
         'total_processos': len({a.numero_processo or a.pk for a in guardados}),
-        'prazos': resumir_prazos(guardados, timezone.localdate()),
+        'prazos': resumir_prazos(todos, timezone.localdate()),
         'ultima_consulta': ultima_consulta(request.user, ambiente),
         'voltar_para': reverse('painel:index'),
-        'todos_prazos': avisos_todos_prazos(request.user) if todos_prazos is None else todos_prazos,
+        'pedir_senha': credencial is None or senhas.obter(request, ambiente.sistema) is None,  # a consulta pode mudar
+        'todos_prazos': todos_prazos,
         **(consulta or {'novos': set()}),
     }

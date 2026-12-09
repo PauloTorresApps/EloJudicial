@@ -46,9 +46,9 @@ class ClienteMNITests(TestCase):
         p.start()
         self.addCleanup(p.stop)
 
-    def _consultar(self, todos_prazos=False, **kw):
+    def _consultar(self, **kw):
         with mock.patch('urllib.request.urlopen', **kw) as urlopen:
-            resultado = mni.consultar_avisos_pendentes(self.ambiente, '123', 'S3nh@<&>', todos_prazos=todos_prazos)
+            resultado = mni.consultar_avisos_pendentes(self.ambiente, '123', 'S3nh@<&>')
         return resultado, urlopen
 
     def test_requisicao_enviada(self):
@@ -62,12 +62,7 @@ class ClienteMNITests(TestCase):
         self.assertIn('S3nh@&lt;&amp;&gt;', corpo)  # caracteres especiais escapados
         # Pede os detalhes de cada aviso (movimento, situação, audiência), depois do consultante.
         self.assertRegex(corpo, r'</ns\d:consultante><ns\d:outroParametro nome="informacoesDetalhadas" valor="true" />')
-        # Filtro todosPrazos sempre explícito (ausente, o eproc usaria a configuração do usuário de serviço).
-        self.assertRegex(corpo, r'<ns\d:outroParametro nome="todosPrazos" valor="false" />')
-
-    def test_todos_os_prazos(self):
-        _, urlopen = self._consultar(todos_prazos=True, return_value=_Resposta(RESPOSTA_OK))
-        corpo = urlopen.call_args.args[0].data.decode()
+        # todosPrazos sempre ligado e explícito (ausente, o eproc usaria a configuração do usuário de serviço).
         self.assertRegex(corpo, r'<ns\d:outroParametro nome="todosPrazos" valor="true" />')
         self.assertNotIn('valor="false"', corpo)
 
@@ -251,7 +246,7 @@ class TelaAvisosTests(TestCase):
 
 
 class RegistroAvisosTests(TestCase):
-    """O tribunal entrega cada aviso pendente uma única vez: tudo o que chega fica guardado."""
+    """Tudo o que chega fica guardado, e os avisos guardados espelham a última consulta (judicial/docs/0012)."""
 
     SENHA = 'S3nh@'
     NUMERO_1 = '0001234-14.2024.8.27.2729'
@@ -304,16 +299,18 @@ class RegistroAvisosTests(TestCase):
         self.assertEqual(audiencia.data_audiencia.isoformat(), '2027-03-29T19:00:00+00:00')  # 16 h em Brasília
         self.assertEqual(audiencia.audiencia_descricao, 'Audiência designada')
 
-    def test_avisos_continuam_na_tela_depois_que_o_tribunal_deixa_de_devolve_los(self):
+    def test_avisos_que_o_tribunal_deixa_de_devolver_saem_do_painel_sem_ser_apagados(self):
         resp = self.consultar(RESPOSTA_OK)
         self.assertContains(resp, '2 avisos pendentes')
         self.assertContains(resp, self.ROTULO_NOVO, count=2)
 
-        resp = self.consultar(RESPOSTA_SEM_AVISOS)  # o tribunal já os entregou
-        self.assertContains(resp, '2 avisos pendentes')
-        self.assertContains(resp, self.NUMERO_1)
-        self.assertNotContains(resp, self.ROTULO_NOVO)
-        self.assertNotContains(resp, 'Tudo em dia!')
+        resp = self.consultar(RESPOSTA_SEM_AVISOS)  # deixaram de estar pendentes no tribunal
+        self.assertContains(resp, 'Tudo em dia!')
+        self.assertNotContains(resp, self.NUMERO_1)
+        self.assertContains(resp, '0 novos, 0 atualizados, 2 saíram')
+        self.assertEqual(AvisoPendente.objects.count(), 2)  # o registro fica (histórico, ciência, teor)
+        self.assertFalse(AvisoPendente.objects.filter(pendente=True).exists())
+        self.assertFalse(AvisoPendente.objects.filter(encerrado_em__isnull=True).exists())
 
     def test_aviso_devolvido_de_novo_nao_e_duplicado(self):
         self.consultar(RESPOSTA_OK)
@@ -341,12 +338,18 @@ class RegistroAvisosTests(TestCase):
         self.assertContains(resp, 'Não foi possível conectar ao tribunal')
         self.assertContains(resp, self.NUMERO_1)
 
-    def test_aviso_que_deixou_de_ser_pendente_sai_da_lista(self):
+    def test_aviso_que_volta_a_vir_volta_ao_painel(self):
         self.consultar(RESPOSTA_OK)
-        AvisoPendente.objects.filter(id_aviso='000000000000001').update(pendente=False)
-        resp = self.consultar(RESPOSTA_SEM_AVISOS)
-        self.assertContains(resp, '1 aviso pendente')
-        self.assertNotContains(resp, self.NUMERO_1)
+        self.consultar(RESPOSTA_SEM_AVISOS)
+        resp = self.consultar(RESPOSTA_OK)
+        self.assertContains(resp, '2 avisos pendentes')
+        self.assertContains(resp, '0 novos, 2 atualizados, 0 saíram')
+        self.assertNotContains(resp, self.ROTULO_NOVO)  # não é novo: o mesmo registro voltou
+        self.assertEqual(AvisoPendente.objects.filter(pendente=True, encerrado_em__isnull=True).count(), 2)
+
+    def test_sem_alteracoes(self):
+        self.consultar(RESPOSTA_OK)
+        self.assertContains(self.consultar(RESPOSTA_OK), 'sem alterações')
 
     def test_sem_senha_a_pagina_mostra_os_avisos_guardados(self):
         self.consultar(RESPOSTA_OK)

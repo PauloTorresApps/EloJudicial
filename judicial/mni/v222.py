@@ -36,7 +36,7 @@ class ClienteMNI222(ClienteMNI):
     # --- envelopes ---------------------------------------------------------------------------
 
     @staticmethod
-    def envelope_avisos_pendentes(login, senha, todos_prazos=False, tipos=()):
+    def envelope_avisos_pendentes(login, senha, tipos=()):
         # O tipoConsultarAvisosPendentes do 2.2.2 não tem outroParametro nem tiposAviso: os dois não se aplicam
         # (FILTRA_TIPOS_AVISO = False impede pedir só um tipo).
         env, _ = _requisicao('consultarAvisosPendentes', login, senha)

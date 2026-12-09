@@ -15,8 +15,8 @@ def definir_ambiente_padrao(usuario, ambiente):
 
 
 def avisos_todos_prazos(usuario):
-    """Posição do toggle "todos os prazos" do Painel (padrão: desligado)."""
-    return Preferencia.objects.filter(usuario=usuario, avisos_todos_prazos=True).exists()
+    """Posição do toggle "todos os prazos" do Painel (padrão: ligado, judicial/docs/0012)."""
+    return not Preferencia.objects.filter(usuario=usuario, avisos_todos_prazos=False).exists()
 
 
 def definir_avisos_todos_prazos(usuario, valor):

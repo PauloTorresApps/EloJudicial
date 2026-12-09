@@ -38,7 +38,7 @@ class ClienteMNI300(ClienteMNI):
     # --- envelopes ---------------------------------------------------------------------------
 
     @staticmethod
-    def envelope_avisos_pendentes(login, senha, todos_prazos=False, tipos=()):
+    def envelope_avisos_pendentes(login, senha, tipos=()):
         env, req = _requisicao('requisicaoConsultarAvisosPendentes', login, senha)
         # tiposAviso filtra pelo tipo real do aviso (o tipoComunicacao da resposta pode ser outro).
         # Na <sequence> do XSD, vem antes de outroParametro.
@@ -46,10 +46,10 @@ class ClienteMNI300(ClienteMNI):
             SubElement(req, f'{{{NS_SERVICO}}}tiposAviso').text = tipo
         # Pede o movimento que gerou cada aviso, a situação dele e a audiência (outroParametro na resposta).
         SubElement(req, f'{{{NS_SERVICO}}}outroParametro', {'nome': 'informacoesDetalhadas', 'valor': 'true'})
-        # todosPrazos=true traz também os avisos com o prazo já em curso; false, só os que aguardam a ciência.
-        # Vai sempre explícito: ausente, o eproc usa a configuração do usuário de serviço.
-        SubElement(req, f'{{{NS_SERVICO}}}outroParametro',
-                   {'nome': 'todosPrazos', 'valor': 'true' if todos_prazos else 'false'})
+        # todosPrazos=true: também os avisos com o prazo já em curso. Sempre ligado e explícito (ausente, o eproc
+        # usa a configuração do usuário de serviço): só a lista completa permite retirar do Painel o que não
+        # veio (judicial/docs/0012).
+        SubElement(req, f'{{{NS_SERVICO}}}outroParametro', {'nome': 'todosPrazos', 'valor': 'true'})
         return serializar(env)
 
     @staticmethod

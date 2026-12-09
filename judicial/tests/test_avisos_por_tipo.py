@@ -143,6 +143,8 @@ class Base(TestCase):
         return self.client.get(reverse('painel:index'))
 
     def consultar(self, resposta=AVISOS, **params):
+        """Por padrão com o toggle "Todos os prazos" ligado (mostra todas as seções); todos_prazos=None: desligado."""
+        params = {k: v for k, v in {'todos_prazos': 'true', **params}.items() if v is not None}
         tribunal = Tribunal(consultarAvisosPendentes=resposta)
         with mock.patch.object(mni.ClienteMNI, '_enviar_bruto', autospec=True, side_effect=tribunal):
             resp = self.client.get(reverse('painel:avisos'), params)
@@ -355,24 +357,47 @@ class TelaDeAvisosPorTipoTests(Base):
         self.assertContains(resp, 'A consulta dos avisos pendentes começa assim que você informar a senha.')
         self.assertNotContains(resp, 'Consultar avisos pendentes</button>', html=False)
 
-    def test_toggle_todos_os_prazos(self):
+    def test_toggle_ligado_por_padrao_mesmo_sem_preferencia_gravada(self):
+        self.user.preferencia_judicial.delete()
+        self.assertTrue(avisos_todos_prazos(self.user))
+
+    def test_toggle_todos_os_prazos_so_filtra_a_exibicao(self):
         self.informar_senha()
         resp = self.pagina()
         self.assertContains(resp, 'id="todos-prazos"')
-        self.assertNotContains(resp, 'class="elo-switch" checked')
+        self.assertContains(resp, 'class="elo-switch" checked')  # ligado por padrão
         self.assertContains(resp, 'hx-include="#todos-prazos"', count=2)  # consulta automática e botão
-        self.assertFalse(avisos_todos_prazos(self.user))
+        self.assertContains(resp, 'hx-get="/painel/avisos/?so_filtro=1" hx-trigger="change"')
+        self.assertTrue(avisos_todos_prazos(self.user))
+        respostas = resposta_avisos(
+            aviso_xml('1', 'INT', NUMERO, '2026-11-20T10:00:00-03:00', status='Aberto', final='20261209120000'),
+            aviso_xml('2', 'INT', OUTRO, '2026-11-21T10:00:00-03:00', status='Aguardando Abertura'),
+        )
 
-        # Ligado: vai todosPrazos=true e a posição fica guardada para as próximas aberturas do Painel.
-        _, tribunal = self.consultar(todos_prazos='true')
+        # Desligado: a consulta ao tribunal pede todos os prazos mesmo assim; a tela esconde os abertos.
+        resp, tribunal = self.consultar(respostas, todos_prazos=None)
         self.assertIn('nome="todosPrazos" valor="true"', tribunal.chamadas[0][1])
+        self.assertEqual(AvisoPendente.objects.filter(pendente=True).count(), 2)
+        self.assertNotContains(resp, 'id="secao-abertas"')
+        self.assertNotContains(resp, 'Movimento do aviso 1')
+        self.assertContains(resp, 'Movimento do aviso 2')
+        self.assertContains(resp, 'elo-kpi--prazo')  # o próximo prazo final não some com o filtro
+        self.assertFalse(avisos_todos_prazos(self.user))
+        self.assertNotContains(self.pagina(), 'class="elo-switch" checked')  # a posição fica guardada
+
+        # Ligado pelo toggle: redesenha sem consultar o tribunal e a posição fica guardada.
+        with mock.patch.object(mni.ClienteMNI, '_enviar_bruto') as enviar:
+            resp = self.client.get(reverse('painel:avisos'), {'so_filtro': '1', 'todos_prazos': 'true'})
+        enviar.assert_not_called()
+        self.assertContains(resp, 'id="secao-abertas"')
+        self.assertContains(resp, 'Movimento do aviso 1')
+        self.assertContains(resp, 'class="elo-switch" checked')
         self.assertTrue(avisos_todos_prazos(self.user))
         self.assertContains(self.pagina(), 'class="elo-switch" checked')
 
-        # Desligado: o navegador não envia o campo e vai todosPrazos=false.
-        _, tribunal = self.consultar()
-        self.assertIn('nome="todosPrazos" valor="false"', tribunal.chamadas[0][1])
-        self.assertFalse(avisos_todos_prazos(self.user))
+        # Ligado também numa consulta: o envelope continua igual.
+        _, tribunal = self.consultar(respostas)
+        self.assertIn('nome="todosPrazos" valor="true"', tribunal.chamadas[0][1])
 
     def test_so_os_avisos_do_usuario(self):
         self.informar_senha()
@@ -396,7 +421,7 @@ class UrgentesTests(Base):
     def consultar_duas(self, urgentes, geral):
         tribunal = Tribunal(consultarAvisosPendentes=[urgentes, geral])
         with mock.patch.object(mni.ClienteMNI, '_enviar_bruto', autospec=True, side_effect=tribunal):
-            resp = self.client.get(reverse('painel:avisos'))
+            resp = self.client.get(reverse('painel:avisos'), {'todos_prazos': 'true'})
         return resp, tribunal
 
     def test_envelope_pede_so_os_urgentes(self):
@@ -434,6 +459,23 @@ class UrgentesTests(Base):
         self.consultar_duas(resposta_avisos(URGENTE_IDC), resposta_avisos(URGENTE_IDC))
         self.assertTrue(AvisoPendente.objects.get(id_aviso='7').urgente)
 
+    def test_deixa_de_ser_urgente_quando_sai_da_consulta_de_urgentes(self):
+        self.informar_senha()
+        self.consultar_duas(resposta_avisos(URGENTE_IDC), resposta_avisos(URGENTE_IDC))
+        self.assertTrue(AvisoPendente.objects.get(id_aviso='7').urgente)
+        resp, _ = self.consultar_duas(resposta_avisos(), resposta_avisos(URGENTE_IDC))
+        self.assertFalse(AvisoPendente.objects.get(id_aviso='7').urgente)
+        self.assertNotContains(resp, 'aria-label="Avisos urgentes"')
+        self.assertContains(resp, '0 novos, 1 atualizado, 0 saíram')
+
+    def test_urgente_que_sai_do_tribunal_sai_do_painel(self):
+        self.informar_senha()
+        self.consultar_duas(resposta_avisos(URGENTE_IDC), resposta_avisos(URGENTE_IDC, COMUM_INT))
+        resp, _ = self.consultar_duas(resposta_avisos(), resposta_avisos(COMUM_INT))
+        self.assertFalse(AvisoPendente.objects.get(id_aviso='7').pendente)
+        self.assertNotContains(resp, 'Movimento do aviso 7')
+        self.assertNotContains(resp, 'aria-label="Avisos urgentes"')
+
     def test_tipo_urg_na_consulta_geral_tambem_e_urgente(self):
         self.informar_senha()
         self.consultar_duas(resposta_avisos(), resposta_avisos(aviso_xml('9', 'URG', NUMERO, '2026-11-25T10:00:00-03:00')))
@@ -445,6 +487,19 @@ class UrgentesTests(Base):
         resp, tribunal = self.consultar_duas(recusada, resposta_avisos(COMUM_INT))
         self.assertEqual(tribunal.operacoes, ['consultarAvisosPendentes'])
         self.assertContains(resp, 'A consulta dos avisos pendentes começa assim que você informar a senha.')
+
+    def test_urgente_sem_identificador_continua_urgente(self):
+        self.informar_senha()
+        sem_id = URGENTE_IDC.replace('<ns1:idAviso>7</ns1:idAviso>', '<ns1:idAviso></ns1:idAviso>')
+        self.consultar_duas(resposta_avisos(sem_id), resposta_avisos(sem_id, COMUM_INT))
+        self.assertTrue(AvisoPendente.objects.get(id_aviso='').urgente)
+        self.assertEqual(AvisoPendente.objects.count(), 2)
+
+    def test_falha_ao_gravar_os_urgentes_nao_esconde_o_erro_da_consulta_geral(self):
+        self.informar_senha()
+        with mock.patch('judicial.avisos._sincronizar', side_effect=RuntimeError('banco')):
+            resp, _ = self.consultar_duas(resposta_avisos(URGENTE_IDC), mni.ErroMNI('Não foi possível conectar ao tribunal.'))
+        self.assertContains(resp, 'Não foi possível conectar ao tribunal.')
 
     def test_erro_na_consulta_geral_mantem_os_urgentes(self):
         self.informar_senha()
@@ -489,3 +544,100 @@ class LinhaDoProcessoNoPainelTests(Base):
         self.assertContains(resp, '<dt class="elo-rotulo">Destinatário</dt>')
         self.assertContains(resp, '<dd>DESTINATÁRIO EXEMPLO</dd>')
         self.assertContains(resp, '<span class="elo-rotulo">Juízo:</span> Vara Exemplo')  # o órgão vem no próprio aviso
+
+
+class SincronizacaoDosAvisosTests(Base):
+    """Os avisos guardados espelham a última consulta completa ao tribunal (judicial/docs/0012)."""
+
+    AGUARDANDO = aviso_xml('1', 'INT', NUMERO, '2026-11-20T10:00:00-03:00', status='Aguardando Abertura')
+    OUTRO_AVISO = aviso_xml('2', 'CIT', OUTRO, '2026-11-21T10:00:00-03:00', status='Aguardando Abertura')
+
+    def test_aviso_guardado_recebe_a_situacao_atual_do_tribunal(self):
+        self.informar_senha()
+        self.consultar(resposta_avisos(self.AGUARDANDO))
+        aviso = AvisoPendente.objects.get()
+        consulta_de_origem = aviso.consulta_id
+        # Movimentado no próprio eproc: o prazo foi aberto lá.
+        resp, _ = self.consultar(resposta_avisos(aviso_xml('1', 'INT', NUMERO, '2026-11-20T10:00:00-03:00', status='Aberto',
+                                                           inicio='20261201000000', final='20261215235959')))
+        aviso.refresh_from_db()
+        self.assertEqual(aviso.situacao_tribunal, 'Aberto')
+        self.assertIn(['finalPrazo', '20261215235959'], aviso.parametros)
+        self.assertEqual(aviso.consulta_id, consulta_de_origem)  # a consulta de origem não muda
+        self.assertGreater(aviso.visto_em, aviso.recebido_em)
+        self.assertEqual(AvisoPendente.objects.count(), 1)
+        html = resp.content.decode()
+        self.assertLess(html.index('id="secao-abertas"'), html.index('Movimento do aviso 1'))
+        self.assertLess(html.index('Movimento do aviso 1'), html.index('id="secao-aguardando"'))
+        self.assertContains(resp, '0 novos, 1 atualizado, 0 saíram')
+
+    def test_novos_atualizados_e_os_que_sairam(self):
+        self.informar_senha()
+        self.consultar(resposta_avisos(self.AGUARDANDO, self.OUTRO_AVISO))
+        resp, _ = self.consultar(resposta_avisos(
+            self.AGUARDANDO.replace('Movimento do aviso 1', 'Movimento corrigido'),
+            aviso_xml('3', 'INT', OUTRO, '2026-11-22T10:00:00-03:00', status='Aguardando Abertura'),
+        ))
+        self.assertContains(resp, '1 novo, 1 atualizado, 1 saiu')
+        self.assertEqual(set(AvisoPendente.objects.filter(pendente=True).values_list('id_aviso', flat=True)), {'1', '3'})
+        self.assertContains(resp, 'Movimento corrigido')
+        self.assertNotContains(resp, 'Movimento do aviso 2')
+
+    def test_consulta_recusada_nao_retira_nada(self):
+        self.informar_senha()
+        self.consultar(resposta_avisos(self.AGUARDANDO))
+        recusada = resposta_avisos().replace(b'<ns1:sucesso>true', b'<ns1:sucesso>false')
+        self.assertIn(b'<ns1:sucesso>false', recusada)
+        resp, _ = self.consultar(recusada)
+        self.assertTrue(AvisoPendente.objects.get().pendente)
+        self.assertContains(resp, 'Movimento do aviso 1')
+
+    def test_resposta_no_limite_do_tribunal_nao_retira_nada(self):
+        from judicial import avisos
+
+        self.informar_senha()
+        self.consultar(resposta_avisos(self.AGUARDANDO, self.OUTRO_AVISO))
+        with mock.patch.object(avisos, 'LIMITE_RETORNO_AVISOS', 1):
+            resp, _ = self.consultar(resposta_avisos(self.AGUARDANDO))  # pode ter vindo cortada
+        self.assertEqual(AvisoPendente.objects.filter(pendente=True).count(), 2)
+        self.assertContains(resp, 'a lista pode estar incompleta')
+        self.assertContains(resp, 'Movimento do aviso 2')
+
+    def test_aviso_sem_identificador_e_reconhecido_pelo_processo_tipo_e_data(self):
+        self.informar_senha()
+        sem_id = aviso_xml('', 'INT', NUMERO, '2026-11-20T10:00:00-03:00', status='Aguardando Abertura')
+        self.consultar(resposta_avisos(sem_id))
+        resp, _ = self.consultar(resposta_avisos(sem_id))
+        self.assertContains(resp, 'sem alterações')
+        self.assertEqual(AvisoPendente.objects.count(), 1)
+        outro_dia = sem_id.replace('2026-11-20', '2026-11-21')
+        resp, _ = self.consultar(resposta_avisos(outro_dia))
+        self.assertContains(resp, '1 novo, 0 atualizados, 1 saiu')
+
+    def test_data_sem_fuso_nao_conta_como_alteracao(self):
+        self.informar_senha()
+        sem_fuso = aviso_xml('1', 'INT', NUMERO, '2026-11-20T10:00:00', status='Aguardando Abertura')
+        self.consultar(resposta_avisos(sem_fuso))
+        resp, _ = self.consultar(resposta_avisos(sem_fuso))
+        self.assertContains(resp, 'sem alterações')
+
+    def test_urgente_com_prazo_aberto_continua_no_topo_com_o_filtro_desligado(self):
+        self.informar_senha()
+        urgente_aberto = aviso_xml('4', 'URG', OUTRO, '2026-11-23T10:00:00-03:00', status='Aberto',
+                                   final='20261209120000')
+        resp, _ = self.consultar(resposta_avisos(urgente_aberto, self.AGUARDANDO), todos_prazos=None)
+        html = resp.content.decode()
+        self.assertNotIn('id="secao-abertas"', html)
+        self.assertIn('Movimento do aviso 4', html[html.index('aria-label="Avisos urgentes"'):])
+        self.assertContains(resp, 'elo-kpi--prazo')
+
+    def test_ultima_consulta_e_a_geral_bem_sucedida(self):
+        from judicial.avisos import ultima_consulta
+
+        self.informar_senha()
+        self.consultar(resposta_avisos(self.AGUARDANDO))
+        geral = ConsultaAvisos.objects.get()
+        ConsultaAvisos.objects.create(usuario=self.user, ambiente=self.amb, login='123', resposta=b'', sucesso=False)
+        ConsultaAvisos.objects.create(usuario=self.user, ambiente=self.amb, login='123', resposta=b'', sucesso=True,
+                                      tipos_aviso='URG')
+        self.assertEqual(ultima_consulta(self.user, self.amb), geral.realizada_em)

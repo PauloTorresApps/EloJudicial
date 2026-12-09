@@ -110,7 +110,7 @@ class AvisosTests(Base):
     def test_todos_os_prazos_nao_existe_no_2_2_2(self):
         # tipoConsultarAvisosPendentes do 2.2.2 não tem outroParametro: o filtro não vai na requisição.
         with mock.patch('urllib.request.urlopen', return_value=_Resposta(RESPOSTA_AVISOS)) as urlopen:
-            mni.consultar_avisos_pendentes(self.ambiente, '123', 's', todos_prazos=True)
+            mni.consultar_avisos_pendentes(self.ambiente, '123', 's')
         corpo = urlopen.call_args.args[0].data.decode()
         self.assertNotIn('outroParametro', corpo)
         self.assertNotIn('todosPrazos', corpo)
@@ -146,8 +146,8 @@ class AvisosTests(Base):
     def test_avisos_sao_gravados(self):
         usuario = get_user_model().objects.create_user('ana', email='ana@exemplo.com', password='x')
         with mock.patch('urllib.request.urlopen', return_value=_Resposta(RESPOSTA_AVISOS)) as urlopen:
-            _, novos = consultar_e_registrar(usuario, self.ambiente, '123', 'h')
-        self.assertEqual(len(novos), 2)
+            _, sinc = consultar_e_registrar(usuario, self.ambiente, '123', 'h')
+        self.assertEqual(len(sinc.novos), 2)
         # O 2.2.2 não tem tiposAviso: só a consulta geral, sem a de urgentes.
         self.assertEqual(urlopen.call_count, 1)
         self.assertNotIn(b'tiposAviso', urlopen.call_args.args[0].data)

@@ -3,8 +3,9 @@
 Processos com avisos pendentes, em seções pela situação (abertas, aguardando abertura, aguardando audiência) e,
 em cada seção, agrupados por tipo de comunicação (recolhidos). Os urgentes (consulta com tiposAviso=URG)
 aparecem também juntos, num bloco no topo, sempre aberto. Redesenhado inteiro pelo botão (painel:avisos).
-Contexto: secoes, urgentes, total_urgentes, total_avisos, total_processos, novos, consultando, pedir_senha, erro_senha,
-erro, resultado, falha, consultado_em, ultima_consulta.
+Contexto: secoes, urgentes, total_urgentes, total_avisos, total_processos, novos, sincronizacao, consultando, pedir_senha,
+erro_senha, erro, resultado, falha, consultado_em, ultima_consulta, todos_prazos.
+Os avisos espelham a última consulta ao tribunal (judicial/docs/0012); "Todos os prazos" só filtra a exibição.
 "prazo" (Alpine): o aviso cujo prazo o usuário quer abrir; abre o diálogo de confirmação (_modal_abrir_prazo).
 {% endcomment %}
 {% url 'painel:avisos' as url_dados %}
@@ -16,15 +17,16 @@ erro, resultado, falha, consultado_em, ultima_consulta.
                 <h2 id="resumo-avisos" class="elo-resumo-titulo">Processos com avisos pendentes</h2>
                 <p class="elo-resumo-status{% if consultando %} is-consultando{% endif %}" role="status">
                     {% if consultando %}<span class="elo-pulso" aria-hidden="true"></span>Consultando novos avisos no tribunal…
-                    {% elif consultado_em %}<span class="material-symbols-outlined" aria-hidden="true">check_circle</span>Atualizado · consultado às {{ consultado_em|time:"H:i" }}
+                    {% elif consultado_em %}<span class="material-symbols-outlined" aria-hidden="true">check_circle</span>Atualizado · consultado às {{ consultado_em|time:"H:i" }}{% if sincronizacao.completa %} · {{ sincronizacao.resumo }}{% endif %}
                     {% elif ultima_consulta %}<span class="material-symbols-outlined" aria-hidden="true">history</span>Última consulta em {{ ultima_consulta|date:"d/m/Y" }} às {{ ultima_consulta|time:"H:i" }}
                     {% else %}<span class="material-symbols-outlined" aria-hidden="true">schedule</span>Ainda não consultado{% endif %}
                 </p>
             </div>
             <div class="elo-resumo-acoes">
-                {# Filtro da consulta ao tribunal (outroParametro todosPrazos, MNI 3.0): vai junto com a consulta (hx-include). #}
-                <label class="elo-filtro" title="Ligado: consulta também os avisos com o prazo já em curso (todosPrazos=true). Desligado: só os que aguardam a ciência (todosPrazos=false). Vale para o MNI 3.0 (eproc), a partir da próxima consulta.">
-                    <input type="checkbox" id="todos-prazos" name="todos_prazos" value="true" class="elo-switch" {% if todos_prazos %}checked{% endif %}>
+                {# Filtro só de exibição: a consulta ao tribunal traz sempre todos os prazos. Trocar redesenha sem consultar. #}
+                <label class="elo-filtro" title="Ligado: mostra também os avisos com o prazo já em curso. Desligado: só os que aguardam a ciência. A consulta ao tribunal traz sempre todos.">
+                    <input type="checkbox" id="todos-prazos" name="todos_prazos" value="true" class="elo-switch" {% if todos_prazos %}checked{% endif %}
+                           hx-get="{{ url_dados }}?so_filtro=1" hx-trigger="change" hx-target="#avisos-processos" hx-swap="innerHTML">
                     Todos os prazos
                 </label>
                 {% if not pedir_senha %}
@@ -89,6 +91,8 @@ erro, resultado, falha, consultado_em, ultima_consulta.
     {% endif %}
     {% if erro %}
         {% include "unfold/helpers/messages/error.html" with message=erro %}
+    {% elif resultado.sucesso and sincronizacao and not sincronizacao.completa %}
+        {% include "unfold/helpers/messages/warning.html" with message="O tribunal devolveu o número máximo de avisos numa resposta: a lista pode estar incompleta. Nenhum aviso guardado foi retirado do Painel." %}
     {% elif resultado and not resultado.sucesso and not pedir_senha %}
         {% for msg in resultado.mensagens %}
             {% include "unfold/helpers/messages/error.html" with message="O tribunal não realizou a consulta: "|add:msg %}

@@ -94,9 +94,9 @@ def selecionar_ambiente(request, sistema_pk, pk):
     return redirect('painel:index')
 
 
-def consultar_avisos(request, ambiente, credencial, todos_prazos=False):
-    """Consulta os avisos no tribunal e grava o que chegar. Devolve o contexto da consulta para a tela:
-    novos, resultado, erro, pedir_senha, erro_senha, falha e consultado_em."""
+def consultar_avisos(request, ambiente, credencial):
+    """Consulta os avisos no tribunal e sincroniza os guardados (judicial/docs/0012). Devolve o contexto da
+    consulta para a tela: novos, sincronizacao, resultado, erro, pedir_senha, erro_senha, falha e consultado_em."""
     sistema = ambiente.sistema
     senha_hash = senhas.obter(request, sistema)
     if credencial is None or senha_hash is None:
@@ -104,8 +104,8 @@ def consultar_avisos(request, ambiente, credencial, todos_prazos=False):
     contexto = {'novos': set()}
     _marcar_avisos_consultados(request, ambiente)
     try:
-        resultado, contexto['novos'] = consultar_e_registrar(request.user, ambiente, credencial.login, senha_hash,
-                                                             todos_prazos=todos_prazos)
+        resultado, sinc = consultar_e_registrar(request.user, ambiente, credencial.login, senha_hash)
+        contexto['novos'], contexto['sincronizacao'] = sinc.novos, sinc
     except mni.ErroMNI as exc:
         contexto['erro'] = str(exc)
     else:
@@ -116,10 +116,11 @@ def consultar_avisos(request, ambiente, credencial, todos_prazos=False):
             contexto['erro_senha'] = ' '.join(resultado.mensagens)
         contexto['resultado'] = resultado
         if resultado.sucesso:
-            # Os processos dos avisos entram na fila de sincronização em segundo plano (judicial/docs/0004).
+            # Os processos dos avisos entram na fila de sincronização em segundo plano (judicial/docs/0004), e
+            # também os dos avisos que deixaram de vir, que perderam a validade (judicial/docs/0012).
+            numeros = [*(a.numero_processo for a in resultado.avisos), *sinc.processos_encerrados]
             try:
-                sincronizacao.enfileirar(request.user, ambiente, [a.numero_processo for a in resultado.avisos],
-                                         credencial.login, senha_hash)
+                sincronizacao.enfileirar(request.user, ambiente, numeros, credencial.login, senha_hash)
             except Exception:  # a fila não pode atrapalhar a tela dos avisos
                 logger.exception('Falha ao pôr na fila os processos dos avisos (ambiente %s)', ambiente.pk)
     contexto['falha'] = 'erro' in contexto or not contexto['resultado'].sucesso

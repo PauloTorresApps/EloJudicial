@@ -9,7 +9,7 @@ nem reescrita. Se mudar, uma nova decisão a substitui.
 | Nº | Decisão | Status | Data |
 |----|---------|--------|------|
 | [0001](0001-sincronizacao-dos-processos.md) | Sincronização dos processos (dados básicos, movimentos e documentos, com `consultarAlteracao`) | Aceita (entrada pelos avisos substituída pela 0004) | 2026-11-29 |
-| [0002](0002-avisos-urgentes.md) | Reconhecimento dos avisos urgentes (consulta com `tiposAviso=URG` antes da geral) | Aceita | 2026-12-01 |
+| [0002](0002-avisos-urgentes.md) | Reconhecimento dos avisos urgentes (consulta com `tiposAviso=URG` antes da geral) | Aceita (marca permanente de urgente substituída pela 0012) | 2026-12-01 |
 | [0003](0003-abertura-de-prazo.md) | Abertura de prazo pelo Painel (`consultarTeorComunicacao` do aviso ou de todo o processo, com confirmação) | Aceita | 2026-12-01 |
 | [0004](0004-validade-e-fila-de-sincronizacao.md) | Validade de uma hora da sincronização e fila dos processos dos avisos | Aceita | 2026-12-01 |
 | [0005](0005-tela-nao-espera-o-tribunal.md) | A tela do processo não espera o tribunal quando há dados guardados | Aceita | 2026-12-02 |
@@ -19,3 +19,4 @@ nem reescrita. Se mudar, uma nova decisão a substitui.
 | [0009](0009-redesenho-da-tela-do-processo.md) | Redesenho da tela de detalhes do processo (mantidos a chave e o Atualizar) | Aceita | 2026-12-08 |
 | [0010](0010-chave-do-processo-no-download-dos-documentos.md) | Chave do processo também no download dos documentos (lembrada na sessão) | Aceita | 2026-12-08 |
 | [0011](0011-chave-do-processo-fora-do-endereco.md) | Chave do processo no corpo do POST, nunca no endereço (registros de acesso) | Aceita | 2026-12-08 |
+| [0012](0012-sincronizacao-dos-avisos-com-o-tribunal.md) | Avisos guardados espelham a consulta ao tribunal (atualiza, retira os que não vieram, `todosPrazos` sempre ligado) | Aceita | 2026-12-09 |

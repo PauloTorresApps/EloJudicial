@@ -178,9 +178,9 @@ class Preferencia(models.Model):
         help_text='Ambiente aberto automaticamente quando o usuário entra no EloJudicial.',
     )
     avisos_todos_prazos = models.BooleanField(
-        'avisos de todos os prazos', default=False,
-        help_text='Na consulta de avisos pendentes (MNI 3.0), traz também os avisos com o prazo já em curso '
-                  '(parâmetro todosPrazos). Desligado, só os que aguardam a ciência.',
+        'avisos de todos os prazos', default=True,
+        help_text='No Painel, mostra também os avisos com o prazo já em curso (padrão). Desligado, só os que '
+                  'aguardam a ciência. A consulta ao tribunal traz sempre todos (judicial/docs/0012).',
     )
     atualizado_em = models.DateTimeField('atualizado em', auto_now=True)
 
@@ -225,7 +225,11 @@ class ConsultaAvisos(models.Model):
 
 
 class AvisoPendente(DescricaoAviso, models.Model):
-    """Aviso (intimação, citação…) recebido pelo consultarAvisosPendentes. Pertence só ao seu dono."""
+    """Aviso (intimação, citação…) recebido pelo consultarAvisosPendentes. Pertence só ao seu dono.
+
+    Espelha o tribunal (judicial/docs/0012): cada consulta completa atualiza os campos e retira do Painel
+    (pendente=False) os que deixaram de vir. O registro não é apagado.
+    """
 
     usuario = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='avisos_pendentes', verbose_name='usuário',
@@ -271,7 +275,7 @@ class AvisoPendente(DescricaoAviso, models.Model):
     )
     pendente = models.BooleanField(
         'pendente', default=True, db_index=True,
-        help_text='Ainda não tratado (o teor da comunicação não foi consultado).',
+        help_text='Veio na última consulta completa ao tribunal. Desligado: deixou de vir (veja encerrado_em).',
     )
     urgente = models.BooleanField(
         'urgente', default=False,
@@ -281,6 +285,14 @@ class AvisoPendente(DescricaoAviso, models.Model):
     ciencia_em = models.DateTimeField(
         'ciência dada em', null=True, blank=True,
         help_text='Quando o usuário abriu o prazo pelo EloJudicial (consultarTeorComunicacao). Não pode ser desfeito.',
+    )
+    visto_em = models.DateTimeField(
+        'visto pela última vez em', null=True, blank=True,
+        help_text='Última consulta ao tribunal em que o aviso veio.',
+    )
+    encerrado_em = models.DateTimeField(
+        'encerrado em', null=True, blank=True,
+        help_text='Quando deixou de vir na consulta ao tribunal e saiu do Painel. Vazio se voltar a vir.',
     )
     recebido_em = models.DateTimeField('recebido em', auto_now_add=True)
     atualizado_em = models.DateTimeField('atualizado em', auto_now=True)

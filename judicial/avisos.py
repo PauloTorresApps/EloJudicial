@@ -1,22 +1,31 @@
-"""Consulta de avisos pendentes com registro de tudo o que o tribunal devolve.
+"""Consulta de avisos pendentes e sincronização local com o que o tribunal devolve.
 
-O consultarAvisosPendentes do MNI (3.0 e 2.2.2) entrega cada aviso uma única vez: depois de
-consultado, ele deixa de ser devolvido. Por isso a resposta bruta é gravada assim que
-chega (antes de ser interpretada) e cada aviso vira um registro do usuário, marcado
-como pendente até ser tratado.
+O consultarAvisosPendentes do MNI devolve a foto do momento: cada aviso volta enquanto estiver pendente no
+tribunal, com a situação atual (ex.: "Aguardando Abertura" → "Aberto"). Os processos são movimentados no
+próprio sistema do tribunal, e não só pelo EloJudicial, então a cada consulta completa o banco local passa a
+espelhar a resposta (judicial/docs/0012): os novos são criados, os já guardados são atualizados e os que
+deixaram de vir saem do Painel (pendente=False, sem apagar). A resposta bruta é gravada assim que chega,
+antes de ser interpretada.
 """
 import logging
 from dataclasses import dataclass, field
+from datetime import datetime
 
+from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from . import mni, sincronizacao
-from .models import AvisoPendente, ConsultaAvisos, ConsultaTeor
+from .models import AvisoPendente, ConsultaAvisos, ConsultaTeor, Processo
 
 logger = logging.getLogger(__name__)
 
 URGENTE = mni.URGENTE  # tipo de comunicação "Urgente"
+
+# O eproc devolve no máximo este número de avisos por resposta: uma resposta desse tamanho pode estar
+# incompleta e não serve para retirar do Painel os avisos que não vieram.
+LIMITE_RETORNO_AVISOS = 20_000
 
 # Campos de texto do aviso que o tribunal pode mandar maiores que a coluna: cortados no max_length do modelo.
 CAMPOS_TEXTO = ('tipo_codigo', 'numero_processo', 'destinatario', 'orgao_julgador', 'tipo_prazo',
@@ -25,103 +34,220 @@ CAMPOS_TEXTO = ('tipo_codigo', 'numero_processo', 'destinatario', 'orgao_julgado
                 'orgao_julgador_localidade')
 CAMPOS = ('data_disponibilizacao', 'prazo', 'evento', 'data_movimento', 'data_audiencia', 'xml',
           'codigo_movimento', 'codigo_movimento_nacional')
+# Não contam como alteração do aviso: o XML muda junto com os demais (e a resposta inteira fica gravada em
+# ConsultaAvisos; ele nem é carregado na comparação); o login só identifica quem consultou.
+NAO_CONTAM_COMO_ALTERACAO = ('xml', 'login')
+CAMPOS_ATUALIZADOS = ('login', 'urgente', *CAMPOS, *CAMPOS_TEXTO, 'parametros', 'pendente', 'encerrado_em',
+                      'atualizado_em')
+LOTE = 1000  # linhas por comando nas gravações em lote
 
 
 def _cortar(campo, valor):
     return valor[:AvisoPendente._meta.get_field(campo).max_length]
 
 
-def consultar_e_registrar(usuario, ambiente, login, senha_hash, todos_prazos=False):
-    """Consulta os avisos pendentes e grava respostas e avisos. Retorna (resultado, pks dos avisos novos).
+@dataclass
+class Sincronizacao:
+    """O que uma consulta mudou nos avisos guardados (resumo mostrado no Painel)."""
+    novos: set = field(default_factory=set)  # pks dos avisos criados agora
+    atualizados: set = field(default_factory=set)  # pks dos já guardados que mudaram (ou voltaram a vir)
+    encerrados: int = 0  # deixaram de vir e saíram do Painel
+    processos_encerrados: set = field(default_factory=set)  # números dos processos desses avisos (vão para a fila)
+    completa: bool = False  # a consulta geral veio inteira e foi usada para retirar os que não vieram
+
+    @property
+    def resumo(self):
+        n, a, e = len(self.novos), len(self.atualizados), self.encerrados
+        if not (n or a or e):
+            return 'sem alterações'
+        return (f'{n} novo{"s" if n != 1 else ""}, {a} atualizado{"s" if a != 1 else ""}, '
+                f'{"1 saiu" if e == 1 else f"{e} saíram"}')
+
+
+@dataclass
+class _Consulta:
+    tipos_aviso: str  # 'URG' (só os urgentes) ou '' (todos)
+    resultado: object  # mni.ResultadoAvisos
+    registro: object  # ConsultaAvisos com a resposta bruta; None se nada chegou do tribunal
+
+    @property
+    def avisos(self):
+        return self.resultado.avisos if self.registro is not None else []
+
+
+def consultar_e_registrar(usuario, ambiente, login, senha_hash):
+    """Consulta os avisos pendentes e sincroniza os guardados com a resposta. Retorna (resultado, Sincronizacao).
 
     Duas requisições em sequência (o limitador espaça as duas): primeiro só os urgentes (tiposAviso=URG,
     MNI 3.0) — a única forma segura de reconhecê-los, pois o tipoComunicacao da resposta vem do evento —
-    e depois todos. Os urgentes vêm antes para ficarem gravados mesmo que a consulta geral falhe.
-    Se a consulta de urgentes não der certo (ex.: senha recusada), a geral não é feita.
+    e depois todos. Se a consulta de urgentes não der certo (ex.: senha recusada), a geral não é feita.
+    A sincronização é feita uma vez, sobre as duas respostas; se a geral falhar, só com os urgentes (eles
+    ficam gravados), sem retirar nada do Painel.
     """
-    novos = set()
-    consulta_urgentes = _consultar_e_registrar(
-        usuario, ambiente, login, URGENTE,
-        lambda ao_receber: mni.consultar_avisos_urgentes(ambiente, login, senha_hash, ao_receber=ao_receber,
-                                                         todos_prazos=todos_prazos),
-    )
-    if consulta_urgentes is not None:
-        resultado, novos = consulta_urgentes
-        if not resultado.sucesso:
-            return resultado, novos
-    resultado, novos_gerais = _consultar_e_registrar(
-        usuario, ambiente, login, '',
-        lambda ao_receber: mni.consultar_avisos_pendentes(ambiente, login, senha_hash, ao_receber=ao_receber,
-                                                          todos_prazos=todos_prazos),
-    )
-    return resultado, novos | novos_gerais
+    urgentes = _consultar(usuario, ambiente, login, URGENTE, lambda ao_receber: mni.consultar_avisos_urgentes(
+        ambiente, login, senha_hash, ao_receber=ao_receber))
+    if urgentes is not None and not urgentes.resultado.sucesso:
+        return urgentes.resultado, Sincronizacao()
+    try:
+        geral = _consultar(usuario, ambiente, login, '', lambda ao_receber: mni.consultar_avisos_pendentes(
+            ambiente, login, senha_hash, ao_receber=ao_receber))
+    except Exception:
+        try:  # os urgentes ficam gravados; uma falha aqui não pode esconder o erro da consulta geral
+            _sincronizar(usuario, ambiente, login, urgentes, None)
+        except Exception:
+            logger.exception('Avisos pendentes: falha ao gravar os urgentes depois do erro na consulta geral.')
+        raise
+    return geral.resultado, _sincronizar(usuario, ambiente, login, urgentes, geral)
 
 
-def _consultar_e_registrar(usuario, ambiente, login, tipos_aviso, consultar):
-    """Faz uma consulta (consultar(ao_receber)) e grava a resposta e os avisos. None se a consulta não se aplica.
-
-    tipos_aviso: o filtro pedido ('URG': todos os avisos que chegarem são urgentes; vazio: todos os avisos).
-    """
-    consulta = None
+def _consultar(usuario, ambiente, login, tipos_aviso, consultar):
+    """Faz uma consulta (consultar(ao_receber)) e grava a resposta bruta antes de interpretá-la. None se a
+    versão do MNI não tem o filtro pedido."""
+    registro = None
 
     def guardar_resposta(conteudo):
-        nonlocal consulta
-        consulta = ConsultaAvisos.objects.create(
+        nonlocal registro
+        registro = ConsultaAvisos.objects.create(
             usuario=usuario, ambiente=ambiente, login=login, resposta=bytes(conteudo), tipos_aviso=tipos_aviso,
         )
 
     try:
         resultado = consultar(guardar_resposta)
     except mni.RespostaGrandeDemais:
-        if consulta is not None:  # a parte que chegou ficou gravada: não se perde tudo
-            consulta.mensagens = ('Resposta acima do tamanho máximo: gravada só até o limite, '
+        if registro is not None:  # a parte que chegou ficou gravada: não se perde tudo
+            registro.mensagens = ('Resposta acima do tamanho máximo: gravada só até o limite, '
                                   'sem os avisos interpretados.')
-            consulta.save(update_fields=['mensagens'])
-            logger.error('Avisos pendentes: resposta acima do limite gravada cortada (consulta #%s).', consulta.pk)
+            registro.save(update_fields=['mensagens'])
+            logger.error('Avisos pendentes: resposta acima do limite gravada cortada (consulta #%s).', registro.pk)
         raise
-    if resultado is None:  # a versão do MNI não tem o filtro pedido
+    if resultado is None:
         return None
-    novos = set()
-    if consulta is None:  # nada chegou do tribunal
-        return resultado, novos
+    if registro is not None:
+        registro.sucesso = resultado.sucesso
+        registro.mensagens = '\n'.join(resultado.mensagens)
+        registro.total_avisos = len(resultado.avisos)
+        registro.save(update_fields=['sucesso', 'mensagens', 'total_avisos'])
+    return _Consulta(tipos_aviso, resultado, registro)
 
-    registros = []  # (aviso interpretado, registro do aviso)
+
+def _sincronizar(usuario, ambiente, login, urgentes, geral):
+    """Grava no banco o que as consultas trouxeram (judicial/docs/0012). Retorna a Sincronizacao.
+
+    Novos: criados. Já guardados: recebem os campos da resposta (e voltam a ficar pendentes, se tinham saído).
+    Urgente: veio na consulta de urgentes ou tem o tipo URG. Com a consulta geral completa, os guardados que
+    não vieram saem do Painel. Os avisos são reconhecidos de uma consulta para outra pela _chave.
+    """
+    sinc = Sincronizacao()
+    recebidos = {}  # chave -> (id_aviso, aviso, consulta, dados); a geral, mais recente, prevalece
+    chaves_urgentes = set()
+    for consulta in (urgentes, geral):
+        for aviso in consulta.avisos if consulta is not None else ():
+            id_aviso, dados = _cortar('id_aviso', aviso.id or ''), _dados(aviso, login)
+            chave = _chave(id_aviso, dados)
+            recebidos[chave] = (id_aviso, aviso, consulta, dados)
+            if consulta.tipos_aviso == URGENTE:
+                chaves_urgentes.add(chave)
+    geral_respondeu = geral is not None and geral.registro is not None and geral.resultado.sucesso
+    if not recebidos and not geral_respondeu:
+        return sinc
+
+    agora = timezone.now()
+    criar, alterados, vistos, registros = [], [], [], []  # registros: (aviso interpretado, registro do aviso)
     with transaction.atomic():
-        consulta.sucesso = resultado.sucesso
-        consulta.mensagens = '\n'.join(resultado.mensagens)
-        consulta.total_avisos = len(resultado.avisos)
-        consulta.save(update_fields=['sucesso', 'mensagens', 'total_avisos'])
-        for aviso in resultado.avisos:
-            urgente = tipos_aviso == URGENTE or aviso.tipo_codigo == URGENTE
-            dados = {
-                'consulta': consulta, 'login': login, 'urgente': urgente,
-                **{campo: getattr(aviso, campo) for campo in CAMPOS},
-                **{campo: _cortar(campo, getattr(aviso, campo)) for campo in CAMPOS_TEXTO},
-                'parametros': [list(par) for par in aviso.parametros],
-            }
-            if not aviso.id:
-                obj, criado = AvisoPendente.objects.create(usuario=usuario, ambiente=ambiente, **dados), True
+        # Uma sincronização por vez para o usuário: duas consultas simultâneas (duas abas, ou a consulta
+        # automática e o botão) criariam o mesmo aviso duas vezes. A segunda espera e já vê o que a primeira gravou.
+        get_user_model().objects.select_for_update().only('pk').get(pk=usuario.pk)
+        ids = [chave for chave in recebidos if isinstance(chave, str)]
+        existentes = {}  # chave -> registro (com chaves repetidas, fica o mais recente; os outros saem)
+        for obj in (AvisoPendente.objects.filter(usuario=usuario, ambiente=ambiente)
+                    .filter(Q(id_aviso__in=ids) | Q(id_aviso='')).defer('xml').order_by('pk')):
+            existentes[_chave(obj.id_aviso, vars(obj))] = obj
+        for chave, (id_aviso, aviso, consulta, dados) in recebidos.items():
+            dados['urgente'] = chave in chaves_urgentes or dados['tipo_codigo'] == URGENTE
+            obj = existentes.get(chave)
+            if obj is None:
+                obj = AvisoPendente(usuario=usuario, ambiente=ambiente, consulta=consulta.registro, id_aviso=id_aviso,
+                                    visto_em=agora, **dados)
+                criar.append(obj)
             else:
-                # Se o tribunal devolver de novo um aviso já guardado, mantém o registro original.
-                obj, criado = AvisoPendente.objects.get_or_create(
-                    usuario=usuario, ambiente=ambiente, id_aviso=_cortar('id_aviso', aviso.id), defaults=dados,
-                )
-            if urgente and not obj.urgente:  # já guardado, mas só agora reconhecido como urgente
-                obj.urgente = True
-                obj.save(update_fields=['urgente'])
-            if criado:
-                novos.add(obj.pk)
+                vistos.append(obj.pk)
+                if _atualizar(obj, dados, agora):
+                    alterados.append(obj)
             registros.append((aviso, obj))
+        AvisoPendente.objects.bulk_create(criar, batch_size=LOTE)
+        AvisoPendente.objects.bulk_update(alterados, CAMPOS_ATUALIZADOS, batch_size=LOTE)
+        AvisoPendente.objects.filter(pk__in=vistos).update(visto_em=agora)
+        sinc.novos = {o.pk for o in criar}
+        sinc.atualizados = {o.pk for o in alterados}
+        if geral_respondeu:
+            _encerrar_os_que_nao_vieram(usuario, ambiente, geral, agora, sinc)
     _registrar_processos(usuario, ambiente, registros)
-    if novos:
-        logger.info('%s aviso(s) pendente(s) registrado(s) (consulta #%s).', len(novos), consulta.pk)
-    return resultado, novos
+    if sinc.novos or sinc.atualizados or sinc.encerrados:
+        logger.info('Avisos pendentes (usuário #%s, ambiente #%s): %s.', usuario.pk, ambiente.pk, sinc.resumo)
+    return sinc
+
+
+def _dados(aviso, login):
+    """Campos do registro do aviso, como ficam gravados (para comparar com o que já está guardado)."""
+    dados = {
+        'login': login,
+        **{campo: getattr(aviso, campo) for campo in CAMPOS},
+        **{campo: _cortar(campo, getattr(aviso, campo)) for campo in CAMPOS_TEXTO},
+        'parametros': [list(par) for par in aviso.parametros],
+    }
+    for campo, valor in dados.items():
+        if isinstance(valor, datetime) and timezone.is_naive(valor):
+            # Data sem fuso: o Django a gravaria no fuso padrão. Já assim, ela é igual à que volta do banco.
+            dados[campo] = timezone.make_aware(valor, timezone.get_default_timezone())
+    return dados
+
+
+def _chave(id_aviso, campos):
+    """Reconhece o aviso de uma consulta para outra: o identificador do tribunal; sem ele (raro), o processo,
+    o tipo, a disponibilização e o evento. campos: os do aviso recebido (_dados) ou os do registro."""
+    if id_aviso:
+        return id_aviso
+    return (campos['numero_processo'], campos['tipo_codigo'], campos['data_disponibilizacao'], campos['evento'])
+
+
+def _atualizar(obj, dados, agora):
+    """Põe no aviso guardado (carregado sem o XML) o que veio agora. True se algo mudou ou se ele voltou a vir."""
+    mudou = any(getattr(obj, campo) != valor for campo, valor in dados.items()
+                if campo not in NAO_CONTAM_COMO_ALTERACAO)
+    if not mudou and obj.pendente:
+        return False
+    for campo, valor in dados.items():
+        setattr(obj, campo, valor)
+    obj.pendente, obj.encerrado_em, obj.atualizado_em = True, None, agora
+    return True
+
+
+def _encerrar_os_que_nao_vieram(usuario, ambiente, geral, agora, sinc):
+    """Retira do Painel os avisos guardados que não vieram na consulta geral: deixaram de estar pendentes no
+    tribunal. Não apaga (o registro da ciência e o teor recebido dependem do aviso).
+
+    Os processos deles perdem a validade da sincronização (sincronizado_em vazio): o aviso saiu porque algo
+    mudou no tribunal, e a fila (consultar_avisos) os sincroniza mesmo que tenham sido sincronizados há pouco.
+    Só com a resposta completa: no limite de retorno do tribunal, a falta de um aviso não prova nada.
+    """
+    if len(geral.avisos) >= LIMITE_RETORNO_AVISOS:
+        logger.warning('Avisos pendentes: %s avisos na consulta #%s, no limite de retorno do tribunal; '
+                       'nenhum aviso guardado foi retirado do Painel.', len(geral.avisos), geral.registro.pk)
+        return
+    nao_vieram = AvisoPendente.objects.filter(usuario=usuario, ambiente=ambiente, pendente=True).filter(
+        Q(visto_em__isnull=True) | Q(visto_em__lt=agora),
+    )
+    processos = dict(nao_vieram.exclude(processo=None).values_list('processo_id', 'processo__numero'))
+    sinc.encerrados = nao_vieram.update(pendente=False, encerrado_em=agora, atualizado_em=agora)
+    Processo.objects.filter(pk__in=processos).update(sincronizado_em=None)
+    sinc.processos_encerrados = set(processos.values())
+    sinc.completa = True
 
 
 def _registrar_processos(usuario, ambiente, registros):
     """Registro leve dos processos dos avisos, sem consultar o tribunal (judicial/docs/0001).
 
-    Fora da transação dos avisos: uma falha aqui não pode custar avisos, que o tribunal não entrega de novo.
+    Fora da transação dos avisos: uma falha aqui não pode desfazer a sincronização dos avisos.
     """
     processos = {}  # número -> registro do processo (vários avisos do mesmo processo: um registro)
     for aviso, obj in registros:
@@ -218,15 +344,15 @@ def _data_eproc(valor):
 
 
 def ultima_consulta(usuario, ambiente):
-    """Data da última consulta ao tribunal que trouxe resposta (do próprio usuário)."""
+    """Data da última consulta geral bem-sucedida do próprio usuário: o momento da situação mostrada no Painel."""
     return (
-        ConsultaAvisos.objects.filter(usuario=usuario, ambiente=ambiente)
+        ConsultaAvisos.objects.filter(usuario=usuario, ambiente=ambiente, sucesso=True, tipos_aviso='')
         .order_by('-realizada_em').values_list('realizada_em', flat=True).first()
     )
 
 
 def avisos_guardados(usuario, ambiente):
-    """Avisos ainda pendentes do usuário neste ambiente — somente os dele."""
+    """Avisos pendentes no tribunal na última consulta (judicial/docs/0012) — somente os do usuário."""
     # O XML original não é exibido na lista: evita trazer essa coluna (grande) do banco.
     return AvisoPendente.objects.filter(usuario=usuario, ambiente=ambiente, pendente=True).defer('xml')
 
@@ -399,10 +525,20 @@ def resumir_prazos(avisos, hoje) -> ResumoDePrazos:
                           em_breve=sum(1 for d in finais if (d - hoje).days <= PRAZO_PROXIMO_DIAS))
 
 
-def separar_por_situacao(avisos):
+def filtrar_por_prazo(avisos, todos_prazos):
+    """Toggle "Todos os prazos" do Painel, só de exibição: desligado, esconde os avisos com o prazo já em curso.
+
+    A consulta ao tribunal pede sempre todos os prazos (judicial/docs/0012); o filtro reproduz na tela o que
+    o tribunal devolveria com todosPrazos=false.
+    """
+    return list(avisos) if todos_prazos else [a for a in avisos if situacao_de_abertura(a) != ABERTAS]
+
+
+def separar_por_situacao(avisos, com_abertas=True):
     """Seções do Painel, cada uma agrupada por tipo de petição e por tipo de comunicação (agrupar_por_peticao_e_tipo):
     abertas, aguardando abertura e, se houver,
     aguardando audiência e outros avisos. As duas primeiras aparecem sempre; as demais, só quando há aviso.
+    com_abertas=False (toggle "Todos os prazos" desligado): sem a seção das abertas.
     """
     por_situacao = {}
     for aviso in avisos:
@@ -410,7 +546,7 @@ def separar_por_situacao(avisos):
     secoes = []
     for codigo, titulo, descricao, sempre, rotulo, icone in SECOES:
         lista = por_situacao.get(codigo, [])
-        if not lista and not sempre:
+        if (not lista and not sempre) or (codigo == ABERTAS and not com_abertas):
             continue
         secoes.append(SecaoDeAvisos(
             codigo, titulo, descricao, agrupar_por_peticao_e_tipo(lista),

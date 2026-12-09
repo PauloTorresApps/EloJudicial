@@ -1,7 +1,8 @@
 # 0002. Reconhecimento dos avisos urgentes
 
 - **Status:** Aceita (implementada em 2026-12-01: `judicial/avisos.py`, `judicial/mni/`,
-  migração `0020`)
+  migração `0020`). O item 2, "uma vez ligada, fica ligada", foi substituído pela
+  [0012](0012-sincronizacao-dos-avisos-com-o-tribunal.md).
 - **Data:** 2026-12-01
 - **Origem:** pedido do responsável pelo projeto (os urgentes são os avisos mais sensíveis e
   precisam do maior destaque); abordagem proposta pela análise e aprovada

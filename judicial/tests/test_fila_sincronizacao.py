@@ -305,6 +305,14 @@ class FilaBase(Base):
         with self.captureOnCommitCallbacks(execute=True):
             return sincronizacao.enfileirar(self.user, self.amb, numeros, '123', 'hash')
 
+    def consultar_avisos(self, *avisos):
+        """Consulta de avisos pelo Painel; devolve o tribunal simulado."""
+        tribunal = Tribunal(consultarAvisosPendentes=resposta_avisos(*avisos))
+        with mock.patch.object(mni.ClienteMNI, '_enviar_bruto', autospec=True, side_effect=tribunal), \
+                self.captureOnCommitCallbacks(execute=True):
+            self.client.get(reverse('painel:avisos'))
+        return tribunal
+
     def na_fila(self):
         return set(m.Processo.objects.filter(na_fila_desde__isnull=False).values_list('numero', flat=True))
 
@@ -335,16 +343,24 @@ class EnfileirarTests(FilaBase):
     def test_consulta_de_avisos_poe_os_processos_na_fila(self):
         sem_consulta_de_urgentes(self)
         self.client.get(reverse('sistemas:selecionar_ambiente', args=[self.eproc.pk, self.amb.pk]))
-        tribunal = Tribunal(consultarAvisosPendentes=resposta_avisos(
-            aviso_xml('1', 'INT', NUMERO, '2026-11-20T10:00:00-03:00'),
-            aviso_xml('2', 'INT', OUTRO, '2026-11-21T10:00:00-03:00'),
-        ))
-        with mock.patch.object(mni.ClienteMNI, '_enviar_bruto', autospec=True, side_effect=tribunal), \
-                self.captureOnCommitCallbacks(execute=True):
-            self.client.get(reverse('painel:avisos'))
+        tribunal = self.consultar_avisos(aviso_xml('1', 'INT', NUMERO, '2026-11-20T10:00:00-03:00'),
+                                         aviso_xml('2', 'INT', OUTRO, '2026-11-21T10:00:00-03:00'))
         self.assertEqual(tribunal.operacoes, ['consultarAvisosPendentes'])  # nada além dos avisos na tela
         self.assertEqual(self.na_fila(), {NUMERO, OUTRO})
         self.disparo.assert_called_once()
+
+    def test_processo_do_aviso_que_saiu_entra_na_fila_mesmo_sincronizado(self):
+        # O aviso deixou de vir: algo mudou no eproc depois da última sincronização (judicial/docs/0012).
+        sem_consulta_de_urgentes(self)
+        self.client.get(reverse('sistemas:selecionar_ambiente', args=[self.eproc.pk, self.amb.pk]))
+        self.consultar_avisos(aviso_xml('1', 'INT', NUMERO, '2026-11-20T10:00:00-03:00'),
+                              aviso_xml('2', 'INT', OUTRO, '2026-11-21T10:00:00-03:00'))
+        agora = timezone.now()
+        m.Processo.objects.update(na_fila_desde=None, cabecalho_sincronizado_em=agora, sincronizado_em=agora)
+        self.consultar_avisos(aviso_xml('2', 'INT', OUTRO, '2026-11-21T10:00:00-03:00'))
+        # O do aviso que saiu perde a validade e entra; o do aviso que continua, sincronizado agora, fica de fora.
+        self.assertEqual(self.na_fila(), {NUMERO})
+        self.assertIsNone(m.Processo.objects.get(numero=NUMERO).sincronizado_em)
 
     def test_sair_e_encerrar_o_acesso_apagam_o_acesso_da_fila(self):
         self.leve(OUTRO)
