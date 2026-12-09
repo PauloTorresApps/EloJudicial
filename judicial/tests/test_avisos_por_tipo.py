@@ -175,6 +175,20 @@ class SepararPorSituacaoTests(TestCase):
         return AvisoPendente(pk=pk, tipo_codigo=tipo, numero_processo=f'{pk:020d}', situacao_tribunal=situacao,
                              data_audiencia=audiencia)
 
+    def test_prazo_aberto_em_ordem_de_vencimento(self):
+        def aberto(pk, final=None, disponivel='2026-11-20'):
+            a = self.aviso(pk, 'Aberto')
+            a.parametros = [['finalPrazo', final]] if final else []
+            a.data_disponibilizacao = datetime.fromisoformat(f'{disponivel}T10:00:00-03:00')
+            return a
+        avisos = [aberto(1, '20261220235959'), aberto(2), aberto(3, '20261210235959'),
+                  aberto(4, '20261215235959'), aberto(5, disponivel='2026-11-25')]
+        abertas = next(s for s in separar_por_situacao(avisos) if s.codigo == ABERTAS)
+        # Quem vence primeiro no topo; sem a data do tribunal, no fim, do mais recente ao mais antigo.
+        self.assertEqual([p.avisos[0].pk for p in abertas.grupos[0].processos], [3, 4, 1, 5, 2])
+        # As demais etapas continuam do aviso mais recente ao mais antigo.
+        self.assertEqual([p.avisos[0].pk for p in agrupar_por_tipo(avisos)[0].processos], [5, 1, 2, 3, 4])
+
     def test_situacao_de_abertura(self):
         for situacao, esperado in (('Aberto', ABERTAS), ('Aguardando Abertura', AGUARDANDO_ABERTURA),
                                    (' aguardando abertura ', AGUARDANDO_ABERTURA), ('', OUTROS),
@@ -281,7 +295,7 @@ class PainelDoDiaTests(Base):
         self.assertContains(resp, "x-on:click=\"etapa = 'abertas'\"", count=2)  # a aba e o "Ver prazos"
         self.assertContains(resp, "etapa: 'aguardando'")
         self.assertContains(resp, 'processo · 2 avisos')  # aguardando: o mesmo processo
-        self.assertContains(resp, 'elo-atencao-prazo is-critico')  # vence amanhã
+        self.assertContains(resp, 'class="elo-atencao-item elo-atencao-prazo"')  # sempre âmbar, como no canvas
         self.assertContains(resp, '1 prazo vence nos próximos 5 dias')
         self.assertContains(resp, 'O primeiro vence <strong>amanhã, 09/12/2026</strong>', html=False)
 

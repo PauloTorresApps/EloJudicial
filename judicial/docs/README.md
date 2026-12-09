@@ -22,3 +22,4 @@ nem reescrita. Se mudar, uma nova decisão a substitui.
 | [0012](0012-sincronizacao-dos-avisos-com-o-tribunal.md) | Avisos guardados espelham a consulta ao tribunal (atualiza, retira os que não vieram, `todosPrazos` sempre ligado) | Aceita | 2026-12-09 |
 | [0013](0013-painel-espelha-as-caixinhas-do-eproc.md) | Painel com as petições à parte (cartões das caixinhas do eproc) e indicadores por processo | Aceita (destaques e indicadores substituídos pela 0014) | 2026-12-09 |
 | [0014](0014-painel-em-fila-de-trabalho.md) | Painel em "Precisa da sua atenção", audiências de hoje e Fila de trabalho por etapa, com as listas recolhidas | Aceita | 2026-12-09 |
+| [0015](0015-prazos-abertos-por-vencimento-e-linha-ambar.md) | Prazo aberto em ordem de vencimento e linha dos prazos que vencem logo sempre âmbar | Aceita | 2026-12-09 |

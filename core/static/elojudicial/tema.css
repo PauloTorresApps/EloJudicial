@@ -427,7 +427,7 @@ html.dark .elo-sobretitulo {
 .elo-botao,
 .elo-botao-primario {
     align-items: center;
-    border-radius: 0.625rem;
+    border-radius: 0.325rem;
     cursor: pointer;
     display: inline-flex;
     font-size: 0.875rem;
@@ -1090,7 +1090,7 @@ td.elo-avisos-assunto {
     align-items: center;
     background: color-mix(in srgb, var(--atencao-fundo) 45%, var(--elo-superficie));
     border: 1px solid color-mix(in srgb, var(--atencao-cor) 25%, var(--elo-borda));
-    border-radius: 0.625rem;
+    border-radius: 0.325rem;
     display: flex;
     flex-wrap: wrap;
     gap: 0.75rem 1rem;
@@ -1103,8 +1103,6 @@ td.elo-avisos-assunto {
     align-items: flex-start;
 }
 
-.elo-atencao-prazo.is-critico { --atencao-cor: var(--elo-vermelho); --atencao-fundo: var(--elo-vermelho-fundo); }
-.elo-atencao-prazo.is-tranquilo { --atencao-cor: var(--elo-verde); --atencao-fundo: var(--elo-verde-fundo); }
 
 .elo-atencao-icone {
     align-items: center;
@@ -1269,7 +1267,7 @@ html.dark .elo-fila--outros { --etapa-cor: #94A3B8; }
     align-items: flex-start;
     background: var(--elo-superficie);
     border: 2px solid var(--elo-borda);
-    border-radius: 0.625rem;
+    border-radius: 0.325rem;
     color: inherit;
     cursor: pointer;
     display: flex;
@@ -1670,7 +1668,7 @@ html.dark .elo-pilula {
 .elo-campo {
     background: var(--elo-superficie);
     border: 1px solid var(--color-base-300);
-    border-radius: 0.625rem;
+    border-radius: 0.325rem;
     color: var(--elo-texto-forte);
     font-size: 0.875rem;
     height: 2.375rem;
@@ -2008,7 +2006,7 @@ html.dark .elo-representante {
 .elo-opcao {
     align-items: center;
     border: 1px solid var(--color-base-300);
-    border-radius: 0.625rem;
+    border-radius: 0.325rem;
     color: var(--elo-texto-forte);
     cursor: pointer;
     display: inline-flex;

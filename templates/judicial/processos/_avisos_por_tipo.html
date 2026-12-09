@@ -110,7 +110,7 @@ Os avisos espelham a última consulta ao tribunal (judicial/docs/0012); "Todos o
                         </li>
                     {% endfor %}{% endwith %}{% endfor %}
                     {% if prazos.proximo %}
-                        <li class="elo-atencao-item elo-atencao-prazo is-{{ prazos.nivel }}">
+                        <li class="elo-atencao-item elo-atencao-prazo">
                             <span class="elo-atencao-icone material-symbols-outlined" aria-hidden="true">event_upcoming</span>
                             <div class="elo-atencao-corpo">
                                 <p class="elo-atencao-titulo">{% if prazos.em_breve %}{{ prazos.em_breve }} prazo{{ prazos.em_breve|pluralize }} vence{{ prazos.em_breve|pluralize:"m" }} nos próximos {{ prazos.janela }} dias{% else %}Próximo prazo final{% endif %}</p>

@@ -416,21 +416,32 @@ def _adicionar(grupo, aviso):
     item.avisos.append(aviso)
 
 
-def agrupar_por_tipo(avisos):
+def _por_vencimento(avisos):
+    """Do prazo final (finalPrazo do tribunal) mais próximo ao mais distante; sem a data, no fim, do mais recente
+    ao mais antigo."""
+    return sorted(_por_data(avisos), key=lambda a: (a.data_final_prazo is None, a.data_final_prazo or 0))
+
+
+def agrupar_por_tipo(avisos, ordenar=_por_data):
     """Grupos por tipo de comunicação, na ordem de GRUPOS, só os que têm avisos.
 
-    Dentro de cada grupo, um item por processo, com os avisos daquele tipo; o processo com o aviso
-    mais recente vem primeiro. Um processo com avisos de tipos diferentes aparece em cada grupo.
+    Dentro de cada grupo, um item por processo, com os avisos daquele tipo, na ordem de `ordenar` (por padrão, o
+    processo com o aviso mais recente primeiro). Um processo com avisos de tipos diferentes aparece em cada grupo.
     Tipos fora da lista vão para grupos próprios, no fim.
     """
     titulos = dict(GRUPOS)
     por_tipo = {}
-    for aviso in _por_data(avisos):
+    for aviso in ordenar(avisos):
         codigo = aviso.tipo_codigo or ''
         grupo = por_tipo.setdefault(codigo, GrupoDeAvisos(codigo, titulos.get(codigo) or f'Outras comunicações ({codigo or "sem tipo"})'))
         _adicionar(grupo, aviso)
     ordem = [codigo for codigo, _ in GRUPOS]
     return sorted(por_tipo.values(), key=lambda g: (ordem.index(g.codigo) if g.codigo in ordem else len(ordem), g.codigo))
+
+
+def agrupar_por_vencimento(avisos):
+    """Prazo aberto: os grupos por tipo, com o processo que vence primeiro no topo (docs/0015)."""
+    return agrupar_por_tipo(avisos, ordenar=_por_vencimento)
 
 
 # Cartões da seção de petições, como as caixinhas do painel do eproc (comparação feita em 2026-12-09 na
@@ -495,7 +506,7 @@ SECOES = (
                      'Ainda sem ciência: o prazo só começa quando você confirmar.', sempre=True,
                      etapa='Aguardando abertura'),
     DefinicaoDeSecao(ABERTAS, 'Intimações com prazo aberto', 'Prazo já em curso — priorize pela data de vencimento.',
-                     sempre=True, etapa='Prazo aberto'),
+                     sempre=True, etapa='Prazo aberto', agrupar=agrupar_por_vencimento),
     # Comunicações com tipo de petição (outroParametro tipoPeticao): relatório final da polícia, pedidos de dilação
     # etc. No eproc ficam em caixinhas próprias, separadas das citações/intimações.
     DefinicaoDeSecao(PETICOES, 'Petições pendentes',
@@ -546,13 +557,6 @@ class ResumoDePrazos:
     dias: int | None = None  # dias até o próximo (0 = hoje)
     em_breve: int = 0  # avisos com o prazo final de hoje até PRAZO_PROXIMO_DIAS dias
     janela: int = PRAZO_PROXIMO_DIAS
-
-    @property
-    def nivel(self):
-        """Destaque do próximo prazo no Painel: critico (hoje ou amanhã), atencao (na janela) ou tranquilo."""
-        if self.dias is None:
-            return ''
-        return 'critico' if self.dias <= 1 else 'atencao' if self.dias <= self.janela else 'tranquilo'
 
 
 def resumir_prazos(avisos, hoje) -> ResumoDePrazos:
