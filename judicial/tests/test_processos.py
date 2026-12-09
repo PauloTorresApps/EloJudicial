@@ -483,6 +483,29 @@ class PartesDoProcessoTests(Base):
     def test_sem_outros_polos_nao_ha_a_faixa_de_baixo(self):
         self.assertNotContains(self.dados_com_polos('AT', 'PA'), 'elo-polos-outros')
 
+    def dados_com_partes(self, quantidade):
+        resultado = mni.ClienteMNI300.interpretar_processo(RESPOSTA_PROCESSO)
+        resultado.processo.polos = [
+            mni.Polo(codigo='AT', partes=[mni.Parte(nome='AUTOR')]),
+            mni.Polo(codigo='PA', partes=[mni.Parte(nome=f'REU {i}') for i in range(1, quantidade + 1)]),
+        ]
+        return self.dados_do_processo(resultado).content.decode()
+
+    def test_ate_duas_partes_aparecem_todas(self):
+        html = self.dados_com_partes(2)
+        self.assertNotIn('elo-polo-outras', html)
+        self.assertIn('REU 2', html)
+
+    def test_a_partir_de_tres_so_a_primeira_e_as_demais_em_e_outros(self):
+        html = self.dados_com_partes(4)
+        recolhidas = html[html.index('<details class="elo-polo-outras">'):html.index('</details>')]
+        self.assertNotIn('REU 1', recolhidas)
+        self.assertLess(html.index('REU 1'), html.index('<details class="elo-polo-outras">'))
+        for nome in ('REU 2', 'REU 3', 'REU 4'):
+            self.assertIn(nome, recolhidas)
+        self.assertIn('e outros <span class="elo-polo-outras-qtd">(3)</span>', recolhidas)
+        self.assertEqual(html.count('elo-polo-outras"'), 1)  # o polo ativo, com 1 parte, não recolhe
+
 
 class CapaDoProcessoTests(Base):
     def dados(self, processo_sem_prioridade=False):

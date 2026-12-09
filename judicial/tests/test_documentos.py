@@ -188,6 +188,20 @@ class ViewDocumentoTests(Base):
         resp = self.client.get(self.url_processo(self.amb1))
         self.assertContains(resp, 'Documento criptografado')
 
+    def test_em_homologacao_explica_que_o_arquivo_pode_faltar(self):
+        self.amb1.homologacao = True
+        self.amb1.save(update_fields=['homologacao'])
+        self.informar_senha()
+        recusa = CABECALHO.replace(b'true', b'false').replace(b'>ok<', b'>Erro processando opera\xc3\xa7\xc3\xa3o consultar<') + RODAPE
+        self.abrir(_Resposta(recusa))
+        resp = self.client.get(self.url_processo(self.amb1))
+        self.assertContains(resp, 'Erro processando operação consultar. Este é um ambiente de homologação')
+
+    def test_fora_da_homologacao_nao_fala_de_homologacao(self):
+        self.informar_senha()
+        self.abrir(_Resposta(CABECALHO.replace(b'true', b'false') + RODAPE))
+        self.assertNotContains(self.client.get(self.url_processo(self.amb1)), 'ambiente de homologação')
+
     def test_documento_omitido_numa_resposta_de_sucesso_sugere_a_chave(self):
         self.informar_senha()
         resp, _ = self.abrir(_Resposta(CABECALHO + RODAPE))  # sucesso, mas sem o documento

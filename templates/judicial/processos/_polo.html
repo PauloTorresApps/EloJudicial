@@ -1,7 +1,21 @@
-{% comment %}Uma coluna de partes (um polo) na tela do processo. Parâmetro: polo.{% endcomment %}
+{% comment %}
+Uma coluna de partes (um polo) na tela do processo. Parâmetro: polo.
+Com até 2 partes, todas aparecem; a partir de 3, só a 1ª, e as demais ficam recolhidas em "e outros", como no
+eproc (ADR 0017).
+{% endcomment %}
 <div class="elo-polo">
     <h3 class="elo-polo-nome">{{ polo.nome }} <span>{{ polo.partes|length }}</span></h3>
-    <ul>
-        {% for parte in polo.partes %}{% include "judicial/processos/_parte.html" %}{% endfor %}
-    </ul>
+    {% if polo.partes|length > 2 %}
+        <ul>{% include "judicial/processos/_parte.html" with parte=polo.partes.0 %}</ul>
+        <details class="elo-polo-outras">
+            <summary><span class="material-symbols-outlined elo-polo-outras-expandir" aria-hidden="true">add_box</span><span class="material-symbols-outlined elo-polo-outras-recolher" aria-hidden="true">indeterminate_check_box</span>e outros <span class="elo-polo-outras-qtd">({{ polo.partes|length|add:"-1" }})</span></summary>
+            <ul>
+                {% for parte in polo.partes|slice:"1:" %}{% include "judicial/processos/_parte.html" %}{% endfor %}
+            </ul>
+        </details>
+    {% else %}
+        <ul>
+            {% for parte in polo.partes %}{% include "judicial/processos/_parte.html" %}{% endfor %}
+        </ul>
+    {% endif %}
 </div>

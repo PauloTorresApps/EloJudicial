@@ -1841,6 +1841,47 @@ html.dark .elo-polo-nome {
     gap: 0.875rem;
 }
 
+/* "e outros": as partes a partir da 2ª, recolhidas quando o polo tem 3 ou mais (ADR 0017) */
+.elo-polo-outras summary {
+    align-items: center;
+    color: var(--color-primary-600);
+    cursor: pointer;
+    display: inline-flex;
+    font-size: 0.875rem;
+    font-weight: 500;
+    gap: 0.25rem;
+    list-style: none;
+}
+
+.elo-polo-outras summary::-webkit-details-marker {
+    display: none;
+}
+
+.elo-polo-outras summary:hover {
+    text-decoration: underline;
+}
+
+html.dark .elo-polo-outras summary {
+    color: var(--color-primary-400);
+}
+
+.elo-polo-outras summary .elo-polo-outras-qtd {
+    color: var(--elo-texto-suave);
+}
+
+.elo-polo-outras summary .material-symbols-outlined {
+    font-size: 1.125rem;
+}
+
+.elo-polo-outras:not([open]) .elo-polo-outras-recolher,
+.elo-polo-outras[open] .elo-polo-outras-expandir {
+    display: none;
+}
+
+.elo-polo-outras > ul {
+    margin-top: 0.875rem;
+}
+
 .elo-parte {
     display: flex;
     flex-direction: column;

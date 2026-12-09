@@ -169,6 +169,11 @@ def documento(request, sistema_pk, pk, numero, id_documento):
     if doc is None:
         motivo = (' '.join(resultado.mensagens) or 'o tribunal não enviou o conteúdo.') if not resultado.sucesso else (
             'o tribunal não enviou o documento. Se o processo tiver chave, informe-a ao lado do "Atualizar" e clique nele.')
+        if ambiente.homologacao:
+            # Na homologação o tribunal tem os dados dos processos, mas nem sempre o arquivo de cada documento; a
+            # recusa vem genérica (ex.: "Erro processando operação consultar"). judicial/docs/0016.
+            motivo = motivo.rstrip('.') + ('. Este é um ambiente de homologação, onde o tribunal nem sempre tem o '
+                                           'arquivo dos documentos: confira se ele abre no próprio sistema de homologação.')
         messages.error(request, f'Não foi possível abrir o documento: {motivo}')
         return redirect(pagina_processo)
     return resposta_documento(request, doc.dados, doc.mimetype_base, doc.encoding, request.GET.get('nome', id_documento))
