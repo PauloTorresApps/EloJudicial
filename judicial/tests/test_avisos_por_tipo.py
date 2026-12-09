@@ -2,15 +2,17 @@
 
 from datetime import date, datetime, timezone as tz
 from unittest import mock
+from zoneinfo import ZoneInfo
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from judicial import mni, wsdl
 from judicial.avisos import (
-    ABERTAS, AGUARDANDO_ABERTURA, AGUARDANDO_AUDIENCIA, OUTROS, agrupar_por_peticao_e_tipo, agrupar_por_tipo, agrupar_urgentes, resumir_prazos,
+    ABERTAS, AGUARDANDO_ABERTURA, AGUARDANDO_AUDIENCIA, OUTROS, PETICOES, agrupar_peticoes, agrupar_por_tipo, agrupar_urgentes, resumir_audiencias, resumir_prazos,
     separar_por_situacao, situacao_de_abertura,
 )
 from judicial.models import AvisoPendente, ConsultaAvisos, SistemaJudicial
@@ -94,26 +96,42 @@ class GruposPorTipoDePeticaoTests(TestCase):
                              data_disponibilizacao=datetime(2026, 11, dia, tzinfo=tz.utc),
                              parametros=[['tipoPeticao', peticao]] if peticao else [])
 
-    def test_cada_tipo_de_peticao_num_grupo_proprio_antes_dos_tipos_de_comunicacao(self):
+    def test_peticoes_nos_cartoes_das_caixinhas_do_eproc(self):
         avisos = [
-            self.aviso(1, NUMERO, 1), self.aviso(2, OUTRO, 2, 'APRECIAÇÃO MP'),
-            self.aviso(3, NUMERO, 3, 'RELATÓRIO FINAL IPL'), self.aviso(4, self.TERCEIRO, 4, 'RELATÓRIO FINAL IPL'),
-            self.aviso(5, OUTRO, 5, 'DILIGÊNCIA CUMPRIDA COTA/MP'), self.aviso(6, OUTRO, 6, tipo='CIT'),
+            self.aviso(1, NUMERO, 1, 'RELATÓRIO FINAL IPL'), self.aviso(2, OUTRO, 2, 'DILIGÊNCIA CUMPRIDA COTA/MP'),
+            self.aviso(3, self.TERCEIRO, 3, 'PEDIDO DE DILAÇÃO DE PRAZO'), self.aviso(4, OUTRO, 4, 'Apreciação MP'),
+            self.aviso(5, NUMERO, 5, 'PETIÇÃO NOVA'), self.aviso(6, OUTRO, 6, 'RELATÓRIO FINAL IPL'),
         ]
-        grupos = agrupar_por_peticao_e_tipo(avisos)
-        self.assertEqual([g.titulo for g in grupos], ['RELATÓRIO FINAL IPL', 'APRECIAÇÃO MP', 'DILIGÊNCIA CUMPRIDA COTA/MP',
-                                                      'Citações', 'Intimações'])
-        self.assertEqual([g.por_peticao for g in grupos], [True, True, True, False, False])
-        self.assertEqual([p.numero for p in grupos[0].processos], [self.TERCEIRO, NUMERO])  # o aviso mais recente primeiro
-        self.assertEqual([[a.pk for a in p.avisos] for p in grupos[-1].processos], [[1]])  # só os sem tipo de petição
+        grupos = agrupar_peticoes(avisos)
+        self.assertEqual([g.titulo for g in grupos], ['Relatório Final - Polícia', 'Pedidos de Dilação de Prazo',
+                                                      'Pedidos de Apreciação do MP', 'PETIÇÃO NOVA'])
+        self.assertTrue(all(g.por_peticao for g in grupos))
+        relatorio = grupos[0]
+        self.assertEqual([p.numero for p in relatorio.processos], [OUTRO, NUMERO])  # o aviso mais recente primeiro
+        self.assertEqual((relatorio.total_avisos, len(relatorio.processos)), (3, 2))
         self.assertEqual(sum(g.total_avisos for g in grupos), len(avisos))  # cada aviso num grupo só
 
-    def test_secao_usa_os_grupos_por_peticao(self):
+    def test_peticoes_numa_secao_propria_fora_do_aguardando_abertura(self):
         avisos = [self.aviso(1, NUMERO, 1, 'RELATÓRIO FINAL IPL'), self.aviso(2, OUTRO, 2)]
         for a in avisos:
             a.situacao_tribunal = 'Aguardando Abertura'
-        aguardando = separar_por_situacao(avisos)[1]
-        self.assertEqual([g.titulo for g in aguardando.grupos], ['RELATÓRIO FINAL IPL', 'Intimações'])
+        secoes = {s.codigo: s for s in separar_por_situacao(avisos)}
+        self.assertEqual([g.titulo for g in secoes[AGUARDANDO_ABERTURA].grupos], ['Intimações'])
+        self.assertEqual([g.titulo for g in secoes[PETICOES].grupos], ['Relatório Final - Polícia'])
+
+    def test_todo_aviso_aparece_e_e_contado_uma_vez(self):
+        situacoes = ['Aberto', 'Aguardando Abertura', '', 'Outra coisa']
+        peticoes = ['', 'RELATÓRIO FINAL IPL', 'APRECIAÇÃO MP', 'QUALQUER']
+        avisos = []
+        for i in range(1, 41):
+            a = self.aviso(i, f'{i % 7:020d}', i % 28 + 1, peticoes[i % 4], tipo=['INT', 'CIT', 'IAD', 'XYZ', ''][i % 5])
+            a.situacao_tribunal = situacoes[i % 4]
+            a.data_audiencia = datetime(2027, 1, 1, tzinfo=tz.utc) if i % 3 == 0 else None
+            avisos.append(a)
+        secoes = separar_por_situacao(avisos)
+        nos_grupos = [a.pk for s in secoes for g in s.grupos for p in g.processos for a in p.avisos]
+        self.assertEqual(sorted(nos_grupos), [a.pk for a in avisos])  # todos, cada um uma vez
+        self.assertEqual(sum(s.total_avisos for s in secoes), len(avisos))
 
     def test_complemento_e_espacos(self):
         self.assertEqual(self.aviso(1, NUMERO, 1, '  PETIÇÃO - complemento ').tipo_peticao, 'PETIÇÃO - complemento')
@@ -193,7 +211,57 @@ class ResumoDePrazosTests(TestCase):
         self.assertEqual((resumo.proximo, resumo.dias, resumo.em_breve), (None, None, 0))
 
 
+class ResumoDeAudienciasTests(TestCase):
+    def aviso(self, pk, numero, quando):
+        return AvisoPendente(pk=pk, numero_processo=numero, data_audiencia=quando)
+
+    def test_audiencias_de_hoje_em_ordem_e_a_proxima(self):
+        brasilia = ZoneInfo('America/Sao_Paulo')
+        avisos = [
+            self.aviso(1, NUMERO, datetime(2026, 12, 9, 15, 30, tzinfo=brasilia)),
+            self.aviso(2, OUTRO, datetime(2026, 12, 9, 9, 0, tzinfo=brasilia)),
+            self.aviso(3, NUMERO, datetime(2026, 12, 9, 15, 30, tzinfo=brasilia)),  # a mesma audiência: conta uma vez
+            self.aviso(4, OUTRO, datetime(2026, 12, 11, 14, 0, tzinfo=brasilia)),
+            self.aviso(5, OUTRO, datetime(2026, 12, 8, 14, 0, tzinfo=brasilia)),  # já passou
+            AvisoPendente(pk=6, numero_processo=NUMERO),  # sem audiência
+        ]
+        with timezone.override(brasilia):
+            resumo = resumir_audiencias(avisos, date(2026, 12, 9))
+            self.assertEqual([h.strftime('%H:%M') for h in resumo.hoje], ['09:00', '15:30'])
+            self.assertEqual(resumo.proxima, datetime(2026, 12, 11, 14, 0, tzinfo=brasilia))
+
+    def test_sem_audiencias(self):
+        resumo = resumir_audiencias([AvisoPendente(pk=1)], date(2026, 12, 9))
+        self.assertEqual((resumo.hoje, resumo.proxima), ([], None))
+
+
 class IndicadoresDoPainelTests(Base):
+    def test_destaques_lado_a_lado_sempre_presentes(self):
+        self.informar_senha()
+        resp, _ = self.consultar(resposta_avisos(
+            aviso_xml('1', 'INT', NUMERO, '2026-11-20T10:00:00-03:00', status='Aguardando Abertura')))
+        html = resp.content.decode()
+        destaques = html[html.index('class="elo-destaques"'):html.index('class="elo-kpis"')]
+        # Na ordem: urgentes, próximo prazo final e audiências de hoje, mesmo sem nada a destacar.
+        posicoes = [destaques.index(r) for r in ('>Urgentes<', '>Próximo prazo final<', '>Audiências hoje<')]
+        self.assertEqual(posicoes, sorted(posicoes))
+        self.assertIn('nenhum aviso urgente', destaques)
+        self.assertIn('nenhum prazo em curso', destaques)
+        self.assertIn('nenhuma audiência marcada', destaques)
+        self.assertNotIn('Aguardando audiência', html[html.index('class="elo-kpis"'):html.index('</section>')])
+
+    def test_audiencias_de_hoje_no_destaque(self):
+        self.informar_senha()
+        hoje = timezone.localdate()
+        audiencia = (aviso_xml('1', 'IAD', NUMERO, '2026-11-20T10:00:00-03:00')
+                     .replace('</ns2:avisos>', f'<ns1:outroParametro nome="dataAudiencia" valor="{hoje:%Y%m%d}143000"/>'
+                                               '<ns1:outroParametro nome="statusAudiencia" valor="DESIGNADA"/></ns2:avisos>'))
+        resp, _ = self.consultar(resposta_avisos(audiencia))
+        self.assertContains(resp, 'aria-label="1 audiência hoje"')
+        self.assertContains(resp, '<span class="elo-kpi-detalhe">14:30</span>', html=False)
+        self.assertContains(resp, 'id="secao-audiencia"')  # a seção continua; só o indicador saiu
+
+
     def test_cartoes_com_os_totais_por_situacao_e_o_proximo_prazo(self):
         self.informar_senha()
         respostas = resposta_avisos(
@@ -203,7 +271,7 @@ class IndicadoresDoPainelTests(Base):
         )
         with mock.patch('django.utils.timezone.localdate', return_value=date(2026, 12, 8)):
             resp, _ = self.consultar(respostas)
-        self.assertContains(resp, 'aria-label="3 avisos pendentes em 2 processos"')
+        self.assertContains(resp, 'aria-label="2 processos com 3 avisos pendentes"')  # o indicador conta processos
         self.assertContains(resp, 'href="#secao-abertas" class="elo-kpi elo-kpi--abertas"')
         self.assertContains(resp, 'href="#secao-aguardando" class="elo-kpi elo-kpi--aguardando"')
         self.assertContains(resp, 'nenhum aviso urgente')
@@ -226,10 +294,15 @@ class GruposPorPeticaoNaTelaTests(Base):
         resp, _ = self.consultar(resposta_avisos(
             com_peticao, aviso_xml('2', 'INT', OUTRO, '2026-11-21T10:00:00-03:00', status='Aguardando Abertura')))
         html = resp.content.decode()
-        secao = html[html.index('id="secao-aguardando"'):]
-        self.assertIn('description</span>RELATÓRIO FINAL IPL', secao)  # título do cartão, com o ícone de petição
-        self.assertLess(secao.index('RELATÓRIO FINAL IPL'), secao.index('Intimações'))
-        self.assertEqual(secao.count('(1 processo · 1 aviso)'), 2)  # um cartão para cada
+        aguardando, peticoes = html.index('id="secao-aguardando"'), html.index('id="secao-peticoes"')
+        self.assertLess(aguardando, peticoes)
+        self.assertNotIn('Relatório Final - Polícia', html[aguardando:peticoes])  # a petição sai do aguardando
+        secao = html[peticoes:]
+        # Cartão como a caixinha do eproc, com o ícone de petição; em cada aviso, o tipo de petição.
+        self.assertIn('description</span>Relatório Final - Polícia', secao)
+        self.assertIn('title="Tipo de petição">Relatório final ipl</span>', secao)
+        self.assertContains(resp, 'href="#secao-peticoes" class="elo-kpi elo-kpi--peticoes"')
+
 
 class TelaDeAvisosPorTipoTests(Base):
     def test_sem_ambiente_de_trabalho_pede_para_escolher(self):
@@ -269,9 +342,8 @@ class TelaDeAvisosPorTipoTests(Base):
         self.assertEqual(posicoes, sorted(posicoes))
         self.assertEqual(html.count('x-data="{ aberta: false }"'), 4)
         self.assertNotIn('x-data="{ aberta: true }"', html)
-        self.assertContains(resp, 'aria-label="1 urgente: ir para os avisos urgentes"')
-        self.assertContains(resp, '5 avisos pendentes')
-        self.assertContains(resp, 'em 2 processos')
+        self.assertContains(resp, 'aria-label="1 processo com urgente: ir para os avisos urgentes"')
+        self.assertContains(resp, 'aria-label="2 processos com 5 avisos pendentes"')
         self.assertContains(resp, '(1 processo · 2 avisos)')  # intimações: o mesmo processo, dois avisos
         self.assertContains(resp, 'Movimento do aviso 4')
         self.assertContains(resp, 'Prazo: 5 dias')
@@ -447,7 +519,7 @@ class UrgentesTests(Base):
         self.assertIn('Movimento do aviso 7', bloco)
         self.assertIn('Intimação de decisão', bloco)  # no bloco, o tipo de cada urgente
         self.assertNotIn('Movimento do aviso 8', bloco)
-        self.assertContains(resp, '1 urgente: ir para os avisos urgentes')
+        self.assertContains(resp, '1 processo com urgente: ir para os avisos urgentes')
         secoes = html[html.index('id="secao-abertas"'):]
         self.assertIn('elo-etiqueta--urgente">urgente</span>', secoes)  # etiqueta no grupo do tipo (Intimações de decisão)
         self.assertContains(self.client.get(reverse('processos:lista')), 'elo-etiqueta--urgente">urgente</span>', count=1)

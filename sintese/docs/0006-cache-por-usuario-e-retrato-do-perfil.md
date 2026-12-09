@@ -1,6 +1,6 @@
 # 0006. Cache das extrações por usuário e por retrato do perfil
 
-- **Status:** Proposta
+- **Status:** Aceita (implementada com a síntese; status corrigido na conferência de 2026-12-09)
 - **Data:** 2026-12-04
 - **Origem:** plano de implementação ([planos/sintese.md](../../planos/sintese.md))
 

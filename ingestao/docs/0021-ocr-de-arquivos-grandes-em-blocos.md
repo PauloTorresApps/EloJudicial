@@ -1,6 +1,6 @@
 # 0021. OCR de arquivos grandes em blocos de páginas
 
-- **Status:** Proposta
+- **Status:** Aceita (implementada; status corrigido na conferência de 2026-12-09)
 - **Data:** 2026-11-27
 - **Origem:** proposta técnica
 - **Complementa:** [0018](0018-ocr-em-modulo-e-worker-proprios.md) e [0020](0020-situacao-reconhecendo-durante-o-ocr.md)

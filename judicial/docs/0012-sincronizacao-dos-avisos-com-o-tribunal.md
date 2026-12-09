@@ -102,6 +102,6 @@ O código, porém, foi escrito com a premissa contrária, de que o tribunal entr
   aparece como "Aberto" até a próxima consulta e depois sai do Painel, porque o tribunal não o
   devolve mais. A ciência e o teor continuam guardados.
 - Quem desligar o toggle deixa de ver os avisos com prazo aberto, inclusive os abertos pelo
-  EloJudicial, e o indicador do próximo prazo final.
+  EloJudicial. O indicador do próximo prazo final e o bloco dos urgentes continuam (item 4).
 - Para avisos guardados antes desta decisão, `visto_em` fica vazio até a primeira consulta completa.
   Nela, os que não vierem saem do Painel.

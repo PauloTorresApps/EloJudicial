@@ -1,6 +1,6 @@
 # 0020. Situação "Reconhecendo texto" durante o OCR
 
-- **Status:** Proposta
+- **Status:** Aceita (implementada; status corrigido na conferência de 2026-12-09)
 - **Data:** 2026-11-27
 - **Origem:** proposta técnica
 - **Complementa:** [0018](0018-ocr-em-modulo-e-worker-proprios.md) (situação do arquivo durante o OCR,

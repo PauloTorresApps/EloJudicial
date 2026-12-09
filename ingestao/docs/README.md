@@ -20,7 +20,7 @@ O fluxo completo da ingestão (download, extração e armazenamento), em diagram
 | [0004](0004-estado-no-postgresql-mensagens-so-com-ids.md) | Estado no PostgreSQL; mensagens da fila só com ids | Aceita | 2026-11-23 |
 | [0005](0005-acesso-ao-tribunal-pelo-worker.md) | Acesso ao tribunal pelo worker sem persistir a senha | Aceita | 2026-11-23 |
 | [0006](0006-tarefas-longas-e-idempotencia.md) | Configuração para tarefas longas e idempotência | Aceita (tarefa por arquivo substituída por 0017) | 2026-11-23 |
-| [0007](0007-armazenamento-em-volume-em-disco.md) | Originais num volume em disco | Aceita | 2026-11-23 |
+| [0007](0007-armazenamento-em-volume-em-disco.md) | Originais num volume em disco | Aceita (nome do arquivo alterado pela 0023) | 2026-11-23 |
 | [0008](0008-extracao-de-texto-sem-ocr.md) | Extração de texto de PDF e HTML, sem OCR | Aceita (complementada por 0013) | 2026-11-23 |
 | [0009](0009-arquivos-pertencem-ao-usuario.md) | Lotes e arquivos pertencem ao usuário | Aceita | 2026-11-23 |
 | [0010](0010-metadados-da-tabela-exibida.md) | Metadados dos documentos vêm da tabela exibida | Aceita | 2026-11-23 |
@@ -33,11 +33,11 @@ O fluxo completo da ingestão (download, extração e armazenamento), em diagram
 | [0017](0017-download-do-lote-numa-unica-requisicao.md) | Download do lote numa única requisição ao tribunal | Aceita | 2026-11-25 |
 | [0018](0018-ocr-em-modulo-e-worker-proprios.md) | OCR em módulo e worker próprios | Aceita (complementada por 0019, 0020 e 0021) | 2026-11-26 |
 | [0019](0019-motores-de-ocr-em-dois-niveis.md) | Motores de OCR em dois níveis: Tesseract e RapidOCR | Aceita | 2026-11-26 |
-| [0020](0020-situacao-reconhecendo-durante-o-ocr.md) | Situação "Reconhecendo texto" durante o OCR | Proposta | 2026-11-27 |
-| [0021](0021-ocr-de-arquivos-grandes-em-blocos.md) | OCR de arquivos grandes em blocos de páginas | Proposta | 2026-11-27 |
-| [0022](0022-metricas-das-leituras-do-ocr.md) | Métricas de cada leitura do OCR | Proposta | 2026-11-27 |
-| [0023](0023-sequencia-dos-arquivos-no-processo.md) | Sequência dos arquivos no processo | Proposta (numeração parcialmente substituída por [judicial/0007](../../judicial/docs/0007-numero-oficial-do-evento-e-ordem-no-evento.md)) | 2026-12-03 |
-| [0024](0024-pagina-desenhada-vai-para-o-ocr.md) | Página desenhada vai para o OCR | Proposta | 2026-12-08 |
+| [0020](0020-situacao-reconhecendo-durante-o-ocr.md) | Situação "Reconhecendo texto" durante o OCR | Aceita | 2026-11-27 |
+| [0021](0021-ocr-de-arquivos-grandes-em-blocos.md) | OCR de arquivos grandes em blocos de páginas | Aceita | 2026-11-27 |
+| [0022](0022-metricas-das-leituras-do-ocr.md) | Métricas de cada leitura do OCR | Aceita | 2026-11-27 |
+| [0023](0023-sequencia-dos-arquivos-no-processo.md) | Sequência dos arquivos no processo | Aceita (numeração parcialmente substituída por [judicial/0007](../../judicial/docs/0007-numero-oficial-do-evento-e-ordem-no-evento.md)) | 2026-12-03 |
+| [0024](0024-pagina-desenhada-vai-para-o-ocr.md) | Página desenhada vai para o OCR | Aceita | 2026-12-08 |
 
 ## Próximos passos
 
@@ -116,18 +116,20 @@ Pontos levantados que ainda precisam de decisão:
 - **Entrega de originais grandes:** o download pela tela lê o arquivo inteiro na memória (até
   100 MB). Se pesar, passar a entregar em streaming.
 - **Cascata de extração, passo 3 (depende das medições da [0014](0014-medicao-e-calibracao-dos-limiares.md)):**
-  - **Motor de OCR:** proposta na [0019](0019-motores-de-ocr-em-dois-niveis.md) (Tesseract e,
-    abaixo de 0,85 de confiança, RapidOCR; PaddleOCR descartado). Falta o pré-processamento de
+  - **Motor de OCR:** decidido na [0019](0019-motores-de-ocr-em-dois-niveis.md) (Tesseract e,
+    abaixo de 0,85 de confiança, RapidOCR; PaddleOCR descartado), com fila e worker próprios (`ocr`)
+    pela [0018](0018-ocr-em-modulo-e-worker-proprios.md), em funcionamento. Falta o pré-processamento de
     fotos e xerox (endireitar, binarizar, tirar ruído) e confirmar os limiares com mais processos.
-    A fila e o worker próprios (`ocr`) estão propostos na [0018](0018-ocr-em-modulo-e-worker-proprios.md).
   - **Página do PDF em imagem:** pypdfium2, pdftoppm ou a imagem embutida, e a resolução.
   - **Limiar de qualidade** a partir do qual a página sobe para o modelo multimodal, depois das
     duas leituras ([0019](0019-motores-de-ocr-em-dois-niveis.md)).
   - **Modelo multimodal:** provedor, condições contratuais e LGPD, se documentos com nível de
     sigilo acima de zero podem ser enviados, e teto de custo por lote.
 - **Calibração dos limiares** da [0013](0013-deteccao-de-texto-por-pagina.md), com ingestões reais.
-- **Agentes de IA:** fila `ia` separada, orquestração (`chain`/`chord`) e limite de taxa por
-  provedor (ver [0002](0002-execucao-em-segundo-plano-com-celery.md)).
+- ~~**Agentes de IA:** fila `ia` separada, orquestração (`chain`/`chord`) e limite de taxa por
+  provedor~~: decidido no módulo de síntese. Fila `ia` com worker próprio (`worker-ia`), orquestração
+  por contador no banco, sem `chord` ([sintese/0002](../../sintese/docs/0002-fan-in-por-contador-no-banco.md)),
+  e chamadas à LLM pelo `openrouter` ([sintese/0008](../../sintese/docs/0008-llm-pelo-openrouter-com-perfis-por-etapa.md)).
 
 ## Como registrar uma nova decisão
 

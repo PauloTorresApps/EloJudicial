@@ -1,6 +1,6 @@
 # 0001. Integração com o OpenRouter: catálogo, perfis de uso e registro das gerações
 
-- **Status:** Proposta
+- **Status:** Aceita (implementada em 2026-12-04; status corrigido na conferência de 2026-12-09)
 - **Data:** 2026-12-04
 - **Origem:** pedido do usuário (módulo para consumir as APIs do OpenRouter e gerenciar os modelos)
 
@@ -58,7 +58,8 @@ Os prompts vão levar dados de processos. A chave da API dá acesso a créditos 
   tarefa do Celery, como a ingestão (ingestao/docs/0002).
 - O OpenRouter não é tribunal: não passa pelo limitador do MNI. Os limites de requisições são os da
   própria chave (consultáveis em "Situação da conta").
-- Ainda não há uso do módulo pelo restante do sistema; os perfis serão criados conforme as
+- ~~Ainda não há uso do módulo pelo restante do sistema~~ A síntese usa o módulo desde a
+  [sintese/0008](../../sintese/docs/0008-llm-pelo-openrouter-com-perfis-por-etapa.md). Os perfis serão criados conforme as
   funcionalidades de IA forem implementadas.
 - A sincronização do catálogo é manual (não há Celery beat). Se for preciso, uma tarefa periódica
   pode chamar `catalogo.sincronizar_modelos()`.

@@ -38,6 +38,7 @@ Estilos em core/static/elojudicial/tema.css (elo-avisos-*): o CSS do Unfold vem 
                             <div class="elo-movimento-topo">
                                 {% if mostrar_tipo %}<span class="elo-etiqueta {% if aviso.tipo_codigo == 'URG' %}elo-etiqueta--urgente{% else %}elo-etiqueta--tipo{% endif %}">{{ aviso.tipo }}</span>
                                 {% elif aviso.urgente %}<span class="elo-etiqueta elo-etiqueta--urgente">urgente</span>{% endif %}
+                                {% if grupo.por_peticao %}<span class="elo-etiqueta elo-etiqueta--tipo" title="Tipo de petição">{{ aviso.tipo_peticao|lower|capfirst }}</span>{% endif %}
                                 {% if aviso.pk in novos %}<span class="elo-etiqueta elo-etiqueta--novo">novo</span>{% endif %}
                                 {% if aviso.evento %}<span class="elo-evento">Evento {{ aviso.evento }}</span>{% endif %}
                             </div>

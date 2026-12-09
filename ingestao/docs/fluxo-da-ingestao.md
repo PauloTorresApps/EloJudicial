@@ -4,7 +4,7 @@ Como um documento sai do tribunal e vira texto guardado no EloJudicial: do cliqu
 na tabela de eventos até as páginas extraídas no PostgreSQL, com o OCR das páginas digitalizadas.
 As decisões por trás de cada etapa estão nos ADRs deste diretório (ver o [índice](README.md)).
 
-Situação em 2026-11-27. Os diagramas usam [Mermaid](https://mermaid.js.org/), que o GitHub e o
+Situação em 2026-12-09 (conferida contra o código). Os diagramas usam [Mermaid](https://mermaid.js.org/), que o GitHub e o
 VS Code exibem direto no Markdown.
 
 ## 1. Visão geral
@@ -123,7 +123,7 @@ flowchart TD
     D["Conteúdo recebido do tribunal"] --> G["Guarda o original no volume<br/>+ tipo, codificação, tamanho e SHA-256 no arquivo"]
     G --> TIPO{"Tipo do arquivo<br/>(mimetype)"}
 
-    TIPO -->|"application/pdf"| PDF["pypdf: texto nativo de cada página<br/>+ tamanho da maior imagem"]
+    TIPO -->|"application/pdf"| PDF["pypdf: texto nativo de cada página<br/>+ tamanho da maior imagem<br/>+ tamanho do fluxo de desenho"]
     TIPO -->|"text/html"| HTML["Texto sem script, estilo e título;<br/>parágrafos separados"]
     TIPO -->|"text/*"| TXT["Texto decodificado e normalizado"]
     TIPO -->|"image/*"| IMG["1 página sem texto<br/>(vai para OCR)"]
@@ -132,12 +132,12 @@ flowchart TD
     PDF --> C
     HTML --> C
     TXT --> C
-    C["Classifica cada página<br/>caracteres · qualidade · maior imagem"]
+    C["Classifica cada página<br/>caracteres · qualidade · maior imagem · desenho"]
 
     C --> R1{"menos de 20 caracteres?"}
-    R1 -->|"sim, com imagem grande"| SEM["sem_texto<br/>(digitalizada)"]
-    R1 -->|"sim, sem imagem grande"| BR["em_branco"]
-    R1 -->|"não"| R2{"imagem grande e<br/>menos de 300 caracteres?"}
+    R1 -->|"sim, com imagem grande<br/>ou desenho grande"| SEM["sem_texto<br/>(digitalizada ou desenhada)"]
+    R1 -->|"sim, sem imagem nem desenho grande"| BR["em_branco"]
+    R1 -->|"não"| R2{"imagem ou desenho grande e<br/>menos de 300 caracteres?"}
     R2 -->|"sim (scan com carimbo)"| SEM
     R2 -->|"não"| R3{"qualidade &lt; 0,6?"}
     R3 -->|"sim"| RUIM["texto_ruim"]
@@ -271,7 +271,8 @@ erDiagram
         string nome "da tabela exibida"
         string descricao
         string tipo_local "código do tipo no tribunal"
-        int evento "número do evento no processo"
+        int evento "número do evento no processo (oficial, judicial/0007)"
+        int sequencia "ordem do documento no evento (0023)"
         string situacao "pendente, baixando, reconhecendo, pronto..."
         text mensagem "motivo do erro ou do OCR"
         file arquivo "caminho no volume"
@@ -292,9 +293,10 @@ erDiagram
         float confianca "do OCR, 0 a 1 (nula no nativo)"
         json leituras "métricas de cada leitura do OCR, sem o texto"
         bigint maior_imagem "pixels"
+        bigint desenho "bytes do fluxo de desenho (0024)"
     }
     ORIGINAL_NO_VOLUME {
-        path caminho "usuario/lote/arquivo.ext"
+        path caminho "usuario/lote/evento_sequencia_rotulo.ext"
         bytes conteudo "exatamente como veio do tribunal"
     }
 ```
@@ -302,8 +304,9 @@ erDiagram
 | Dado | Onde | Por quanto tempo |
 |------|------|------------------|
 | Lote, arquivos (metadados, situação, SHA-256) e páginas (texto e métricas) | PostgreSQL | Até o lote ser apagado |
-| Original de cada arquivo | Volume `ingestao` (`INGESTAO_DIR`), em `<usuário>/<lote>/<arquivo>.<ext>` | Até o arquivo ser apagado: apagar o registro apaga o arquivo do volume |
+| Original de cada arquivo | Volume `ingestao` (`INGESTAO_DIR`), em `<usuário>/<lote>/<evento>_<sequência>_<rótulo>.<ext>` (ex.: `0001_001_INIC1.pdf`, [0023](0023-sequencia-dos-arquivos-no-processo.md)) | Até o arquivo ser apagado: apagar o registro apaga o arquivo do volume |
 | Hash da senha do tribunal para o lote (`mni:ingestao:<lote>`) | Redis de cache, sem persistência | `MNI_SENHA_TTL` (2 h); apagado se o tribunal recusar a senha ou o usuário sair |
+| Chave do processo informada pelo usuário, copiada para o lote (`mni:ingestao:<lote>:chave-processo`; [judicial/0010](../../judicial/docs/0010-chave-do-processo-no-download-dos-documentos.md)) | Redis de cache, sem persistência | Como o hash da senha do lote |
 | Trava e hora da última requisição ao tribunal (`mni:trava:<tribunal>`, `mni:ultima:<tribunal>`) | Redis de cache | Trava: até a requisição terminar (no máximo 5 min) |
 | Mensagens das tarefas (`ingerir_lote(lote_id, ids)` na fila `ingestao`, `reconhecer_arquivo(arquivo_id)` na fila `ocr`) | Redis da fila, com persistência | Até a tarefa terminar; nunca levam senha nem conteúdo |
 | Modelos do RapidOCR (PP-OCRv5) | Imagem `ocr` do Docker, baixados no build (`python -m ocr`) | Até a próxima imagem |

@@ -1,6 +1,6 @@
 # 0024. Página desenhada vai para o OCR
 
-- **Status:** Proposta
+- **Status:** Aceita (implementada; status corrigido na conferência de 2026-12-09)
 - **Data:** 2026-12-08
 - **Origem:** problema encontrado pelo usuário (cálculos de pena de um processo de execução penal do TJTO)
 - **Complementa:** [0013](0013-deteccao-de-texto-por-pagina.md)

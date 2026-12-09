@@ -1,6 +1,6 @@
 # 0002. Fan-in por contador no banco, sem `chord`
 
-- **Status:** Proposta
+- **Status:** Aceita (implementada com a síntese; status corrigido na conferência de 2026-12-09)
 - **Data:** 2026-12-04
 - **Origem:** plano de implementação ([planos/sintese.md](../../planos/sintese.md))
 

@@ -2,7 +2,10 @@
 
 - **Status:** Aceita (implementada em 2026-12-01: `judicial/avisos.py`, `judicial/mni/`,
   migração `0020`). O item 2, "uma vez ligada, fica ligada", foi substituído pela
-  [0012](0012-sincronizacao-dos-avisos-com-o-tribunal.md).
+  [0012](0012-sincronizacao-dos-avisos-com-o-tribunal.md). Também pela 0012, o último subitem do item 1
+  ("as duas levam o mesmo `todosPrazos` do Painel") não vale mais: as duas consultas sempre pedem
+  `todosPrazos=true`. Pela [0013](0013-painel-espelha-as-caixinhas-do-eproc.md), o indicador de urgentes
+  do resumo (item 3) conta processos, com o número de avisos no detalhe.
 - **Data:** 2026-12-01
 - **Origem:** pedido do responsável pelo projeto (os urgentes são os avisos mais sensíveis e
   precisam do maior destaque); abordagem proposta pela análise e aprovada

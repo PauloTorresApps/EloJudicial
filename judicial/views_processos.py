@@ -20,7 +20,8 @@ from .preferencias import ambiente_padrao, avisos_todos_prazos, definir_avisos_t
 from . import chaves_processo
 from .selecao_documentos import documentos_da_tabela, lembrar_documentos, selecao_inicial
 from .avisos import (
-    agrupar_urgentes, avisos_guardados, filtrar_por_prazo, resumir_prazos, separar_por_situacao, ultima_consulta,
+    agrupar_urgentes, avisos_guardados, chave_do_processo, filtrar_por_prazo, resumir_audiencias, resumir_prazos,
+    separar_por_situacao, ultima_consulta,
 )
 from .views_sistemas import (
     SESSAO_AMBIENTE, _avisos_ja_consultados, _destino_seguro, ambiente_ativo, ambiente_de_trabalho, consultar_avisos,
@@ -347,7 +348,7 @@ def abrir_prazo(request, pk):
         return redirect(painel_url)
     # Um clique duplo (ou "este aviso" e "todos" ao mesmo tempo) não pode virar duas chamadas ao tribunal
     # para o mesmo processo: a segunda falharia, porque os avisos já foram consumidos.
-    trava = f'abrir-prazo:{request.user.pk}:{ambiente.pk}:{aviso.numero_processo or f"aviso-{aviso.pk}"}'
+    trava = f'abrir-prazo:{request.user.pk}:{ambiente.pk}:{chave_do_processo(aviso)}'
     if not cache.add(trava, True, TRAVA_ABRIR_PRAZO):
         messages.info(request, 'Já há uma abertura de prazo em andamento neste processo.')
         return redirect(painel_url)
@@ -412,8 +413,9 @@ def _contexto_avisos(request, ambiente, credencial, consulta=None, todos_prazos=
         'secoes': secoes, 'urgentes': urgentes,
         'total_urgentes': urgentes.total_avisos if urgentes else 0,
         'total_avisos': len(guardados),
-        'total_processos': len({a.numero_processo or a.pk for a in guardados}),
+        'total_processos': len({chave_do_processo(a) for a in guardados}),
         'prazos': resumir_prazos(todos, timezone.localdate()),
+        'audiencias': resumir_audiencias(todos, timezone.localdate()),
         'ultima_consulta': ultima_consulta(request.user, ambiente),
         'voltar_para': reverse('painel:index'),
         'pedir_senha': credencial is None or senhas.obter(request, ambiente.sistema) is None,  # a consulta pode mudar

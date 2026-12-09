@@ -1,6 +1,8 @@
 # 0007. Originais num volume em disco
 
-- **Status:** Aceita
+- **Status:** Aceita. O nome do arquivo dentro da pasta do lote mudou pela
+  [0023](0023-sequencia-dos-arquivos-no-processo.md): `evento_sequência_rótulo.ext` (ex.:
+  `0001_001_INIC1.pdf`) em vez de `<id do arquivo><extensão>`. A pasta `<usuário>/<lote>/` continua.
 - **Data:** 2026-11-23
 - **Origem:** escolha do responsável pelo projeto
 

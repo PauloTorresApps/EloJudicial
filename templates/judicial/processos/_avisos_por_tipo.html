@@ -41,45 +41,68 @@ Os avisos espelham a última consulta ao tribunal (judicial/docs/0012); "Todos o
         </div>
 
         {% if total_avisos %}
-            <div class="elo-kpis">
-                <div class="elo-kpi elo-kpi--total" role="group" aria-label="{{ total_avisos }} aviso{{ total_avisos|pluralize }} pendente{{ total_avisos|pluralize }} em {{ total_processos }} processo{{ total_processos|pluralize }}">
-                    <span class="elo-kpi-icone material-symbols-outlined" aria-hidden="true">notifications_active</span>
-                    <span class="elo-kpi-rotulo">Avisos pendentes</span>
-                    <span class="elo-kpi-valor">{{ total_avisos }}</span>
-                    <span class="elo-kpi-detalhe">em {{ total_processos }} processo{{ total_processos|pluralize }}</span>
-                </div>
+            {# Destaques, lado a lado e sempre presentes: o que não pode passar despercebido. Usam todos os avisos #}
+            {# (o toggle "Todos os prazos" não os filtra). #}
+            <div class="elo-destaques">
                 {% if total_urgentes %}
-                    <a href="#avisos-urgentes" class="elo-kpi elo-kpi--urgente" aria-label="{{ total_urgentes }} urgente{{ total_urgentes|pluralize }}: ir para os avisos urgentes">
+                    {% with n=urgentes.processos|length %}
+                    <a href="#avisos-urgentes" class="elo-kpi elo-kpi--destaque elo-kpi--urgente" aria-label="{{ n }} processo{{ n|pluralize }} com urgente{{ total_urgentes|pluralize }}: ir para os avisos urgentes">
                         <span class="elo-kpi-icone material-symbols-outlined" aria-hidden="true">priority_high</span>
                         <span class="elo-kpi-rotulo">Urgentes</span>
-                        <span class="elo-kpi-valor">{{ total_urgentes }}</span>
-                        <span class="elo-kpi-detalhe">pedem atenção imediata</span>
+                        <span class="elo-kpi-valor">{{ n }}</span>
+                        <span class="elo-kpi-detalhe">processo{{ n|pluralize }} · {{ total_urgentes }} aviso{{ total_urgentes|pluralize }} · pedem atenção imediata</span>
                     </a>
+                    {% endwith %}
                 {% else %}
-                    <div class="elo-kpi elo-kpi--calmo">
+                    <div class="elo-kpi elo-kpi--destaque elo-kpi--calmo">
                         <span class="elo-kpi-icone material-symbols-outlined" aria-hidden="true">verified</span>
                         <span class="elo-kpi-rotulo">Urgentes</span>
                         <span class="elo-kpi-valor">0</span>
                         <span class="elo-kpi-detalhe">nenhum aviso urgente</span>
                     </div>
                 {% endif %}
-                {% for secao in secoes %}
-                    <a href="#secao-{{ secao.codigo }}" class="elo-kpi elo-kpi--{{ secao.codigo }}{% if not secao.total_avisos %} is-vazio{% endif %}">
-                        <span class="elo-kpi-icone material-symbols-outlined" aria-hidden="true">{{ secao.icone }}</span>
-                        <span class="elo-kpi-rotulo">{{ secao.rotulo }}</span>
-                        <span class="elo-kpi-valor">{{ secao.total_avisos }}</span>
-                        <span class="elo-kpi-detalhe">{% if secao.total_avisos %}em {{ secao.total_processos }} processo{{ secao.total_processos|pluralize }}{% else %}nenhum aviso{% endif %}</span>
-                    </a>
-                {% endfor %}
                 {% if prazos.proximo %}
-                    <a href="#secao-abertas" class="elo-kpi elo-kpi--prazo is-{{ prazos.nivel }}"
+                    <a href="#secao-abertas" class="elo-kpi elo-kpi--destaque elo-kpi--prazo is-{{ prazos.nivel }}"
                        title="Prazo final calculado pelo tribunal (avisos com o prazo aberto).">
                         <span class="elo-kpi-icone material-symbols-outlined" aria-hidden="true">event_upcoming</span>
                         <span class="elo-kpi-rotulo">Próximo prazo final</span>
                         <span class="elo-kpi-valor">{% if prazos.dias == 0 %}hoje{% elif prazos.dias == 1 %}amanhã{% else %}{{ prazos.dias }} dias{% endif %}</span>
                         <span class="elo-kpi-detalhe">{{ prazos.proximo|date:"d/m/Y" }}{% if prazos.em_breve %} · {{ prazos.em_breve }} vence{{ prazos.em_breve|pluralize:"m" }} em até {{ prazos.janela }} dias{% endif %}</span>
                     </a>
+                {% else %}
+                    <div class="elo-kpi elo-kpi--destaque elo-kpi--calmo">
+                        <span class="elo-kpi-icone material-symbols-outlined" aria-hidden="true">event_available</span>
+                        <span class="elo-kpi-rotulo">Próximo prazo final</span>
+                        <span class="elo-kpi-valor">—</span>
+                        <span class="elo-kpi-detalhe">nenhum prazo em curso</span>
+                    </div>
                 {% endif %}
+                {% with n=audiencias.hoje|length %}
+                    <div class="elo-kpi elo-kpi--destaque elo-kpi--audiencias{% if not n %} elo-kpi--calmo{% endif %}" role="group"
+                         aria-label="{{ n }} audiência{{ n|pluralize }} hoje">
+                        <span class="elo-kpi-icone material-symbols-outlined" aria-hidden="true">{% if n %}gavel{% else %}event_available{% endif %}</span>
+                        <span class="elo-kpi-rotulo">Audiências hoje</span>
+                        <span class="elo-kpi-valor">{{ n }}</span>
+                        <span class="elo-kpi-detalhe">{% if n %}{% for horario in audiencias.horarios_visiveis %}{% if not forloop.first %} · {% endif %}{{ horario|time:"H:i" }}{% endfor %}{% if audiencias.restantes %} · e mais {{ audiencias.restantes }}{% endif %}{% elif audiencias.proxima %}próxima em {{ audiencias.proxima|date:"d/m/Y" }} às {{ audiencias.proxima|time:"H:i" }}{% else %}nenhuma audiência marcada{% endif %}</span>
+                    </div>
+                {% endwith %}
+            </div>
+            <div class="elo-kpis">
+                {# Os indicadores contam processos, como as caixinhas do eproc; os avisos ficam no detalhe. #}
+                <div class="elo-kpi elo-kpi--total" role="group" aria-label="{{ total_processos }} processo{{ total_processos|pluralize }} com {{ total_avisos }} aviso{{ total_avisos|pluralize }} pendente{{ total_avisos|pluralize }}">
+                    <span class="elo-kpi-icone material-symbols-outlined" aria-hidden="true">notifications_active</span>
+                    <span class="elo-kpi-rotulo">Processos com avisos</span>
+                    <span class="elo-kpi-valor">{{ total_processos }}</span>
+                    <span class="elo-kpi-detalhe">{{ total_avisos }} aviso{{ total_avisos|pluralize }} pendente{{ total_avisos|pluralize }}</span>
+                </div>
+                {% for secao in secoes %}{% if secao.indicador %}
+                    <a href="#secao-{{ secao.codigo }}" class="elo-kpi elo-kpi--{{ secao.codigo }}{% if not secao.total_avisos %} is-vazio{% endif %}">
+                        <span class="elo-kpi-icone material-symbols-outlined" aria-hidden="true">{{ secao.icone }}</span>
+                        <span class="elo-kpi-rotulo">{{ secao.indicador }}</span>
+                        <span class="elo-kpi-valor">{{ secao.total_processos }}</span>
+                        <span class="elo-kpi-detalhe">{% if secao.total_avisos %}processo{{ secao.total_processos|pluralize }} · {{ secao.total_avisos }} aviso{{ secao.total_avisos|pluralize }}{% else %}nenhum aviso{% endif %}</span>
+                    </a>
+                {% endif %}{% endfor %}
             </div>
         {% else %}
             <p class="elo-resumo-vazio">Nenhum aviso pendente guardado neste ambiente.</p>

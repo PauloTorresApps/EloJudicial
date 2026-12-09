@@ -1,6 +1,6 @@
 # 0004. Escopo: documentos ingeridos + metadados completos do processo
 
-- **Status:** Proposta
+- **Status:** Aceita (implementada com a síntese; status corrigido na conferência de 2026-12-09)
 - **Data:** 2026-12-04
 - **Origem:** plano de implementação ([planos/sintese.md](../../planos/sintese.md))
 

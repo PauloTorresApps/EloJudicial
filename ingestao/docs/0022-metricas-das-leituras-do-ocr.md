@@ -1,6 +1,6 @@
 # 0022. Métricas de cada leitura do OCR
 
-- **Status:** Proposta
+- **Status:** Aceita (implementada; status corrigido na conferência de 2026-12-09)
 - **Data:** 2026-11-27
 - **Origem:** proposta técnica
 - **Complementa:** [0014](0014-medicao-e-calibracao-dos-limiares.md) e [0019](0019-motores-de-ocr-em-dois-niveis.md)

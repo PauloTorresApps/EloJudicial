@@ -2,6 +2,25 @@
 
 - **Status:** Aceita (implementada em 2026-11-29: `judicial/models_processos.py`,
   `judicial/sincronizacao.py`, `judicial/tasks.py`, migração `0016`)
+- **Nota de conferência (2026-12-09):** revisão das ADRs contra o código. A seção "Tabelas" difere do
+  implementado nestes pontos, e vale o implementado:
+  - os nomes reais das tabelas são os padrões do Django, sem o sublinhado entre as palavras do modelo:
+    `judicial_orgaojulgador`, `judicial_processoassunto`, `judicial_processoparametro`,
+    `judicial_processovinculado`, `judicial_processodeslocamento`, `judicial_pessoadocumento`,
+    `judicial_pessoarelacionamento`; a de documentos é `judicial_documentoprocesso` (modelo
+    `DocumentoProcesso`);
+  - **não existem**, por decisão do responsável pelo projeto, o `CHECK` de código nacional ou local em
+    assuntos e movimentos nem o `UNIQUE (processo, numero, vinculo)` dos vinculados. Motivo: a gravação
+    apaga e recria cada conjunto a cada sincronização, e o eproc às vezes manda dados fora do esquema (ele
+    já repete entradas do histórico de deslocamento). Com as restrições, um dado assim faria falhar a
+    gravação do cabeçalho inteiro do processo. Nos dados do desenvolvimento, nenhum registro as violaria;
+  - o `CHECK` da parte exige **pelo menos** uma das duas (pessoa ou interesse público), não exatamente
+    uma;
+  - o `vinculo` dos vinculados é texto livre (até 2 caracteres), sem choices;
+  - o processo tem também `orgao_julgador_nome` (nome do órgão, inclusive quando o tribunal só informa o
+    nome em `outroParametro orgaoJulgador`) e `prioridades_tribunal` (as descrições das prioridades dadas
+    pelo tribunal, ao lado dos códigos MNI em `prioridades`); `sincronizado_em` e `na_fila_desde` vêm da
+    [0004](0004-validade-e-fila-de-sincronizacao.md).
 - **Data:** 2026-11-29
 - **Origem:** pedido do responsável pelo projeto (estrutura, uso do `consultarAlteracao` e dos
   campos `incluir*`); detalhamento técnico proposto pela análise
