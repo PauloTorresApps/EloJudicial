@@ -6,6 +6,9 @@
 - **Origem:** novo layout proposto pelo responsável pelo projeto num canvas de design ("Fila de
   trabalho"), com duas condições: a lista de cada tipo ("Abrir lista") continua recolhida, e cada
   cartão clicado leva à lista correspondente.
+- **Nota (2026-12-09):** a coluna "Participação na etapa" (item 5) foi retirada a pedido do responsável pelo
+  projeto. A barra só repetia a coluna "Processos" em forma de desenho, e a função dela não ficava clara.
+  A tabela ficou com tipo, processos, avisos e "Abrir lista".
 - **Substitui:** a forma de exibir dos itens 3 e 5 da [0013](0013-painel-espelha-as-caixinhas-do-eproc.md)
   (faixa de destaques e indicadores) e a ordem das seções.
 

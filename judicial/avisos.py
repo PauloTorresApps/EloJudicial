@@ -540,12 +540,6 @@ class SecaoDeAvisos:
     total_processos: int
     etapa: str = ''  # rótulo da aba na Fila de trabalho (DefinicaoDeSecao.etapa)
 
-    @property
-    def processos_nos_grupos(self):
-        """Escala da barra de participação de cada tipo: a soma das linhas da tabela da etapa (um processo com
-        avisos de tipos diferentes conta em cada linha)."""
-        return sum(len(g.processos) for g in self.grupos)
-
 
 PRAZO_PROXIMO_DIAS = 5  # o Painel destaca os prazos finais de hoje até estes dias à frente
 

@@ -1340,7 +1340,7 @@ html.dark .elo-fila-aba.is-ativa { background: rgb(130 174 230 / 0.1); }
 /* Tabela dos tipos de aviso de uma etapa; a lista dos avisos abre numa linha logo abaixo. */
 .elo-fila-tabela {
     border-collapse: collapse;
-    min-width: 38rem;
+    min-width: 30rem;
     width: 100%;
 }
 
@@ -1382,27 +1382,7 @@ html.dark .elo-fila-aba.is-ativa { background: rgb(130 174 230 / 0.1); }
 
 .elo-fila-linha .elo-fila-numero { color: var(--elo-texto-suave); }
 .elo-fila-linha .elo-fila-numero strong { color: var(--elo-texto-forte); }
-.elo-fila-tabela .elo-fila-participacao { width: 28%; }
 .elo-fila-acao { text-align: right; width: 9rem; }
-
-/* Participação do tipo na etapa (processos do tipo / processos da etapa). */
-.elo-barra {
-    appearance: none;
-    background: var(--elo-linha);
-    border: 0;
-    border-radius: 9999px;
-    color: var(--etapa-cor, var(--elo-azul));
-    display: block;
-    height: 0.375rem;
-    overflow: hidden;
-    width: 100%;
-}
-
-.elo-barra::-webkit-progress-bar { background: var(--elo-linha); }
-.elo-barra::-webkit-progress-value { background: var(--etapa-cor, var(--elo-azul)); border-radius: 9999px; }
-.elo-barra::-moz-progress-bar { background: var(--etapa-cor, var(--elo-azul)); border-radius: 9999px; }
-.elo-barra.is-urgente::-webkit-progress-value { background: var(--elo-vermelho); }
-.elo-barra.is-urgente::-moz-progress-bar { background: var(--elo-vermelho); }
 
 .elo-abrir-lista {
     align-items: center;

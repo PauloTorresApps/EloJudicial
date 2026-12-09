@@ -179,7 +179,6 @@ Os avisos espelham a última consulta ao tribunal (judicial/docs/0012); "Todos o
                                         <th scope="col">Tipo de aviso</th>
                                         <th scope="col" class="elo-fila-numero">Processos</th>
                                         <th scope="col" class="elo-fila-numero">Avisos</th>
-                                        <th scope="col" class="elo-fila-participacao">Participação na etapa</th>
                                         <th scope="col"><span class="sr-only">Lista dos avisos</span></th>
                                     </tr>
                                 </thead>
@@ -194,10 +193,6 @@ Os avisos espelham a última consulta ao tribunal (judicial/docs/0012); "Todos o
                                             </th>
                                             <td class="elo-fila-numero"><strong>{{ grupo.processos|length }}</strong></td>
                                             <td class="elo-fila-numero">{{ grupo.total_avisos }}</td>
-                                            <td class="elo-fila-participacao">
-                                                <progress class="elo-barra{% if grupo.codigo == 'URG' %} is-urgente{% endif %}" value="{{ grupo.processos|length }}" max="{{ secao.processos_nos_grupos }}"
-                                                          aria-label="{{ grupo.processos|length }} de {{ secao.processos_nos_grupos }} na etapa"></progress>
-                                            </td>
                                             <td class="elo-fila-acao">
                                                 <button type="button" class="elo-abrir-lista" x-on:click="aberta = !aberta" x-bind:aria-expanded="aberta" aria-expanded="false"
                                                         aria-controls="lista-{{ secao.codigo }}-{{ forloop.counter }}">
@@ -207,7 +202,7 @@ Os avisos espelham a última consulta ao tribunal (judicial/docs/0012); "Todos o
                                             </td>
                                         </tr>
                                         <tr id="lista-{{ secao.codigo }}-{{ forloop.counter }}" class="elo-fila-lista" x-show="aberta" x-cloak>
-                                            <td colspan="5">{% include "judicial/processos/_grupo_avisos.html" %}</td>
+                                            <td colspan="4">{% include "judicial/processos/_grupo_avisos.html" %}</td>
                                         </tr>
                                     </tbody>
                                 {% endfor %}
