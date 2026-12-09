@@ -1101,6 +1101,7 @@ td.elo-avisos-assunto {
     --atencao-cor: var(--elo-vermelho);
     --atencao-fundo: var(--elo-urgente-fundo);
     align-items: flex-start;
+    background: var(--elo-superficie);  /* fundo branco; o tom claro de vermelho fica no botão */
 }
 
 
@@ -1118,8 +1119,9 @@ td.elo-avisos-assunto {
 }
 
 .elo-atencao-item.is-urgente .elo-atencao-icone {
-    background: var(--elo-vermelho);
-    color: #fff;
+    /* Mesmo tom da etiqueta URGENTE (elo-etiqueta--urgente). */
+    background: var(--elo-vermelho-fundo);
+    color: var(--elo-vermelho);
 }
 
 .elo-atencao-corpo {
@@ -1156,13 +1158,15 @@ td.elo-avisos-assunto {
 }
 
 .elo-botao-prazo--urgente {
-    background: var(--elo-vermelho);
-    color: #fff;
+    background: color-mix(in srgb, var(--elo-urgente-fundo) 45%, var(--elo-superficie));
+    border: 1px solid var(--elo-urgente-borda);
+    box-shadow: none;
+    color: var(--elo-vermelho);
 }
 
 .elo-botao-prazo--urgente:hover {
-    background: color-mix(in srgb, var(--elo-vermelho) 85%, #000);
-    box-shadow: 0 8px 18px -8px rgb(179 15 47 / 0.7);
+    background: var(--elo-urgente-fundo);
+    box-shadow: 0 6px 14px -8px rgb(179 15 47 / 0.45);
 }
 
 .elo-link-acao {
