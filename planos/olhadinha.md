@@ -273,7 +273,15 @@ dia, então nenhuma análise veio do cache (0006).
   **3,1% e 1,9% do custo da consolidação** (US$ 0,00008 e US$ 0,00012), ou **0,26% e 0,28% da execução**. A
   meta de < 3% da consolidação ficou no limite no processo menor. O peso é fixo por chamada; pode cair
   encurtando as descrições do esquema.
-- **Amostra pequena:** duas execuções de uma fase cada. A medição deve ser repetida no C4.
+- **Execução 14** (mesmo processo 5000976-87.2013.8.27.2733, ponto de vista do autor, depois das ADRs
+  0017 a 0020): 56 documentos, 49 análises do cache, nenhuma peça sem análise; 4 fases (3 redigidas), 25
+  itens. Determinações e obrigações: **16 de 16 com polo** (9 PA, 5 AT, serventia, juízo; 2 `nao_parte`:
+  polícia e cadeia pública). Um pedido de advogado ficou `nao_identificado`: o índice não diz quem ele
+  representa. **Primeiro efeito real:** a regressão ao regime fechado `substituida` a decisão de progressão ao
+  semiaberto; as 16 decisões continuam "vigente" até a E3 usar os efeitos. Custo US$ 0,17, a maior parte na
+  vinculação (42 chamadas, 21 vínculos indeterminados); o esquema da versão 2 fica perto de 1% da
+  consolidação.
+- **Amostra pequena:** três execuções. A medição deve ser repetida no C4.
 
 ---
 
