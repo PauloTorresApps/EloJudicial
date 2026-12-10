@@ -27,6 +27,9 @@ O fluxo completo da síntese (da solicitação à revisão do dono), em diagrama
 | [0011](0011-documento-da-sintese-confirmada.md) | Documento da síntese confirmada em Markdown e PDF, gerado na hora pelo fpdf2 | Aceita | 2026-12-10 |
 | [0012](0012-perspectiva-escolhida-pelo-usuario.md) | Perspectiva da síntese escolhida pelo usuário entre as partes do processo | Aceita | 2026-12-10 |
 | [0013](0013-juncao-das-faixas-de-um-documento.md) | Junção das extrações de um documento dividido em faixas de páginas | Aceita | 2026-12-10 |
+| [0014](0014-perspectiva-como-ponto-de-vista.md) | Perspectiva como ponto de vista: pendências, obrigações e riscos da parte escolhida (substitui em parte a 0012) | Aceita | 2026-12-10 |
+| [0015](0015-perspectiva-pelo-polo-e-riscos-por-regras.md) | Perspectiva pelo polo; riscos por regras, só na Olhadinha (decide os pontos em aberto da 0014) | Aceita | 2026-12-10 |
+| [0016](0016-decisoes-da-olhadinha.md) | Decisões de produto da Olhadinha: polo nos itens, intimações, quadro não editável, vigência ampla | Aceita | 2026-12-10 |
 
 ## Decisões em aberto
 

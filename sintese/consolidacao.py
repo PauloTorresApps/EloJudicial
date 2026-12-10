@@ -68,6 +68,11 @@ class Contexto:
         self.ids_ate_a_fase = {d.id_documento for d in self.pecas.documentos if d.chave_ordem <= ate}
         self.decisoes = estado.decisoes(self.pecas, self.vinculos, ate) if self.documentos else anterior['decisoes']
         self.niveis = [d.nivel_sigilo for d in self.analisados]
+        # Para conferir o delta (estado.problemas): os polos do processo, gravados na preparação, e o tipo e a
+        # posição de cada documento, para os efeitos sobre decisões anteriores.
+        self.polos = frozenset(p['polo'] for p in execucao.partes)
+        self.tipos = {d.id_documento: self.pecas.tipo(d) for d in self.pecas.documentos}
+        self.ordem = {d.id_documento: d.chave_ordem for d in self.pecas.documentos}
 
     def _peca(self, d):
         linhas = [f'[doc:{d.id_documento}] evento {d.numero_exibido} — {d.descricao or "tipo não informado"}']
@@ -116,8 +121,10 @@ def _json(dados):
 
 
 def _estado_para_o_modelo(dados):
-    """O estado sem o histórico (o modelo só precisa da situação atual de cada item)."""
+    """O estado sem o histórico (o modelo só precisa da situação atual de cada item), com os efeitos já
+    registrados sobre decisões, para não serem declarados de novo."""
     return {'itens': {k: {c: v for c, v in item.items() if c != 'historico'} for k, item in dados['itens'].items()},
+            'efeitos': [{c: v for c, v in e.items() if c != 'fase'} for e in dados.get('efeitos', [])],
             'decisoes': dados['decisoes']}
 
 
@@ -130,7 +137,8 @@ def _consolidar(contexto):
                  bloco]
 
     def validar(delta, _enviadas):
-        erros = estado.problemas(delta, contexto.anterior, contexto.ids_da_fase, contexto.ids_ate_a_fase)
+        erros = estado.problemas(delta, contexto.anterior, contexto.ids_da_fase, contexto.ids_ate_a_fase,
+                                 polos=contexto.polos, tipos=contexto.tipos, ordem=contexto.ordem)
         if erros:
             raise esquemas.SaidaInvalida('; '.join(erros[:10]))
 

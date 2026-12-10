@@ -3,9 +3,15 @@
 A LLM (perfil sintese-consolidar, em sintese.consolidacao) só diz o que mudou na fase (esquemas.DeltaFase);
 quem confere e aplica é este módulo. O estado ao fim de uma fase:
 
-    {"itens": {chave: {categoria, descricao, situacao, envolvido, prazo_dias, documentos, desde_fase,
+    {"versao": VERSAO_CONSOLIDACAO,
+     "itens": {chave: {categoria, descricao, situacao, envolvido, polos, prazo_dias, documentos, desde_fase,
                        historico: [{fase, situacao, documentos, observacao}]}},
+     "efeitos": [{decisao, efeito, documentos, observacao, fase}],
      "decisoes": {id_documento: vigência}}
+
+`polos` e `efeitos` vêm da versão 2 (planos/olhadinha.md, E2); um estado sem `versao` é da versão 1. Os efeitos
+(revogação, anulação…) são os que a LLM leu nas peças, conferidos aqui; a vigência que os combina com os
+movimentos do tribunal e os recursos é a da etapa E3.
 
 As decisões não são itens: a vigência vem de sintese.vigencia (pelos vínculos) e prevalece sobre a leitura
 da LLM. Os itens foram escolhidos pelo responsável em 2026-12-07 (esquemas.Categoria).
@@ -15,8 +21,9 @@ import copy
 import re
 
 from .comum import identificador
-from .esquemas import SITUACOES_POR_CATEGORIA
+from .esquemas import POLOS_FIXOS, SITUACOES_POR_CATEGORIA, VERSAO_CONSOLIDACAO
 from .fases import fase_do_evento
+from .tabelas import verificacao, vigencia
 from .vigencia import calcular
 
 CITACAO = re.compile(r'\[doc:([^\]\s]+)\]')
@@ -24,7 +31,7 @@ _CHAVE = re.compile(r'^[a-z0-9][a-z0-9-]{0,79}$')
 
 
 def vazio():
-    return {'itens': {}, 'decisoes': {}}
+    return {'versao': VERSAO_CONSOLIDACAO, 'itens': {}, 'efeitos': [], 'decisoes': {}}
 
 
 def documentos_da_fase(pecas, fases, fase):
@@ -37,8 +44,10 @@ def decisoes(pecas, vinculos, ate):
     return {d.id_documento: situacao for d, (situacao, _, _) in calcular(pecas, vinculos, ate).items()}
 
 
-def problemas(delta, anterior, da_fase, ate_a_fase):
-    """Os problemas do delta. `da_fase`: ids dos documentos da fase; `ate_a_fase`: ids até o fim dela."""
+def problemas(delta, anterior, da_fase, ate_a_fase, polos=frozenset(), tipos=None, ordem=None):
+    """Os problemas do delta. `da_fase`: ids dos documentos da fase; `ate_a_fase`: ids até o fim dela; `polos`: os
+    códigos de polo do processo (Execucao.partes); `tipos` e `ordem`: {id_documento: tipo de ato} e
+    {id_documento: posição no processo}, para os efeitos sobre decisões."""
     erros = []
     itens = anterior['itens']
     novas = {}
@@ -55,6 +64,7 @@ def problemas(delta, anterior, da_fase, ate_a_fase):
             erros.append(f'{caminho}.descricao: não cite [doc:...] na descrição; os documentos vão em documentos')
         if not item.documentos:
             erros.append(f'{caminho}.documentos: cite ao menos um documento')
+        erros.extend(_problemas_dos_polos(caminho, item.polos, polos))
         erros.extend(f'{caminho}.documentos: {d} não existe no índice ou é posterior à fase'
                      for d in item.documentos if identificador(d) not in ate_a_fase)
         novas[item.chave] = item.categoria
@@ -69,18 +79,57 @@ def problemas(delta, anterior, da_fase, ate_a_fase):
             erros.append(f'{caminho}.documentos: cite a peça desta fase que causou a mudança')
         erros.extend(f'{caminho}.documentos: {d} não é peça desta fase'
                      for d in mudanca.documentos if identificador(d) not in da_fase)
+    for i, efeito in enumerate(delta.efeitos):
+        erros.extend(_problemas_do_efeito(f'efeitos[{i}]', efeito, da_fase, ate_a_fase, tipos or {}, ordem or {}))
+    return erros
+
+
+def _problemas_dos_polos(caminho, valores, polos):
+    validos = set(polos) | set(POLOS_FIXOS)
+    if not valores:
+        return [f'{caminho}.polos: informe ao menos um (ou nao_identificado)']
+    erros = [f'{caminho}.polos: {v} não é polo do processo (use {", ".join(sorted(polos))} ou um dos valores '
+             f'fixos)' for v in valores if v not in validos]
+    sozinhos = [v for v in ('nao_identificado', 'todos_os_polos') if v in valores]
+    if sozinhos and len(valores) > 1:
+        erros.append(f'{caminho}.polos: {sozinhos[0]} vai sozinho')
+    return erros
+
+
+def _problemas_do_efeito(caminho, efeito, da_fase, ate_a_fase, tipos, ordem):
+    erros = []
+    decisao = identificador(efeito.decisao)
+    if decisao not in ate_a_fase:
+        erros.append(f'{caminho}.decisao: {efeito.decisao} não existe no índice ou é posterior à fase')
+    elif tipos.get(decisao) not in vigencia()['decisorios']:
+        erros.append(f'{caminho}.decisao: {efeito.decisao} não é decisão, sentença nem acórdão')
+    if not efeito.documentos:
+        erros.append(f'{caminho}.documentos: cite a peça desta fase que produziu o efeito')
+    atos_do_juizo = verificacao()['atos_do_juizo']
+    for d in efeito.documentos:
+        doc = identificador(d)
+        if doc not in da_fase:
+            erros.append(f'{caminho}.documentos: {d} não é peça desta fase')
+        elif tipos.get(doc) not in atos_do_juizo:
+            erros.append(f'{caminho}.documentos: {d} não é ato do juízo ou do tribunal')
+        elif decisao in ordem and ordem[decisao] >= ordem.get(doc, 0):
+            erros.append(f'{caminho}.decisao: precisa ser anterior a {d}')
     return erros
 
 
 def aplicar(anterior, delta, fase_ordem):
     """O estado novo: o anterior com os itens novos e as mudanças do delta (já conferido por `problemas`)."""
     novo = copy.deepcopy(anterior)
+    # A versão é a do estado inicial da execução: uma execução que começou a redigir as fases na versão 1 (sem
+    # `versao`) continua 1, mesmo que as fases seguintes já tragam os polos, porque os itens antigos não os têm.
+    novo['versao'] = anterior.get('versao', 1)
     itens = novo['itens']
     for item in delta.novos:
         documentos = [identificador(d) for d in item.documentos]
         itens[item.chave] = {
             'categoria': item.categoria, 'descricao': item.descricao, 'situacao': item.situacao,
-            'envolvido': item.envolvido, 'prazo_dias': item.prazo_dias, 'documentos': documentos,
+            'envolvido': item.envolvido, 'polos': list(item.polos), 'prazo_dias': item.prazo_dias,
+            'documentos': documentos,
             'desde_fase': fase_ordem,
             'historico': [{'fase': fase_ordem, 'situacao': item.situacao, 'documentos': documentos, 'observacao': None}],
         }
@@ -91,6 +140,9 @@ def aplicar(anterior, delta, fase_ordem):
         item['documentos'] += [d for d in documentos if d not in item['documentos']]
         item['historico'].append({'fase': fase_ordem, 'situacao': mudanca.situacao, 'documentos': documentos,
                                   'observacao': mudanca.observacao})
+    novo['efeitos'] = novo.get('efeitos', []) + [
+        {'decisao': identificador(e.decisao), 'efeito': e.efeito, 'documentos': [identificador(d) for d in e.documentos],
+         'observacao': e.observacao, 'fase': fase_ordem} for e in delta.efeitos]
     return novo
 
 

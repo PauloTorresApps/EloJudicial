@@ -116,8 +116,10 @@ se gera de novo (`execucao.interromper_se_parada`); a PREPARADA não, porque esp
 
 ### 3.1 Solicitação e perspectiva — `views.gerar`, `perspectiva.py`, `tasks.gerar`
 
-1. "Gerar síntese" abre a tela de **perspectiva**: as partes do processo agrupadas por polo, ou
-   "Nenhuma parte: visão neutra" ([0012](0012-perspectiva-escolhida-pelo-usuario.md)).
+1. "Gerar síntese" abre a tela de **perspectiva**: os polos do processo, com o nome que o tribunal dá
+   (AUTOR, RÉU, INVESTIGADO…) e as partes de cada um, ou "Nenhum polo: visão neutra"
+   ([0012](0012-perspectiva-escolhida-pelo-usuario.md), [0015](0015-perspectiva-pelo-polo-e-riscos-por-regras.md)).
+   A perspectiva é o polo, qualquer que seja o número de partes e de representantes nele.
 2. `execucao.nova_execucao` confere se o módulo está ligado e se há fila real (R15: sem Redis da
    fila, a requisição ficaria presa esperando a LLM) e se o processo é do usuário. Se já houver
    execução em andamento, ela é devolvida; uma PREPARADA desatualizada (documentos ingeridos depois,
@@ -136,7 +138,7 @@ se gera de novo (`execucao.interromper_se_parada`); a PREPARADA não, porque esp
 | Retrato | `ordem.montar_retrato` | Um `DocumentoAnalisado` por documento (ingerido ou não) e um `MovimentoAnalisado` por evento. Identidade pelo `id_documento`, número exibido pelo número oficial do evento ([0005](0005-identidade-e-numero-do-evento.md)). Alertas de numeração, integridade, sigilo e cobertura (`decisao_nao_ingerida`, [0004](0004-escopo-ingeridos-mais-metadados.md)). |
 | Fases | `fases.montar_fases` | Divide o processo em fases (investigação, cautelar, postulação, instrução, julgamento, recursal, cumprimento, encerramento) pela **TPU do CNJ**: a fase inicial vem da classe; marcos nos códigos dos movimentos (ou dos ancestrais na árvore TPU) abrem fases novas; reabertura volta à fase inicial. |
 | Unidades | `unidades.montar_unidades` | Em que pedaços cada documento vai à LLM. Documento formal (certidão, intimação…) vira unidade `formal`, que não vai ao modelo. Documento até 12 000 tokens estimados: uma unidade. Maior: **faixas de páginas com 1 página de sobreposição**. Cada página vai precedida de `[página N]`; o SHA-256 do texto é gravado. |
-| Índice | `indice.montar_indice` | Texto com todos os eventos e documentos, em ordem, com os identificadores `[doc:<id>]`. Vai no começo de **toda** chamada à LLM. É estável byte a byte (sem horário de geração), para o cache de prompt do provedor e o hash da execução. Respeita o sigilo e omite nomes de servidores e magistrados. |
+| Índice | `indice.montar_indice` | Texto com todos os eventos e documentos, em ordem, com os identificadores `[doc:<id>]`. Vai no começo de **toda** chamada à LLM. É estável byte a byte (sem horário de geração), para o cache de prompt do provedor e o hash da execução. Lista as partes com o código do polo (`- AT · AUTOR: Fulano`); num processo acima do teto, só os polos, sem os nomes. Respeita o sigilo e omite nomes de servidores e magistrados. As partes também ficam gravadas na execução (`Execucao.partes`), e as etapas seguintes usam essas, não as do processo atualizado. |
 
 Se uma **sentença ou acórdão** não virou unidade (não ingerido, acima do teto de sigilo ou sem
 texto), a execução vai para FALHOU com o alerta `peca_essencial_indisponivel`: a síntese sem ela
@@ -262,7 +264,13 @@ flowchart LR
 
 - **Estado** com cinco listas: pedidos, determinações, medidas, obrigações ou condenações e questões
   em aberto. Cada item tem chave estável, situação válida para a categoria, documentos e histórico
-  por fase. **A LLM devolve só o delta** (itens novos e mudanças); quem confere e aplica é o código.
+  por fase. Desde a versão 2 do esquema (`VERSAO_CONSOLIDACAO`, gravada no estado), cada item novo traz
+  também os **polos** a que se refere (códigos da lista de partes do índice, ou `todos_os_polos`, `juizo`,
+  `serventia`, `ministerio_publico`, `nao_parte`, `nao_identificado`), e o delta traz os **efeitos** de atos da fase sobre
+  decisões anteriores (revogada, reconsiderada, anulada, cassada, suspensa, modificada por embargos,
+  substituída, restabelecida). O código confere os dois: polo que não existe no processo, decisão que não é
+  ato decisório ou não é anterior, ou peça que não é da fase nem do juízo voltam ao modelo
+  ([0016](0016-decisoes-da-olhadinha.md)). **A LLM devolve só o delta** (itens novos e mudanças); quem confere e aplica é o código.
   A vigência calculada na etapa anterior prevalece sobre a leitura do modelo.
 - **Narrativa** em ordem cronológica, cada afirmação com `[doc:<id>]`. A perspectiva escolhida muda
   só o destaque (o que a parte precisa saber), nunca os fatos, a ordem ou as citações.

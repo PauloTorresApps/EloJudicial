@@ -1,9 +1,10 @@
 """Retrato, lacunas de cobertura e índice (planos/sintese.md, S1.3, S1.4 e S1.5)."""
 from datetime import timedelta
 
-from judicial.models import DocumentoProcesso, Movimento, Processo
+from judicial.models import DocumentoProcesso, Movimento, Pessoa, Processo
 from ingestao.models import PaginaExtraida
 from sintese import execucao as _execucao
+from sintese import fonte
 from sintese.comum import RegistroImutavel
 from sintese.models import DocumentoAnalisado, Execucao, Sintese
 from sintese.tabelas import natureza_do_documento
@@ -129,6 +130,8 @@ class Indice(BaseRetrato):
         indice = self.preparar().indice
         self.assertTrue(indice.startswith('PROCESSO 0001234-14.2024.8.27.2729\n'))
         self.assertIn('Partes:\n', indice)
+        for parte in fonte.partes(self.ana, self.processo.pk):  # com o código do polo (planos/olhadinha.md, E1)
+            self.assertIn(f'- {parte.polo} · {parte.polo_descricao}: {parte.nome}\n', indice)
         self.assertIn(f'  1.1 [doc:{INICIAL}] INIC1 — PETIÇÃO INICIAL (não ingerido)', indice)
         self.assertLess(indice.index('Evento 1 —'), indice.index('Evento 2 —'))
         self.assertNotIn('Movimentado por', indice)  # nomes de servidores, advogados e magistrados
@@ -142,7 +145,27 @@ class Indice(BaseRetrato):
     def test_processo_sigiloso_sem_as_partes(self):
         Processo.objects.filter(pk=self.processo.pk).update(nivel_sigilo=3)
         e = self.preparar()
-        self.assertIn('Partes: omitidas (processo sigiloso)', e.indice)
-        for parte in ('MINISTÉRIO', 'Polo ativo', 'AUTOR:'):
+        self.assertIn('Partes: omitidas (processo sigiloso)\nPolos:\n- AT · Polo ativo\n- PA · Polo passivo\n', e.indice)
+        for parte in fonte.partes(self.ana, self.processo.pk):  # os polos ficam, os nomes não
+            self.assertNotIn(parte.nome, e.indice)
+        for parte in ('MINISTÉRIO', 'AUTOR:'):
             self.assertNotIn(parte, e.indice)
         self.assertIn('bloqueado_por_sigilo', self.regras(e))
+
+
+class PartesNaExecucao(BaseRetrato):
+    """As partes ficam na execução desde a preparação (planos/olhadinha.md, E1)."""
+
+    def test_preparacao_grava_as_partes_na_ordem_do_processo(self):
+        e = self.preparar()
+        esperadas = [{'nome': p.nome, 'polo': p.polo, 'polo_descricao': p.polo_descricao}
+                     for p in fonte.partes(self.ana, self.processo.pk)]
+        self.assertEqual(e.partes, esperadas)
+        self.assertEqual([p['polo'] for p in e.partes], ['AT', 'AT', 'PA'])
+
+    def test_processo_atualizado_depois_nao_muda_as_partes_da_execucao(self):
+        e = self.preparar()
+        antes = list(e.partes)
+        Pessoa.objects.filter(processo=self.processo).update(nome='OUTRO NOME')
+        e.refresh_from_db()
+        self.assertEqual(e.partes, antes)

@@ -218,7 +218,7 @@ class VinculoResidual:
 # Itens do estado escolhidos pelo responsável em 2026-12-07 (proposta completa). Mudar um campo ou um valor
 # é mudar a versão.
 
-VERSAO_CONSOLIDACAO = 1
+VERSAO_CONSOLIDACAO = 2  # 2: polos dos itens e efeitos sobre decisões anteriores (planos/olhadinha.md, E2)
 
 Categoria = Literal['pedido', 'determinacao', 'medida', 'obrigacao', 'questao']
 SituacaoDoItem = Literal[
@@ -228,6 +228,11 @@ SituacaoDoItem = Literal[
     'em_aberto', 'em_cumprimento',  # obrigação (e cumprida, extinta)
     'aberta', 'resolvida',  # questão
 ]
+# Valores de `ItemNovo.polos` além dos códigos de polo do processo (os da lista de partes do índice).
+POLOS_FIXOS = ('todos_os_polos', 'juizo', 'serventia', 'ministerio_publico', 'nao_parte', 'nao_identificado')
+EfeitoSobreDecisao = Literal['revogada', 'reconsiderada', 'anulada', 'cassada', 'suspensa', 'modificada_por_embargos',
+                             'substituida', 'restabelecida']
+
 SITUACOES_POR_CATEGORIA = {
     'pedido': {'pendente', 'deferido', 'indeferido', 'parcialmente_deferido', 'prejudicado'},
     'determinacao': {'pendente', 'cumprida', 'descumprida', 'sem_efeito'},
@@ -247,12 +252,18 @@ class ItemNovo:
     parcialmente_deferido, prejudicado; determinacao: pendente, cumprida, descumprida, sem_efeito; medida:
     vigente, revogada, cumprida, extinta; obrigacao: em_aberto, em_cumprimento, cumprida, extinta; questao:
     aberta, resolvida). envolvido: quem pediu (pedido) ou a quem se dirige (determinação, medida,
-    obrigação). documentos: os [doc:<id>] que sustentam o item."""
+    obrigação), em texto. polos: o mesmo, pelo código do polo que aparece antes do nome de cada parte na lista
+    de partes do índice (por exemplo AT ou PA); o que se dirige a advogado, defensor ou "à defesa" vai para o
+    polo da parte representada. Valores fixos: todos_os_polos (todas as partes), juizo, serventia,
+    ministerio_publico (o Ministério Público que não está na lista de partes), nao_parte (quem recebe a ordem
+    sem estar na lista de partes: empresa oficiada, banco, perito, órgão público) e nao_identificado (prefira-o
+    a adivinhar; sozinho). documentos: os [doc:<id>] que sustentam o item."""
     categoria: Categoria
     chave: str
     descricao: str
     situacao: SituacaoDoItem
     envolvido: str | None
+    polos: list[str]
     prazo_dias: int | None
     documentos: list[str]
 
@@ -268,11 +279,26 @@ class Mudanca:
 
 
 @dataclass
+class Efeito:
+    """Efeito de um ato desta fase sobre uma decisão anterior, além do julgamento de recurso (que o sistema já
+    calcula). decisao: o [doc:<id>] da decisão, sentença ou acórdão afetado, anterior às peças citadas.
+    efeito: revogada, reconsiderada, anulada, cassada (por tribunal), suspensa (os efeitos), modificada_por_embargos
+    (embargos de declaração acolhidos com alteração), substituida (por outra decisão sobre o mesmo ponto) ou
+    restabelecida (volta a valer). documentos: a peça desta fase, do juízo ou do tribunal, que produziu o efeito.
+    observacao: o alcance, se parcial."""
+    decisao: str
+    efeito: EfeitoSobreDecisao
+    documentos: list[str]
+    observacao: str | None
+
+
+@dataclass
 class DeltaFase:
-    """O que mudou no estado do processo durante a fase: itens novos e mudanças de situação. Só o que as
-    peças da fase mostram; o que não mudou não entra."""
+    """O que mudou no estado do processo durante a fase: itens novos, mudanças de situação e efeitos sobre
+    decisões anteriores. Só o que as peças da fase mostram; o que não mudou não entra."""
     novos: list[ItemNovo]
     mudancas: list[Mudanca]
+    efeitos: list[Efeito]
     incertezas: list[str]
 
 

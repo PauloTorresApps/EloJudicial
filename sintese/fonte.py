@@ -30,11 +30,16 @@ class NaoEncontrado(Exception):
     """Processo ou arquivo inexistente ou de outro usuário."""
 
 
+# Polo sem código (o MNI 2.2.2 o deixa opcional) e polo de código desconhecido sem descrição do tribunal.
+SEM_CODIGO = 'OUTROS'
+OUTROS_PARTICIPANTES = 'Outros participantes'
+
+
 @dataclass(frozen=True)
 class ParteDoProcesso:
     nome: str
-    polo: str  # código do MNI (AT, PA, ...)
-    polo_descricao: str
+    polo: str  # código do MNI (AT, PA, TC...), como o tribunal manda; SEM_CODIGO se vier vazio
+    polo_descricao: str  # o nome dado pelo tribunal (AUTOR, RÉU...); sem ele, o do MNI (Polo ativo, Terceiro...)
 
 
 @dataclass(frozen=True)
@@ -240,8 +245,8 @@ def _partes(registro):
     partes = (Parte.objects.filter(polo__processo=registro, pessoa__isnull=False)
               .select_related('polo', 'pessoa').order_by('polo__pk', 'ordem', 'pk'))
     return tuple(
-        ParteDoProcesso(nome=pa.pessoa.nome, polo=pa.polo.codigo,
-                        polo_descricao=pa.polo.descricao or POLOS.get(pa.polo.codigo, pa.polo.codigo))
+        ParteDoProcesso(nome=pa.pessoa.nome, polo=pa.polo.codigo or SEM_CODIGO,
+                        polo_descricao=pa.polo.descricao or POLOS.get(pa.polo.codigo) or OUTROS_PARTICIPANTES)
         for pa in partes if pa.pessoa.nome
     )
 

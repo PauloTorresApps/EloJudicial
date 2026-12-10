@@ -59,18 +59,19 @@ class Telas(BaseConsolidacao):
         self.assertContains(pagina, 'Estimativa de custo')
         self.assertContains(pagina, 'Aprovar e gerar')
 
-    # --- perspectiva (sintese/docs/0012) -----------------------------------------------------------
+    # --- perspectiva pelo polo (sintese/docs/0012 e 0015) -------------------------------------------
 
-    def parte(self):
-        return fonte.partes(self.ana, self.processo.pk)[0]
+    def partes_do_polo(self, codigo):
+        return [p.nome for p in fonte.partes(self.ana, self.processo.pk) if p.polo == codigo]
 
-    def test_gerar_sempre_pede_a_perspectiva_com_as_partes(self):
+    def test_gerar_sempre_pede_a_perspectiva_pelo_polo(self):
         url = reverse('sintese:gerar', args=[self.ambiente.pk, NUMERO])
         pagina = self.client.get(url, {'voltar_para': '/processo/'})
-        parte = self.parte()
-        self.assertContains(pagina, 'Sob a perspectiva de qual parte?')
-        self.assertContains(pagina, parte.nome)
-        self.assertContains(pagina, f'value="{perspectiva.chave(perspectiva.de_parte(parte))}"')
+        self.assertContains(pagina, 'Sob a perspectiva de qual polo?')
+        self.assertContains(pagina, 'value="AT"', count=1)  # um só, com as duas partes do polo
+        self.assertContains(pagina, 'value="PA"', count=1)
+        self.assertContains(pagina, '; '.join(self.partes_do_polo('AT')))
+        self.assertContains(pagina, 'Polo ativo')
         self.assertContains(pagina, 'value="neutra"')
         resposta = self.client.post(url, {'voltar_para': '/processo/'})  # sem escolher
         self.assertRedirects(resposta, f'{url}?voltar_para=%2Fprocesso%2F', fetch_redirect_response=False)
@@ -81,37 +82,55 @@ class Telas(BaseConsolidacao):
                                     {'voltar_para': 'https://exemplo.com/'})
         self.assertRedirects(resposta, reverse('sintese:sinteses'), fetch_redirect_response=False)
 
-    def test_perspectiva_da_parte_orienta_a_narrativa_e_aparece_na_sintese(self):
-        parte = self.parte()
-        e = self.aprovar_e_gerar(perspectiva.chave(perspectiva.de_parte(parte)))
-        self.assertEqual(e.perspectiva, perspectiva.de_parte(parte))
+    def test_polo_que_nao_existe_e_recusado(self):
+        url = reverse('sintese:gerar', args=[self.ambiente.pk, NUMERO])
+        resposta = self.client.post(url, {'perspectiva': 'VI'}, follow=True)
+        self.assertContains(resposta, 'Escolha a perspectiva da síntese entre os polos do processo.')
+        self.assertFalse(Execucao.objects.exists())
+
+    def test_perspectiva_do_polo_orienta_a_narrativa_e_aparece_na_sintese(self):
+        e = self.aprovar_e_gerar('AT')
+        self.assertEqual(e.perspectiva, {'polo': 'AT', 'polo_descricao': 'Polo ativo'})
         mensagens = [m['content'] for m in self.simulado.call_args_list[-1].args[0]['messages']]
-        self.assertTrue(any(m.startswith('PERSPECTIVA DA SÍNTESE') and parte.polo_descricao in m for m in mensagens))
+        [instrucao] = [m for m in mensagens if m.startswith('PERSPECTIVA DA SÍNTESE')]
+        self.assertIn('polo "AT · Polo ativo"', instrucao)
+        for nome in self.partes_do_polo('AT'):  # a instrução não traz nomes (sigilo): o índice já os relaciona ao polo
+            self.assertNotIn(nome, instrucao)
         for chamada in self.simulado.call_args_list[:-1]:  # análise, vínculo e estado continuam neutros
             self.assertNotIn('PERSPECTIVA DA SÍNTESE', str(chamada.args[0]['messages']))
-        self.assertIn(f'- Perspectiva: {perspectiva.rotulo(e.perspectiva)}', e.versoes.get().markdown)
-        self.assertContains(self.client.get(self.url('execucao', e)), f'perspectiva: {perspectiva.rotulo(e.perspectiva)}')
+        self.assertIn('- Perspectiva: Polo ativo', e.versoes.get().markdown)
+        self.assertContains(self.client.get(self.url('execucao', e)), 'perspectiva: Polo ativo')
 
     def test_visao_neutra_nao_manda_instrucao(self):
         e = self.aprovar_e_gerar()
         self.assertEqual(e.perspectiva, {})
         self.assertNotIn('PERSPECTIVA DA SÍNTESE', str(self.simulado.call_args_list[-1].args[0]['messages']))
-        self.assertIn('- Perspectiva: visão neutra (nenhuma parte)', e.versoes.get().markdown)
+        self.assertIn('- Perspectiva: visão neutra (nenhum polo)', e.versoes.get().markdown)
 
     def test_outra_perspectiva_refaz_a_preparada(self):
         e = self.gerar_pela_tela()
-        nova = self.gerar_pela_tela(perspectiva.chave(perspectiva.de_parte(self.parte())))
+        nova = self.gerar_pela_tela('PA')
         self.assertNotEqual(nova.pk, e.pk)
         e.refresh_from_db()
         self.assertEqual(e.estado, Estado.DESCARTADA)
         self.assertEqual(e.transicoes.get(para=Estado.DESCARTADA).motivo, 'outra perspectiva escolhida; preparada de novo')
-        self.assertEqual(nova.perspectiva['nome'], self.parte().nome)
+        self.assertEqual(nova.perspectiva['polo'], 'PA')
+
+    def test_preparada_com_a_parte_de_um_polo_vale_como_o_polo(self):
+        """Execução anterior à 0015, com uma parte: escolher o polo dela não refaz a preparação."""
+        e = self.gerar_pela_tela('AT')
+        nome = self.partes_do_polo('AT')[1]
+        Execucao.objects.filter(pk=e.pk).update(perspectiva={'nome': nome, 'polo': 'AT', 'polo_descricao': 'Polo ativo'})
+        self.assertEqual(self.gerar_pela_tela('AT').pk, e.pk)
+        e.refresh_from_db()
+        self.assertEqual(e.estado, Estado.PREPARADA)
+        self.assertContains(self.client.get(self.url('execucao', e)), f'perspectiva: {nome} (polo ativo)')
 
     def test_outra_perspectiva_com_a_execucao_em_andamento_avisa(self):
         e = self.gerar_pela_tela()
         Execucao.objects.filter(pk=e.pk).update(estado=Estado.MAPEANDO)  # já aprovada: o custo começou
         resposta = self.client.post(reverse('sintese:gerar', args=[self.ambiente.pk, NUMERO]),
-                                    {'perspectiva': perspectiva.chave(perspectiva.de_parte(self.parte()))}, follow=True)
+                                    {'perspectiva': 'AT'}, follow=True)
         self.assertEqual(Execucao.objects.count(), 1)
         self.assertContains(resposta, 'Descarte-a para gerar com outra.')
         e.refresh_from_db()

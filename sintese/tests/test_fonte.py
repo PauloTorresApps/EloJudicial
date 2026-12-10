@@ -6,7 +6,7 @@ from django.test import TestCase
 
 from ingestao.models import ArquivoIngerido, LoteIngestao, PaginaExtraida
 from judicial import mni, sincronizacao
-from judicial.models import SistemaJudicial
+from judicial.models import Polo, SistemaJudicial
 from sintese import fonte
 
 DADOS = Path(__file__).resolve().parents[2] / 'judicial' / 'tests' / 'dados'
@@ -49,6 +49,17 @@ class Fonte(Base):
         self.assertTrue(dados.partes)
         for parte in dados.partes:
             self.assertEqual(set(vars(parte)), {'nome', 'polo', 'polo_descricao'})
+
+    def test_polo_sem_descricao_ou_sem_codigo(self):
+        """O tribunal manda polos sem descrição (TC) e de código fora do MNI (CI); o 2.2.2 deixa o código opcional."""
+        polos = {p.codigo: p for p in Polo.objects.filter(processo=self.processo)}
+        Polo.objects.filter(pk=polos['AT'].pk).update(codigo='CI', descricao='')
+        Polo.objects.filter(pk=polos['PA'].pk).update(codigo='', descricao='')
+        partes = fonte.partes(self.ana, self.processo.pk)
+        self.assertEqual(sorted({(p.polo, p.polo_descricao) for p in partes}),
+                         [('CI', fonte.OUTROS_PARTICIPANTES), (fonte.SEM_CODIGO, fonte.OUTROS_PARTICIPANTES)])
+        Polo.objects.filter(pk=polos['AT'].pk).update(codigo='TC')
+        self.assertIn(('TC', 'Terceiro'), {(p.polo, p.polo_descricao) for p in fonte.partes(self.ana, self.processo.pk)})
 
     def test_documento_nao_ingerido_fica_so_com_metadados(self):
         f = fonte.ler(self.ana, self.processo.pk)

@@ -6,7 +6,7 @@
     {% include "layouts/_trilha_item.html" with rotulo="Processo "|add:processo.numero_formatado %}
 {% endblock %}
 {% block content %}
-    {# Escolha da perspectiva da síntese (sintese/docs/0012): sempre feita pelo usuário. #}
+    {# Escolha da perspectiva da síntese (sintese/docs/0015): sempre feita pelo usuário, pelo polo. #}
     <div class="mb-6">
         <h1 class="font-semibold text-2xl text-important tracking-tight">Gerar síntese · Processo {{ processo.numero_formatado }}</h1>
         <p class="mt-1 text-subtle">{{ processo.ambiente }}</p>
@@ -16,22 +16,19 @@
         {% csrf_token %}
         <input type="hidden" name="voltar_para" value="{{ voltar_para }}">
         <fieldset>
-            <legend class="font-semibold mb-1 text-important">Sob a perspectiva de qual parte?</legend>
-            <p class="mb-4 text-sm text-subtle">A narrativa de cada fase destaca o que interessa à parte escolhida: os pedidos dela e contra ela, as decisões que a afetam, os prazos e o que está pendente para ela. Os fatos e as citações não mudam.</p>
-            {% for polo, partes in opcoes %}
-                <div class="mb-4">
-                    <p class="font-medium mb-1 text-important text-sm">{{ polo }}</p>
-                    <div class="flex flex-col gap-1">
-                        {% for valor, nome in partes %}
-                            <label class="cursor-pointer flex gap-2 items-center text-sm"><input type="radio" name="perspectiva" value="{{ valor }}" required{% if valor == escolhida %} checked{% endif %}> {{ nome }}</label>
-                        {% endfor %}
-                    </div>
-                </div>
+            <legend class="font-semibold mb-1 text-important">Sob a perspectiva de qual polo?</legend>
+            <p class="mb-4 text-sm text-subtle">A síntese destaca o que interessa ao polo escolhido, com todas as partes e representantes dele: os pedidos dele e contra ele, as decisões que o afetam, os prazos e o que está pendente para ele. Os fatos e as citações não mudam.</p>
+            {% for polo in opcoes %}
+                <label class="cursor-pointer flex gap-2 items-start mb-3 text-sm">
+                    <input type="radio" name="perspectiva" value="{{ polo.valor }}" class="mt-1" required{% if polo.valor == escolhida %} checked{% endif %}>
+                    <span><span class="font-medium text-important">{{ polo.nome }}</span>
+                        <span class="block text-subtle">{{ polo.partes|join:"; " }}</span></span>
+                </label>
             {% empty %}
                 <p class="mb-4 text-sm">O processo não informa as partes.</p>
             {% endfor %}
             <div class="border-base-200 border-t mb-4 pt-4 dark:border-base-800">
-                <label class="cursor-pointer flex gap-2 items-center text-sm"><input type="radio" name="perspectiva" value="{{ neutra }}" required{% if escolhida == neutra or not opcoes %} checked{% endif %}> Nenhuma parte: visão neutra, de quem só acompanha o processo</label>
+                <label class="cursor-pointer flex gap-2 items-center text-sm"><input type="radio" name="perspectiva" value="{{ neutra }}" required{% if escolhida == neutra or not opcoes %} checked{% endif %}> Nenhum polo: visão neutra, de quem acompanha o processo sem tomar partido</label>
             </div>
         </fieldset>
         <div class="flex flex-wrap gap-3">

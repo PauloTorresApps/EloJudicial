@@ -13,6 +13,7 @@ from django.db.models import F, Max
 from django.utils import timezone
 
 from . import estado, fases, fonte, indice, juncao, montagem, ordem, unidades, verificacao, vigencia, vinculos
+from . import perspectiva as ponto_de_vista
 from .models import (Alerta, DecisaoGate, DocumentoAnalisado, EstadoFase, Execucao, MapeamentoUnidade, NarrativaFase,
                      ResiduoVinculo, Sintese, TransicaoExecucao, UnidadeAnalise, VersaoSintese)
 from .tabelas import natureza_bloqueante
@@ -53,7 +54,9 @@ def preparar(execucao):
     fases.montar_fases(execucao, dados.dados.classe_codigo)
     unidades.montar_unidades(execucao)
     texto = indice.montar_indice(dados, list(execucao.documentos.all()), execucao.teto_sigilo)
-    Execucao.objects.filter(pk=execucao.pk).update(indice=texto, indice_sha256=indice.hash_do_indice(texto))
+    partes = [{'nome': p.nome, 'polo': p.polo, 'polo_descricao': p.polo_descricao} for p in dados.dados.partes]
+    Execucao.objects.filter(pk=execucao.pk).update(indice=texto, indice_sha256=indice.hash_do_indice(texto),
+                                                   partes=partes)
     faltando = _bloqueantes_sem_unidade(execucao)
     with transaction.atomic():
         execucao = _travar(execucao.pk)
@@ -389,7 +392,7 @@ def nova_execucao(usuario, processo_id, perspectiva=None):
                 _transicionar(_travar(atual.pk), Estado.PREPARADA, Estado.DESCARTADA,
                               motivo='documentos ingeridos depois da preparação; preparada de novo')
                 continue
-            if atual.estado == Estado.PREPARADA and atual.perspectiva != perspectiva:
+            if atual.estado == Estado.PREPARADA and ponto_de_vista.chave(atual.perspectiva) != ponto_de_vista.chave(perspectiva):
                 _transicionar(_travar(atual.pk), Estado.PREPARADA, Estado.DESCARTADA,
                               motivo='outra perspectiva escolhida; preparada de novo')
                 continue

@@ -58,8 +58,13 @@ class Execucao(models.Model):
     )
     perspectiva = models.JSONField(
         'perspectiva', default=dict, blank=True,
-        help_text='A parte sob cuja perspectiva a síntese é redigida (nome, polo, descrição do polo); vazio: visão '
-                  'neutra (sintese/docs/0012).',
+        help_text='O polo sob cuja perspectiva a síntese é redigida (polo, descrição do polo; sintese/docs/0015); vazio: '
+                  'visão neutra. As execuções anteriores à 0015 guardam uma parte (nome, polo, descrição do polo).',
+    )
+    partes = models.JSONField(
+        'partes', default=list, blank=True,
+        help_text='As partes do processo na preparação, na ordem do processo: [{nome, polo, polo_descricao}] '
+                  '(planos/olhadinha.md, E1). As etapas seguintes usam estas, não as do processo atualizado.',
     )
     unidades_restantes = models.PositiveIntegerField(
         'unidades por analisar', default=0,

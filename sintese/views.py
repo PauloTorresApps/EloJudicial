@@ -60,7 +60,7 @@ def _voltar_para(request):
 
 @exige_habilitado
 def gerar(request, ambiente_pk, numero):
-    """GET: a escolha da perspectiva (as partes do processo ou a visão neutra, sintese/docs/0012).
+    """GET: a escolha da perspectiva (os polos do processo ou a visão neutra, sintese/docs/0015).
     POST: cria (ou retoma) a execução com a perspectiva escolhida."""
     voltar = _voltar_para(request)
     try:
@@ -84,7 +84,7 @@ def gerar(request, ambiente_pk, numero):
         messages.error(request, str(exc))
         return redirect(voltar)
     if not criada:
-        if execucao.perspectiva != escolhida:
+        if ponto_de_vista.chave(execucao.perspectiva) != ponto_de_vista.chave(escolhida):
             messages.warning(request, 'Já há uma síntese deste processo em andamento, com a perspectiva de '
                                       f'{ponto_de_vista.rotulo(execucao.perspectiva)}. Descarte-a para gerar com outra.')
         else:

@@ -33,11 +33,16 @@ def montar_indice(fonte, documentos, teto):
         linhas.append(f'Classe: {fonte.dados.classe}')
     if fonte.dados.orgao_julgador:
         linhas.append(f'Órgão julgador: {fonte.dados.orgao_julgador}')
+    # Cada parte com o código do polo (planos/olhadinha.md, E1): o modelo se refere ao polo por ele. Processo acima
+    # do teto: só os polos, sem os nomes.
     if processo_sigiloso:
         linhas.append('Partes: omitidas (processo sigiloso)')
+        if polos := list(dict.fromkeys((p.polo, p.polo_descricao) for p in fonte.dados.partes)):
+            linhas.append('Polos:')
+            linhas.extend(f'- {codigo} · {descricao}' for codigo, descricao in polos)
     elif fonte.dados.partes:
         linhas.append('Partes:')
-        linhas.extend(f'- {p.polo_descricao}: {p.nome}' for p in fonte.dados.partes)
+        linhas.extend(f'- {p.polo} · {p.polo_descricao}: {p.nome}' for p in fonte.dados.partes)
 
     por_evento = {}
     for d in sorted(documentos, key=lambda d: d.chave_ordem):
