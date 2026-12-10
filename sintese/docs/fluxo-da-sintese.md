@@ -134,7 +134,7 @@ se gera de novo (`execucao.interromper_se_parada`); a PREPARADA não, porque esp
 
 | Passo | Módulo | O que faz |
 |---|---|---|
-| Fonte | `fonte.ler` | Único ponto que lê `judicial` e `ingestao`. Traz movimentos e documentos na ordem das telas e, para cada documento, o arquivo ingerido mais recente do usuário com texto. Das partes, só nome e polo. |
+| Fonte | `fonte.ler` | Único ponto que lê `judicial` e `ingestao`. Traz movimentos e documentos na ordem das telas e, para cada documento da última ingestão terminada do usuário, o arquivo ingerido mais recente com texto, de qualquer ingestão ([0018](0018-documentos-da-ultima-ingestao.md)). Das partes, só nome e polo. |
 | Retrato | `ordem.montar_retrato` | Um `DocumentoAnalisado` por documento (ingerido ou não) e um `MovimentoAnalisado` por evento. Identidade pelo `id_documento`, número exibido pelo número oficial do evento ([0005](0005-identidade-e-numero-do-evento.md)). Alertas de numeração, integridade, sigilo e cobertura (`decisao_nao_ingerida`, [0004](0004-escopo-ingeridos-mais-metadados.md)). |
 | Fases | `fases.montar_fases` | Divide o processo em fases (investigação, cautelar, postulação, instrução, julgamento, recursal, cumprimento, encerramento) pela **TPU do CNJ**: a fase inicial vem da classe; marcos nos códigos dos movimentos (ou dos ancestrais na árvore TPU) abrem fases novas; reabertura volta à fase inicial. |
 | Unidades | `unidades.montar_unidades` | Em que pedaços cada documento vai à LLM. Documento formal (certidão, intimação…) vira unidade `formal`, que não vai ao modelo. Documento até 12 000 tokens estimados: uma unidade. Maior: **faixas de páginas com 1 página de sobreposição**. Cada página vai precedida de `[página N]`; o SHA-256 do texto é gravado. |
@@ -201,8 +201,10 @@ itens (pedidos, determinações, prazos, obrigações), referências a outros do
 com **trechos literais** e a página de cada um.
 
 **Validação semântica** (`mapeamento.validador`): as referências precisam existir no índice e ser
-anteriores à peça; os trechos precisam ser **cópia literal** do texto enviado, na página indicada
-(aceitando a frase que atravessa a virada de página, sem a numeração impressa). É a defesa contra
+anteriores à peça ou anexos dela no mesmo evento ([0019](0019-referencia-a-anexo-do-mesmo-evento.md)); os
+trechos precisam ser **cópia literal** do texto enviado, na página indicada (aceitando a frase que atravessa a
+virada de página, sem a numeração impressa), comparados pelas letras e números, sem contar espaços,
+pontuação e hífens ([0020](0020-citacao-literal-por-letras-e-numeros.md)). É a defesa contra
 alucinação: o que o modelo afirma precisa estar ancorado no texto.
 
 **Erros:** limite de requisições, 5xx ou queda de conexão (`ErroTransitorio`) fazem a tarefa voltar
@@ -308,7 +310,7 @@ A confirmação automática nunca é ligada (R10).
 | **Saída estruturada** (JSON Schema estrito + revalidação local) | `esquemas.py`, `llm.chamar` | O esquema fica no código, não no prompt editável; sem Pydantic |
 | **Nova tentativa com o erro mostrado ao modelo** | `llm.chamar` (até 2) | Autocorreção de respostas fora do esquema |
 | **Escalonamento de modelo** | perfil `sintese-mapear-reforco` | Outro modelo quando o principal esgota as tentativas |
-| **Ancoragem por citação literal** (grounding) | validadores do MAP e do resíduo | Trecho tem de existir no texto, na página indicada; referência tem de existir e ser anterior |
+| **Ancoragem por citação literal** (grounding) | validadores do MAP e do resíduo | Trecho tem de existir no texto (pelas letras e números), na página indicada; referência tem de existir e ser anterior ou anexo do mesmo evento |
 | **Delta de estado aplicado pelo código** | `consolidacao` + `estado` | A LLM propõe, o código confere e aplica: o estado nunca é reescrito livremente |
 | **Fallback sem LLM** | `narrativa_automatica` | Narrativa inválida não derruba a síntese: vira lista das peças com alerta |
 | **Vinculação em camadas** | `vinculos.py` → `residuo.py` | Regras primeiro; a LLM só decide entre poucos candidatos, e pode dizer "indeterminado" |

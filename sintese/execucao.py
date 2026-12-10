@@ -366,11 +366,12 @@ def interromper_se_parada(execucao, agora=None):
 
 
 def ingestao_mudou(execucao):
-    """Se algum documento do retrato foi ingerido (ou reingerido) depois da preparação: o retrato, os alertas e a
-    estimativa da execução PREPARADA ficaram velhos (sintese/docs/0010)."""
+    """Se os documentos ingeridos mudaram depois da preparação (um acrescentado, reingerido ou desmarcado na
+    última ingestão): o retrato, os alertas e a estimativa da execução PREPARADA ficaram velhos
+    (sintese/docs/0010 e 0018)."""
     atuais = fonte.arquivos_ingeridos(execucao.sintese.usuario, execucao.sintese.processo_id)
-    return any(atuais.get(id_doc) != arquivo_id
-               for id_doc, arquivo_id in execucao.documentos.values_list('id_documento', 'arquivo_id'))
+    do_retrato = dict(execucao.documentos.exclude(arquivo_id=None).values_list('id_documento', 'arquivo_id'))
+    return atuais != do_retrato
 
 
 def nova_execucao(usuario, processo_id, perspectiva=None):

@@ -142,6 +142,22 @@ class Telas(BaseConsolidacao):
         self.assertEqual(Execucao.objects.count(), 1)
         self.assertEqual(e.estado, Estado.PREPARADA)
 
+    def test_desmarcar_na_nova_ingestao_tambem_conta_como_mudanca(self):
+        """Ingeriu a decisão, preparou; ingeriu de novo sem ela: a preparação ficou velha e a nova não a usa (0018)."""
+        self.com_paginas(DECISAO, TEXTO_DECISAO)
+        e = self.gerar_pela_tela()
+        self.assertTrue(e.documentos.filter(id_documento=DECISAO).exclude(arquivo=None).exists())
+        self.assertNotContains(self.client.get(self.url('execucao', e)), 'Há documentos ingeridos depois')
+
+        outro = self.processo.documentos.exclude(id_documento=DECISAO).first().id_documento
+        self.ingerir(self.ana, outro, novo_lote=True)
+        self.assertContains(self.client.get(self.url('execucao', e)), 'Há documentos ingeridos depois desta preparação.')
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse('sintese:gerar', args=[self.ambiente.pk, NUMERO]), NEUTRA)
+        nova = Execucao.objects.order_by('-pk').first()
+        self.assertNotEqual(nova.pk, e.pk)
+        self.assertFalse(nova.documentos.filter(id_documento=DECISAO).exclude(arquivo=None).exists())
+
     def test_ingerir_depois_da_preparacao_prepara_de_novo(self):
         e = self.gerar_pela_tela()  # a decisão ainda não foi ingerida
         self.assertTrue(e.alertas.filter(regra='decisao_nao_ingerida').exists())

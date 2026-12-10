@@ -41,3 +41,5 @@ retrato que o dono aprovou.
 
 - A tela da execução preparada faz uma consulta a mais (os arquivos ingeridos do processo).
 - O histórico do processo mostra a execução descartada, com o motivo.
+- Desde a [0018](0018-documentos-da-ultima-ingestao.md), a comparação também percebe documento acrescentado ou
+  desmarcado na última ingestão, não só reingerido.

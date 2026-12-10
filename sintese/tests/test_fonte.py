@@ -28,8 +28,14 @@ class Base(TestCase):
         resultado = mni.ClienteMNI300.interpretar_processo(RESPOSTA)
         return sincronizacao.gravar(usuario, self.ambiente, NUMERO, resultado)
 
-    def ingerir(self, usuario, id_documento, situacao=Situacao.PRONTO, sha='a' * 64, evento=None, sequencia=None):
-        lote = LoteIngestao.objects.create(usuario=usuario, ambiente=self.ambiente, numero_processo=NUMERO, login='x')
+    def ingerir(self, usuario, id_documento, situacao=Situacao.PRONTO, sha='a' * 64, evento=None, sequencia=None,
+                novo_lote=False):
+        """Acrescenta o documento ao lote mais recente do usuário, como se tivessem sido marcados juntos; um lote
+        novo se pedido ou se o documento já está no lote (a síntese usa os documentos do último lote, 0018)."""
+        lote = LoteIngestao.objects.filter(usuario=usuario, ambiente=self.ambiente, numero_processo=NUMERO).first()
+        if novo_lote or lote is None or lote.arquivos.filter(id_documento=id_documento).exists():
+            lote = LoteIngestao.objects.create(usuario=usuario, ambiente=self.ambiente, numero_processo=NUMERO,
+                                               login='x')
         return lote.arquivos.create(id_documento=id_documento, situacao=situacao, sha256=sha, evento=evento,
                                     sequencia=sequencia)
 
@@ -73,6 +79,37 @@ class Fonte(Base):
         ocorrencia = fonte.ler(self.ana, self.processo.pk).documento(INICIAL).ocorrencia
         self.assertEqual((ocorrencia.arquivo_id, ocorrencia.sha256), (recente.pk, '2' * 64))
         self.assertNotEqual(ocorrencia.arquivo_id, antigo.pk)
+
+    def test_documento_desmarcado_na_ultima_ingestao_sai(self):
+        """Ingeriu a inicial e a decisão; depois, só a inicial: a decisão sai da síntese (0018)."""
+        self.ingerir(self.ana, INICIAL)
+        self.ingerir(self.ana, DECISAO)
+        self.assertEqual(set(fonte.arquivos_ingeridos(self.ana, self.processo.pk)), {INICIAL, DECISAO})
+        recente = self.ingerir(self.ana, INICIAL, sha='2' * 64, novo_lote=True)
+        self.assertEqual(fonte.arquivos_ingeridos(self.ana, self.processo.pk), {INICIAL: recente.pk})
+        self.assertIsNone(fonte.ler(self.ana, self.processo.pk).documento(DECISAO).ocorrencia)
+
+    def test_lote_em_andamento_nao_muda_os_documentos(self):
+        """Enquanto o lote novo baixa ou passa pelo OCR, valem os documentos do último lote terminado."""
+        anterior = self.ingerir(self.ana, INICIAL)
+        self.ingerir(self.ana, DECISAO)
+        for situacao in (Situacao.PENDENTE, Situacao.BAIXANDO, Situacao.RECONHECENDO):
+            with self.subTest(situacao=situacao):
+                self.ingerir(self.ana, INICIAL, situacao=situacao, novo_lote=True)
+                self.assertEqual(fonte.arquivos_ingeridos(self.ana, self.processo.pk)[INICIAL], anterior.pk)
+                self.assertIn(DECISAO, fonte.arquivos_ingeridos(self.ana, self.processo.pk))
+
+    def test_falha_no_ultimo_lote_reaproveita_o_arquivo_anterior(self):
+        """O documento marcado de novo que falhou no último lote usa o arquivo que já tinha vindo bem."""
+        anterior = self.ingerir(self.ana, INICIAL)
+        self.ingerir(self.ana, INICIAL, situacao=Situacao.ERRO, novo_lote=True)
+        self.assertEqual(fonte.arquivos_ingeridos(self.ana, self.processo.pk), {INICIAL: anterior.pk})
+
+    def test_primeiro_lote_ainda_em_andamento(self):
+        """Sem lote terminado, vale o mais recente: os arquivos já concluídos dele entram."""
+        pronto = self.ingerir(self.ana, INICIAL)
+        self.ingerir(self.ana, DECISAO, situacao=Situacao.BAIXANDO)
+        self.assertEqual(fonte.arquivos_ingeridos(self.ana, self.processo.pk), {INICIAL: pronto.pk})
 
     def test_so_sem_texto_ainda_conta_como_ingerido(self):
         arquivo = self.ingerir(self.ana, INICIAL, situacao=Situacao.SEM_TEXTO)

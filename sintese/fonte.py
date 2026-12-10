@@ -4,7 +4,8 @@ Devolve dataclasses próprios, com o mínimo que a síntese usa:
 - das partes, só o nome e o polo (nada de documentos, endereços ou filiação: regra R13/S3.4 do plano);
 - os movimentos e documentos na ordem do processo, pela mesma regra das telas
   (judicial.sincronizacao.carregar → organizar_processo; judicial/docs/0007);
-- para cada documento, a melhor ocorrência ingerida pelo próprio usuário (ingestao/docs/0009).
+- para cada documento da última ingestão concluída, a melhor ocorrência ingerida pelo próprio usuário
+  (ingestao/docs/0009; sintese/docs/0018).
 
 Tudo é filtrado pelo dono: processo ou arquivo de outro usuário levam a `NaoEncontrado`.
 """
@@ -14,7 +15,7 @@ from datetime import datetime
 
 from django.db.models import Avg, Count
 
-from ingestao.models import ArquivoIngerido, PaginaExtraida
+from ingestao.models import ArquivoIngerido, LoteIngestao, PaginaExtraida
 from judicial import sincronizacao
 from judicial.mni.comum import POLOS, conferir_numeracao, formatar_numero_processo
 from judicial.models import Endereco, Parte, Pessoa, PessoaDocumento, Processo
@@ -276,11 +277,35 @@ def arquivos_ingeridos(usuario, processo_id):
     return {id_doc: oc.arquivo_id for id_doc, oc in _ocorrencias(processo_do_usuario(usuario, processo_id)).items()}
 
 
+# O lote ainda não terminou enquanto algum arquivo estiver na fila, baixando ou no OCR.
+_NAO_TERMINADOS = (*ArquivoIngerido.EM_ANDAMENTO, ArquivoIngerido.Situacao.RECONHECENDO)
+
+
+def _lote_vigente(lotes):
+    """O lote que define os documentos da síntese: o mais recente já terminado; sem nenhum terminado, o mais
+    recente (sintese/docs/0018)."""
+    terminados = [l for l in lotes if not any(s in _NAO_TERMINADOS for s in l.situacoes)]
+    return (terminados or lotes or [None])[0]
+
+
 def _ocorrencias(registro):
-    """{id_documento: Ocorrencia}: o arquivo concluído mais recente do usuário, preferindo os com texto."""
+    """{id_documento: Ocorrencia}: os documentos da última ingestão terminada (desmarcar um documento e ingerir de
+    novo o tira da síntese); para cada um, o arquivo concluído mais recente do usuário, de qualquer lote,
+    preferindo os com texto (sintese/docs/0018)."""
+    do_processo = dict(lote__usuario=registro.usuario, lote__ambiente=registro.ambiente,
+                       lote__numero_processo=registro.numero)
+    situacoes = {}
+    for lote_id, situacao in ArquivoIngerido.objects.filter(**do_processo).values_list('lote_id', 'situacao'):
+        situacoes.setdefault(lote_id, set()).add(situacao)
+    lotes = list(LoteIngestao.objects.filter(pk__in=situacoes).order_by('-criado_em', '-pk'))
+    for lote in lotes:
+        lote.situacoes = situacoes[lote.pk]
+    vigente = _lote_vigente(lotes)
+    if vigente is None:
+        return {}
+    escolhidos = set(ArquivoIngerido.objects.filter(lote=vigente).values_list('id_documento', flat=True))
     arquivos = (ArquivoIngerido.objects
-                .filter(lote__usuario=registro.usuario, lote__ambiente=registro.ambiente,
-                        lote__numero_processo=registro.numero, situacao__in=ArquivoIngerido.CONCLUIDOS)
+                .filter(**do_processo, id_documento__in=escolhidos, situacao__in=ArquivoIngerido.CONCLUIDOS)
                 .order_by('-lote__criado_em', '-pk'))
     melhores = {}
     for a in arquivos:

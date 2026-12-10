@@ -250,14 +250,15 @@ E1 a E4 já melhoram a síntese atual (vigência e "Situação atual") antes de 
 
 ### 9.1 Medição da E2 (2026-12-10)
 
-Três sínteses geradas no dev, visão neutra, modelo `anthropic/claude-haiku-5.5` nos quatro perfis. A
-temperatura dos perfis foi alterada no mesmo dia, então nenhuma análise veio do cache (0006).
+Três sínteses geradas no dev, visão neutra. Modelos: `deepseek/deepseek-v4-flash-0731` na análise das
+peças e `anthropic/claude-haiku-5.5` nos outros três perfis. A temperatura dos perfis foi alterada no mesmo
+dia, então nenhuma análise veio do cache (0006).
 
 | Execução | Processo | Partes | Resultado |
 |---|---|---|---|
-| 9 | 225 (AUTOR × RÉU) | 2 | Consolidada: 1 fase, 9 itens |
-| 10 | 1 (AGRAVANTE × 3 AGRAVADOS, Terceiro) | 5 | Consolidada: 1 fase, 5 itens; uma nova tentativa por `[doc:]` na descrição (regra anterior, sem relação com os polos) |
-| 11 | 3 | — | **Falhou na análise das peças**, antes da consolidação: 7 de 27 unidades recusadas (4 por trecho não literal, 3 por resposta cortada no limite de tokens), entre elas duas sentenças. A execução 3, do mesmo processo, tinha passado; o perfil só difere na temperatura. Fora do escopo da E2 |
+| 9 | 0007405-10.2026.8.27.2731 (AUTOR × RÉU) | 2 | Consolidada: 1 fase, 9 itens |
+| 10 | 0003627-38.2026.8.27.2729 (AGRAVANTE × 3 AGRAVADOS, Terceiro) | 5 | Consolidada: 1 fase, 5 itens; uma nova tentativa por `[doc:]` na descrição (regra anterior, sem relação com os polos) |
+| 11 | 5000976-87.2013.8.27.2733 | — | **Falhou na análise das peças**, antes da consolidação: 7 de 27 unidades recusadas (4 por trecho não literal, 3 por resposta cortada no limite de tokens), entre elas duas sentenças. A síntese anterior do mesmo processo (execução 3) tinha passado; o perfil só difere na temperatura. Fora do escopo da E2; causa e decisão na ADR 0017 |
 
 - **Polos:** os 14 itens têm o polo coerente com o `envolvido` (conferência manual). Determinações e
   obrigações: 6 de 8 com polo, **75%**, abaixo da meta de 90%. Os 2 sem polo (`nao_identificado`) são ofícios à

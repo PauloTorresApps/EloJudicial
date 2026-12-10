@@ -77,7 +77,7 @@ PROMPTS_PADRAO = Path(__file__).resolve().parent / 'prompts_padrao'
 # Provisório: limites de resposta e de raciocínio por etapa (max_tokens, reasoning.max_tokens). Modelos que
 # raciocinam gastam o max_tokens no raciocínio e devolvem texto vazio se ele não for limitado.
 LIMITES_PADRAO = {
-    'mapear': (8_000, 2_000),
+    'mapear': (16_000, 2_000),  # 16 000 desde 2026-12-10: o raciocínio passa do teto e cortava a resposta (0017)
     'vincular': (4_000, 1_000),
     'consolidar': (16_000, 4_000),
     'narrar': (16_000, 4_000),

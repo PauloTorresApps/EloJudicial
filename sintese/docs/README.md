@@ -30,6 +30,10 @@ O fluxo completo da síntese (da solicitação à revisão do dono), em diagrama
 | [0014](0014-perspectiva-como-ponto-de-vista.md) | Perspectiva como ponto de vista: pendências, obrigações e riscos da parte escolhida (substitui em parte a 0012) | Aceita | 2026-12-10 |
 | [0015](0015-perspectiva-pelo-polo-e-riscos-por-regras.md) | Perspectiva pelo polo; riscos por regras, só na Olhadinha (decide os pontos em aberto da 0014) | Aceita | 2026-12-10 |
 | [0016](0016-decisoes-da-olhadinha.md) | Decisões de produto da Olhadinha: polo nos itens, intimações, quadro não editável, vigência ampla | Aceita | 2026-12-10 |
+| [0017](0017-temperatura-do-perfil-de-analise.md) | Temperatura e limite de saída do perfil de análise das peças | Aceita | 2026-12-10 |
+| [0018](0018-documentos-da-ultima-ingestao.md) | A última ingestão terminada define os documentos da síntese | Aceita | 2026-12-10 |
+| [0019](0019-referencia-a-anexo-do-mesmo-evento.md) | A análise aceita referência a anexo do mesmo evento | Aceita | 2026-12-10 |
+| [0020](0020-citacao-literal-por-letras-e-numeros.md) | A citação literal é conferida pelas letras e números | Aceita | 2026-12-10 |
 
 ## Decisões em aberto
 

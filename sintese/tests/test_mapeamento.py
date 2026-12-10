@@ -145,7 +145,7 @@ class ValidacaoSemantica(BaseMap):
         e, simulado = self.gerar(ruim, PETICAO, DECIDE)
         erro = simulado.call_args_list[1].args[0]['messages'][-1]['content']
         self.assertIn('fatos[0].trecho.texto: não é cópia literal do texto da página 1', erro)
-        self.assertIn('referencias[0].documento: não é anterior à peça em análise', erro)
+        self.assertIn('referencias[0].documento: não é anterior à peça em análise nem anexo dela (mesmo evento)', erro)
         self.assertIn('referencias[1].documento: não existe no índice', erro)
         self.assertNotIn('Requer a soltura', erro.split('A resposta')[1])  # o erro aponta a posição, não copia
         self.assertEqual(self.situacoes(e), [Situacao.EXTRAIDA, Situacao.EXTRAIDA])
@@ -154,8 +154,22 @@ class ValidacaoSemantica(BaseMap):
         self.com_paginas(DECISAO, TEXTO_DECISAO)
         e, simulado = self.gerar(resposta(extracao(referencias=[f'doc:{DECISAO}'])), DECIDE_SEM_REFERENCIA)
         erro = simulado.call_args_list[1].args[0]['messages'][-1]['content']
-        self.assertIn('referencias[0].documento: não é anterior à peça em análise', erro)
+        self.assertIn('referencias[0].documento: não é anterior à peça em análise nem anexo dela (mesmo evento)', erro)
         self.assertEqual(self.situacoes(e), [Situacao.EXTRAIDA])
+
+    def test_referencia_a_anexo_do_mesmo_evento_vale(self):
+        """A petição que junta sentenças como anexos, no mesmo evento, se refere a elas (0019)."""
+        from sintese.mapeamento import paginas_do_texto, problemas
+        from sintese.esquemas import ExtracaoPeca, validar
+        self.dois_documentos()
+        e, _ = self.gerar(PETICAO, DECIDE)
+        inicial = e.unidades.get(documento__id_documento=INICIAL)
+        cita_a_decisao = validar(ExtracaoPeca, extracao(trecho=TEXTO_INICIAL, tipo='peticao', referencias=[DECISAO]))
+        paginas = paginas_do_texto(f'[página 1]\n{TEXTO_INICIAL}')
+        self.assertIn('referencias[0].documento: não é anterior à peça em análise nem anexo dela (mesmo evento)',
+                      problemas(cita_a_decisao, inicial, paginas))
+        inicial.documento.evento = e.documentos.get(id_documento=DECISAO).evento  # a decisão como anexo da inicial
+        self.assertEqual([p for p in problemas(cita_a_decisao, inicial, paginas) if 'referencias[0].documento' in p], [])
 
     def test_pagina_fora_da_unidade(self):
         self.com_paginas(DECISAO, TEXTO_DECISAO)
@@ -202,6 +216,23 @@ class Paginas(SimpleTestCase):
         self.assertFalse(self.paginas.confere('condenar a ré', 4))
         self.assertFalse(self.paginas.confere('Página 4 de 4', 3))  # só a numeração não é trecho de outra página
         self.assertFalse(self.paginas.confere('   ', 3))
+
+    def test_pontuacao_espacos_e_hifen_de_quebra_nao_contam(self):
+        """Processo 5000976-87.2013.8.27.2733: texto de PDF com palavra partida e pontuação do OCR (0020)."""
+        paginas = mapeamento.paginas_do_texto(
+            '[página 1]\nrespondendo pela C hefia da Cadeia Pública de Colme ia-TO\n'
+            '- Art, 41, inc, XVI, Lei n, 10,713/2003;\nEstão presentes os pressupostos processu-\nais.')
+        self.assertTrue(paginas.confere('respondendo pela Chefia da Cadeia Pública de Colmeia/TO', 1))
+        self.assertTrue(paginas.confere('Art. 41, inc. XVI, Lei n. 10.713/2003', 1))
+        self.assertTrue(paginas.confere('os pressupostos processuais', 1))
+        self.assertTrue(paginas.confere('“os pressupostos processuais.”', 1))
+
+    def test_palavras_trocadas_continuam_recusadas(self):
+        paginas = mapeamento.paginas_do_texto('[página 1]\nEstão presentes os pressupostos processuais.')
+        self.assertFalse(paginas.confere('Estão ausentes os pressupostos processuais', 1))
+        self.assertFalse(paginas.confere('os processuais pressupostos', 1))
+        self.assertFalse(paginas.confere('presentes os pressupostos legais', 1))
+        self.assertFalse(paginas.confere('Estao presentes', 1))  # acento faz parte da letra
 
     def test_pagina_que_nao_foi_enviada(self):
         self.assertNotIn(5, self.paginas)

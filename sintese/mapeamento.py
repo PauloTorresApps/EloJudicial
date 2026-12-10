@@ -2,7 +2,8 @@
 
 Para cada unidade: confere o texto (o SHA-256 gravado no S2), procura no cache do usuário (sintese/docs/0006),
 e só então chama o perfil `sintese-mapear` com o índice do processo no começo e a peça depois. A resposta
-passa pela validação semântica: referências a documentos que existem no índice e são anteriores à peça,
+passa pela validação semântica: referências a documentos que existem no índice e são anteriores à peça ou do
+mesmo evento (os anexos que ela junta, sintese/docs/0019),
 trechos copiados literalmente do texto enviado, na página indicada. Esgotadas as novas tentativas, escala
 uma vez para o perfil opcional `sintese-mapear-reforco` (outro modelo, mesmas instruções), se ele existir.
 
@@ -79,8 +80,17 @@ def _sem_numeracao(texto_normalizado):
     return _ESPACOS.sub(' ', _NUMERACAO.sub(' ', texto_normalizado)).strip()
 
 
+def _letras_e_numeros(texto):
+    """Só as letras e os números, em minúsculas: o que sobra para comparar um trecho com a página (0020)."""
+    return ''.join(c for c in _sem_numeracao(normalizar(texto)) if c.isalnum())
+
+
 class Paginas:
     """As páginas enviadas ao modelo, para conferir se um trecho é cópia literal.
+
+    A comparação usa só letras e números (sintese/docs/0020): espaços, pontuação e o hífen da palavra partida
+    na quebra de linha não contam, porque o texto extraído de PDF os traz trocados ("C hefia", "Art, 41") e o
+    modelo os corrige ao citar. As palavras continuam tendo de ser as mesmas, na mesma ordem.
 
     Vale o trecho que está na página indicada ou que atravessa a virada dela para a seguinte (ou da anterior
     para ela): a frase que começa no fim de uma página e termina na outra, com a numeração impressa no meio,
@@ -89,33 +99,24 @@ class Paginas:
 
     def __init__(self, texto):
         partes = _PAGINA.split(texto)
-        self.texto = {}  # número: texto normalizado
         self.faixas = {}  # número: (início, fim) no texto contínuo
         continuo = []
         posicao = 0
         for i in range(1, len(partes) - 1, 2):
             numero = int(partes[i])
-            self.texto[numero] = normalizar(partes[i + 1])
-            limpo = _sem_numeracao(self.texto[numero])
-            if continuo:
-                posicao += 1  # o espaço que separa as páginas
+            limpo = _letras_e_numeros(partes[i + 1])
             self.faixas[numero] = (posicao, posicao + len(limpo))
             continuo.append(limpo)
             posicao += len(limpo)
-        self.continuo = ' '.join(continuo)
+        self.continuo = ''.join(continuo)
 
     def __contains__(self, numero):
-        return numero in self.texto
+        return numero in self.faixas
 
     def confere(self, trecho, numero):
-        """O trecho (já sem diferença de espaços e caixa) é cópia literal da página `numero` ou da virada dela."""
-        alvo = normalizar(trecho)
-        if not alvo or numero not in self.texto:
-            return False
-        if alvo in self.texto[numero]:
-            return True
-        alvo = _sem_numeracao(alvo)
-        if not alvo:
+        """O trecho é cópia literal (pelas letras e números) da página `numero` ou da virada dela."""
+        alvo = _letras_e_numeros(trecho)
+        if not alvo or numero not in self.faixas:
             return False
         inicio_pagina, fim_pagina = self.faixas[numero]
         inicio = self.continuo.find(alvo)
@@ -134,8 +135,9 @@ def paginas_do_texto(texto):
 def problemas(extracao, unidade, paginas):
     """Os problemas da extração, com a posição de cada um e sem copiar o conteúdo (os logs não o trazem)."""
     erros = []
-    anteriores = dict(unidade.execucao.documentos.values_list('id_documento', 'chave_ordem'))
-    posicao = unidade.documento.chave_ordem
+    anteriores = {id_doc: (ordem, evento) for id_doc, ordem, evento
+                  in unidade.execucao.documentos.values_list('id_documento', 'chave_ordem', 'evento')}
+    posicao, evento = unidade.documento.chave_ordem, unidade.documento.evento
 
     def conferir_trecho(trecho, caminho):
         if trecho.pagina not in paginas:
@@ -153,8 +155,10 @@ def problemas(extracao, unidade, paginas):
         destino = anteriores.get(identificador(ref.documento))
         if destino is None:
             erros.append(f'{caminho}.documento: não existe no índice')
-        elif destino >= posicao:
-            erros.append(f'{caminho}.documento: não é anterior à peça em análise')
+        elif destino[0] == posicao or (destino[0] > posicao and (evento is None or destino[1] != evento)):
+            # Posterior só se for do mesmo evento: os anexos que a peça junta (0019). A vinculação ignora os
+            # posteriores; a referência fica na extração, que é o que a peça diz.
+            erros.append(f'{caminho}.documento: não é anterior à peça em análise nem anexo dela (mesmo evento)')
         conferir_trecho(ref.trecho, f'{caminho}.trecho')
     return erros
 
