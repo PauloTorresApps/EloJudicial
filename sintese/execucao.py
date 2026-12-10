@@ -352,12 +352,15 @@ def ingestao_mudou(execucao):
                for id_doc, arquivo_id in execucao.documentos.values_list('id_documento', 'arquivo_id'))
 
 
-def nova_execucao(usuario, processo_id):
+def nova_execucao(usuario, processo_id, perspectiva=None):
     """(execução, criada): a execução em andamento da síntese do processo, se houver; senão uma nova, em
-    PREPARANDO. Quem cria fixa os perfis e enfileira a preparação (sintese.tasks.gerar).
+    PREPARANDO, com a `perspectiva` escolhida ({} ou None: visão neutra). Quem cria fixa os perfis e enfileira
+    a preparação (sintese.tasks.gerar).
 
-    A execução PREPARADA (ainda sem custo) cujos documentos foram ingeridos depois da preparação é descartada e
-    dá lugar a uma nova, para a síntese considerar o que foi ingerido (sintese/docs/0010)."""
+    A execução PREPARADA (ainda sem custo) é descartada e dá lugar a uma nova quando seus documentos foram
+    ingeridos depois da preparação (sintese/docs/0010) ou quando o usuário escolheu outra perspectiva
+    (sintese/docs/0012). Em andamento com outra perspectiva, ela é devolvida: quem chama confere."""
+    perspectiva = perspectiva or {}
     verificar_execucao_permitida()
     fonte.processo_do_usuario(usuario, processo_id)  # NaoEncontrado se não for do usuário
     sintese, _ = Sintese.objects.get_or_create(usuario=usuario, processo_id=processo_id)
@@ -368,9 +371,13 @@ def nova_execucao(usuario, processo_id):
                 _transicionar(_travar(atual.pk), Estado.PREPARADA, Estado.DESCARTADA,
                               motivo='documentos ingeridos depois da preparação; preparada de novo')
                 continue
+            if atual.estado == Estado.PREPARADA and atual.perspectiva != perspectiva:
+                _transicionar(_travar(atual.pk), Estado.PREPARADA, Estado.DESCARTADA,
+                              motivo='outra perspectiva escolhida; preparada de novo')
+                continue
             if not interromper_se_parada(atual):
                 return atual, False
-        return Execucao.objects.create(sintese=sintese), True
+        return Execucao.objects.create(sintese=sintese, perspectiva=perspectiva), True
 
 
 def versao_atual(execucao):

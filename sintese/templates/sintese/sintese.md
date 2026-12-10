@@ -2,7 +2,8 @@
 
 {% if processo.classe %}- Classe: {{ processo.classe }}
 {% endif %}{% if processo.orgao_julgador %}- Órgão julgador: {{ processo.orgao_julgador }}
-{% endif %}- Considera os documentos até o evento {{ ultimo_evento }}; {{ analisados }} de {{ total }} documento(s) analisado(s).
+{% endif %}- Perspectiva: {{ perspectiva }}
+- Considera os documentos até o evento {{ ultimo_evento }}; {{ analisados }} de {{ total }} documento(s) analisado(s).
 
 Texto gerado com o auxílio de um modelo de IA, a partir das peças ingeridas. Confira nas peças citadas antes de usar.
 

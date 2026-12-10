@@ -474,7 +474,9 @@ class TelaDeAvisosPorTipoTests(Base):
         )
 
         # Desligado: a consulta ao tribunal pede todos os prazos mesmo assim; a tela esconde os abertos.
-        resp, tribunal = self.consultar(respostas, todos_prazos=None)
+        # O dia fica fixo antes do prazo final do aviso 1 (09/12): o destaque só mostra prazos de hoje em diante.
+        with mock.patch('django.utils.timezone.localdate', return_value=date(2026, 12, 8)):
+            resp, tribunal = self.consultar(respostas, todos_prazos=None)
         self.assertIn('nome="todosPrazos" valor="true"', tribunal.chamadas[0][1])
         self.assertEqual(AvisoPendente.objects.filter(pendente=True).count(), 2)
         self.assertNotContains(resp, 'id="secao-abertas"')
@@ -724,7 +726,9 @@ class SincronizacaoDosAvisosTests(Base):
         self.informar_senha()
         urgente_aberto = aviso_xml('4', 'URG', OUTRO, '2026-11-23T10:00:00-03:00', status='Aberto',
                                    final='20261209120000')
-        resp, _ = self.consultar(resposta_avisos(urgente_aberto, self.AGUARDANDO), todos_prazos=None)
+        # O dia fica fixo antes do prazo final (09/12): o destaque só mostra prazos de hoje em diante.
+        with mock.patch('django.utils.timezone.localdate', return_value=date(2026, 12, 8)):
+            resp, _ = self.consultar(resposta_avisos(urgente_aberto, self.AGUARDANDO), todos_prazos=None)
         html = resp.content.decode()
         self.assertNotIn('id="secao-abertas"', html)
         self.assertIn('Movimento do aviso 4', html[html.index('id="avisos-urgentes"'):html.index('id="fila-de-trabalho"')])

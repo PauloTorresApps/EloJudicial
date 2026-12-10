@@ -9,9 +9,11 @@ from django.contrib import messages
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.views.decorators.http import require_POST
 
-from . import apresentacao, fonte, llm, progresso, tasks
+from . import apresentacao, documento, fonte, llm, progresso, tasks
+from . import perspectiva as ponto_de_vista
 from . import execucao as fluxo
 from .models import DecisaoGate, Execucao, Sintese
 
@@ -48,21 +50,45 @@ def sinteses(request):
     return render(request, 'sintese/sinteses.html', {'linhas': linhas})
 
 
+def _voltar_para(request):
+    """O caminho de volta (tela do processo ou do lote); só caminho local, nunca outro site."""
+    destino = request.POST.get('voltar_para') or request.GET.get('voltar_para') or ''
+    if not url_has_allowed_host_and_scheme(destino, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        destino = ''
+    return destino or reverse('sintese:sinteses')
+
+
 @exige_habilitado
-@require_POST
 def gerar(request, ambiente_pk, numero):
-    voltar = request.POST.get('voltar_para') or reverse('sintese:sinteses')
+    """GET: a escolha da perspectiva (as partes do processo ou a visão neutra, sintese/docs/0012).
+    POST: cria (ou retoma) a execução com a perspectiva escolhida."""
+    voltar = _voltar_para(request)
     try:
         processo_id = fonte.processo_por_numero(request.user, ambiente_pk, numero)
-        execucao, criada = tasks.gerar(request.user, processo_id)
+        partes = fonte.partes(request.user, processo_id)
     except fonte.NaoEncontrado:
         messages.warning(request, 'Consulte o processo antes de gerar a síntese.')
         return redirect(voltar)
+    if request.method != 'POST':
+        return render(request, 'sintese/perspectiva.html', {
+            'processo': fonte.resumos(request.user, [processo_id])[processo_id], 'voltar_para': voltar,
+            'opcoes': ponto_de_vista.opcoes(partes), 'neutra': ponto_de_vista.NEUTRA,
+            'escolhida': request.GET.get('perspectiva', '')})
+    try:
+        escolhida = ponto_de_vista.escolher(partes, request.POST.get('perspectiva', ''))
+        execucao, criada = tasks.gerar(request.user, processo_id, escolhida)
+    except ponto_de_vista.PerspectivaInvalida as exc:
+        messages.warning(request, str(exc))
+        return redirect(f'{reverse("sintese:gerar", args=[ambiente_pk, numero])}?{urlencode({"voltar_para": voltar})}')
     except (fluxo.ExecucaoRecusada, llm.ConfiguracaoInvalida) as exc:
         messages.error(request, str(exc))
         return redirect(voltar)
     if not criada:
-        messages.info(request, 'Já há uma síntese deste processo em andamento.')
+        if execucao.perspectiva != escolhida:
+            messages.warning(request, 'Já há uma síntese deste processo em andamento, com a perspectiva de '
+                                      f'{ponto_de_vista.rotulo(execucao.perspectiva)}. Descarte-a para gerar com outra.')
+        else:
+            messages.info(request, 'Já há uma síntese deste processo em andamento.')
     return redirect('sintese:execucao', execucao.pk)
 
 
@@ -73,7 +99,7 @@ def sintese(request, pk):
     execucoes = []
     for e in s.execucoes.order_by('-pk'):
         perfis = e.perfis or {}
-        execucoes.append({'execucao': e, 'custo': llm.gasto_da_execucao(e),
+        execucoes.append({'execucao': e, 'custo': llm.gasto_da_execucao(e), 'perspectiva': ponto_de_vista.rotulo(e.perspectiva),
                           'modelos': sorted({r['modelo'] for r in perfis.values() if r.get('modelo')}),
                           'documentos': e.documentos.count(), 'fases': e.fases.count(),
                           'versoes': e.versoes.count()})
@@ -84,6 +110,7 @@ def sintese(request, pk):
 def _contexto_da_execucao(request, e):
     alertas = sorted(e.alertas.all(), key=lambda a: (PRIORIDADE.get(a.nivel, 3), a.pk))
     contexto = {'execucao': e, 'processo': _resumo(request, e.sintese), 'custo': llm.gasto_da_execucao(e),
+                'perspectiva': ponto_de_vista.rotulo(e.perspectiva), 'perspectiva_chave': ponto_de_vista.chave(e.perspectiva),
                 'alertas': alertas, 'em_andamento': e.estado in fluxo.EM_ANDAMENTO and e.estado != Estado.PREPARADA,
                 'decisoes': e.decisoes.select_related('usuario').order_by('em')}
     if e.estado == Estado.PREPARADA:
@@ -155,6 +182,21 @@ def decidir(request, pk):
     except fluxo.DecisaoInvalida as exc:
         messages.warning(request, str(exc))
     else:
-        messages.success(request, {'confirmar': 'Síntese confirmada.', 'editar': 'Nova versão gravada; confira e confirme.',
+        messages.success(request, {'confirmar': 'Síntese confirmada. O documento está disponível em PDF e Markdown.',
+                                   'editar': 'Nova versão gravada; confira e confirme.',
                                    'rejeitar': 'Síntese rejeitada.', 'descartar': 'Execução descartada.'}[decisao])
     return redirect('sintese:execucao', e.pk)
+
+
+@exige_habilitado
+def baixar(request, pk, formato):
+    """O documento da síntese confirmada (sintese/docs/0011): só a versão confirmada, só para o dono."""
+    e = _execucao_do_usuario(request, pk)
+    decisao = documento.confirmacao(e)
+    if decisao is None or formato not in ('md', 'pdf'):
+        raise Http404
+    arquivo = documento.gerar(e, decisao, formato, _resumo(request, e.sintese))
+    resposta = HttpResponse(arquivo.conteudo, content_type=arquivo.tipo)
+    resposta['Content-Disposition'] = f'attachment; filename="{arquivo.nome}"'
+    resposta['Cache-Control'] = 'private, no-store'
+    return resposta

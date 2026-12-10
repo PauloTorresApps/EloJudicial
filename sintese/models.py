@@ -56,6 +56,11 @@ class Execucao(models.Model):
         'perfis de IA', default=dict, blank=True,
         help_text='Retrato da configuração de cada perfil, por etapa, fixado no início (openrouter/docs/0003).',
     )
+    perspectiva = models.JSONField(
+        'perspectiva', default=dict, blank=True,
+        help_text='A parte sob cuja perspectiva a síntese é redigida (nome, polo, descrição do polo); vazio: visão '
+                  'neutra (sintese/docs/0012).',
+    )
     unidades_restantes = models.PositiveIntegerField(
         'unidades por analisar', default=0,
         help_text='Contador do fan-in do MAP (sintese/docs/0002): a tarefa que o leva a zero avança a execução.',

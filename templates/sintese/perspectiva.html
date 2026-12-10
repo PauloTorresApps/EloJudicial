@@ -1,0 +1,42 @@
+{% extends "layouts/app.html" %}
+{% load unfold %}
+{% block titulo %}Gerar síntese · Processo {{ processo.numero_formatado }}{% endblock %}
+{% block trilha %}
+    {% url 'sintese:sinteses' as url_sinteses %}{% include "layouts/_trilha_item.html" with rotulo="Sínteses" url=url_sinteses %}
+    {% include "layouts/_trilha_item.html" with rotulo="Processo "|add:processo.numero_formatado %}
+{% endblock %}
+{% block content %}
+    {# Escolha da perspectiva da síntese (sintese/docs/0012): sempre feita pelo usuário. #}
+    <div class="mb-6">
+        <h1 class="font-semibold text-2xl text-important tracking-tight">Gerar síntese · Processo {{ processo.numero_formatado }}</h1>
+        <p class="mt-1 text-subtle">{{ processo.ambiente }}</p>
+    </div>
+    <form method="post" action="{% url 'sintese:gerar' processo.ambiente_id processo.numero %}"
+          class="bg-white border border-base-200 max-w-3xl px-6 py-5 rounded-default shadow-xs dark:bg-base-900 dark:border-base-800">
+        {% csrf_token %}
+        <input type="hidden" name="voltar_para" value="{{ voltar_para }}">
+        <fieldset>
+            <legend class="font-semibold mb-1 text-important">Sob a perspectiva de qual parte?</legend>
+            <p class="mb-4 text-sm text-subtle">A narrativa de cada fase destaca o que interessa à parte escolhida: os pedidos dela e contra ela, as decisões que a afetam, os prazos e o que está pendente para ela. Os fatos e as citações não mudam.</p>
+            {% for polo, partes in opcoes %}
+                <div class="mb-4">
+                    <p class="font-medium mb-1 text-important text-sm">{{ polo }}</p>
+                    <div class="flex flex-col gap-1">
+                        {% for valor, nome in partes %}
+                            <label class="cursor-pointer flex gap-2 items-center text-sm"><input type="radio" name="perspectiva" value="{{ valor }}" required{% if valor == escolhida %} checked{% endif %}> {{ nome }}</label>
+                        {% endfor %}
+                    </div>
+                </div>
+            {% empty %}
+                <p class="mb-4 text-sm">O processo não informa as partes.</p>
+            {% endfor %}
+            <div class="border-base-200 border-t mb-4 pt-4 dark:border-base-800">
+                <label class="cursor-pointer flex gap-2 items-center text-sm"><input type="radio" name="perspectiva" value="{{ neutra }}" required{% if escolhida == neutra or not opcoes %} checked{% endif %}> Nenhuma parte: visão neutra, de quem só acompanha o processo</label>
+            </div>
+        </fieldset>
+        <div class="flex flex-wrap gap-3">
+            {% component "unfold/components/button.html" with submit=1 variant="primary" icon="summarize" %}Gerar síntese{% endcomponent %}
+            {% component "unfold/components/button.html" with href=voltar_para variant="default" %}Cancelar{% endcomponent %}
+        </div>
+    </form>
+{% endblock %}

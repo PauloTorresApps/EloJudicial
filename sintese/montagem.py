@@ -8,6 +8,7 @@ O texto para o usuário nunca traz o id_documento (pedido do responsável em 202
 
 from django.template.loader import render_to_string
 
+from . import perspectiva
 from .estado import CITACAO
 from .models import DocumentoAnalisado, EstadoFase, NarrativaFase, StatusDecisao, VersaoSintese
 from .tabelas import tpu_fases
@@ -82,7 +83,7 @@ def markdown(execucao, dados_basicos):
     com_texto = [d for d in documentos if d.situacao in DocumentoAnalisado.COM_TEXTO]
     nomes = tpu_fases()['fases']
     contexto = {
-        'processo': dados_basicos,
+        'processo': dados_basicos, 'perspectiva': perspectiva.rotulo(execucao.perspectiva),
         'ultimo_evento': max((d.evento for d in documentos if d.evento), default='—'),
         'analisados': len(com_texto), 'total': len(documentos),
         'situacao': _situacao(final), 'decisoes': _decisoes(execucao, final),

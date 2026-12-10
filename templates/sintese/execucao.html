@@ -14,7 +14,7 @@
     <div class="flex flex-col gap-4 mb-6 md:flex-row md:items-center justify-between">
         <div>
             <h1 class="font-semibold text-2xl text-important tracking-tight">Síntese · Processo {{ processo.numero_formatado }}</h1>
-            <p class="mt-1 text-subtle">{{ processo.ambiente }} · execução #{{ execucao.pk }} de {{ execucao.criada_em|date:"d/m/Y H:i" }}{% if execucao.escore is not None %} · escore <strong class="text-important">{{ execucao.escore }}</strong>/100{% endif %}</p>
+            <p class="mt-1 text-subtle">{{ processo.ambiente }} · perspectiva: {{ perspectiva }} · execução #{{ execucao.pk }} de {{ execucao.criada_em|date:"d/m/Y H:i" }}{% if execucao.escore is not None %} · escore <strong class="text-important">{{ execucao.escore }}</strong>/100{% endif %}</p>
         </div>
         <div class="flex flex-wrap gap-3">
             {% url 'sistemas:processo' processo.sistema_id processo.ambiente_id processo.numero as url_processo %}
@@ -47,7 +47,7 @@
                     <p class="font-medium text-important mb-1">Há documentos ingeridos depois desta preparação.</p>
                     <p class="mb-2">A estimativa e os alertas abaixo não os consideram. Prepare de novo para incluí-los.</p>
                     <form method="post" action="{% url 'sintese:gerar' processo.ambiente_id processo.numero %}">
-                        {% csrf_token %}
+                        {% csrf_token %}<input type="hidden" name="perspectiva" value="{{ perspectiva_chave }}">
                         {% component "unfold/components/button.html" with submit=1 variant="primary" icon="refresh" %}Preparar de novo{% endcomponent %}
                     </form>
                 </div>
@@ -88,6 +88,13 @@
                         </form>
                         <button type="button" x-on:click="editando = !editando" class="bg-white border border-base-200 cursor-pointer flex font-medium gap-1 items-center px-3 py-2 rounded-default shadow-xs text-important dark:bg-transparent dark:border-base-700"><span class="material-symbols-outlined">edit</span> Editar</button>
                         <button type="button" x-on:click="rejeitando = !rejeitando" class="bg-white border border-base-200 cursor-pointer flex font-medium gap-1 items-center px-3 py-2 rounded-default shadow-xs text-important dark:bg-transparent dark:border-base-700"><span class="material-symbols-outlined">block</span> Rejeitar</button>
+                    </div>
+                {% elif execucao.estado == "confirmada" %}
+                    {# Documento da versão confirmada (sintese/docs/0011). #}
+                    <div class="flex flex-wrap gap-3">
+                        {% url 'sintese:baixar' execucao.pk 'pdf' as url_pdf %}{% url 'sintese:baixar' execucao.pk 'md' as url_md %}
+                        {% component "unfold/components/button.html" with href=url_pdf variant="primary" icon="picture_as_pdf" %}Baixar PDF{% endcomponent %}
+                        {% component "unfold/components/button.html" with href=url_md variant="default" icon="description" %}Baixar Markdown{% endcomponent %}
                     </div>
                 {% endif %}
             </div>

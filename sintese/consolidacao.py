@@ -4,8 +4,9 @@ Para cada fase, em ordem:
 1. perfil `sintese-consolidar`: recebe o índice, o estado ao fim da fase anterior, a vigência das decisões
    e o que o MAP extraiu das peças da fase (mais o resumo das peças anteriores ligadas a elas pelo grafo da
    S5); devolve só o delta (esquemas.DeltaFase), que sintese.estado confere e aplica;
-2. perfil `sintese-narrar`: recebe a mesma fase e o delta aplicado; devolve a narrativa com as citações
-   [doc:<id>], conferidas contra o índice (existem e não são posteriores à fase).
+2. perfil `sintese-narrar`: recebe a mesma fase e o delta aplicado (e a perspectiva escolhida pelo usuário,
+   sintese/docs/0012); devolve a narrativa com as citações [doc:<id>], conferidas contra o índice (existem e
+   não são posteriores à fase).
 
 O texto bruto das peças não vai: só as extrações. Fase sem peça analisada não chama a LLM.
 Devolve o resultado; quem grava e encadeia a próxima fase é execucao.registrar_fase.
@@ -15,7 +16,7 @@ import json
 import logging
 from dataclasses import asdict, dataclass
 
-from . import esquemas, estado, llm
+from . import esquemas, estado, llm, perspectiva
 from .montagem import sem_ids
 from .comum import identificador
 from .esquemas import DeltaFase, NarrativaDaFase
@@ -141,6 +142,8 @@ def _narrar(contexto, bloco, delta, novo):
     mensagens = [f'ÍNDICE DO PROCESSO\n\n{contexto.execucao.indice}', bloco,
                  'MUDANÇAS DO ESTADO NESTA FASE (JSON)\n' + _json(asdict(delta)),
                  'ESTADO AO FIM DA FASE (JSON)\n' + _json(_estado_para_o_modelo(novo))]
+    if instrucao := perspectiva.instrucao(contexto.execucao.perspectiva):  # sintese/docs/0012
+        mensagens.append(instrucao)
 
     def validar(narrativa, _enviadas):
         erros = []

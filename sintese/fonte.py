@@ -236,19 +236,28 @@ def _todos(documentos):
             yield v
 
 
-def _dados_basicos(registro):
+def _partes(registro):
     partes = (Parte.objects.filter(polo__processo=registro, pessoa__isnull=False)
               .select_related('polo', 'pessoa').order_by('polo__pk', 'ordem', 'pk'))
+    return tuple(
+        ParteDoProcesso(nome=pa.pessoa.nome, polo=pa.polo.codigo,
+                        polo_descricao=pa.polo.descricao or POLOS.get(pa.polo.codigo, pa.polo.codigo))
+        for pa in partes if pa.pessoa.nome
+    )
+
+
+def partes(usuario, processo_id):
+    """As partes do processo do usuário (nome e polo), na ordem do processo: as opções de perspectiva."""
+    return _partes(processo_do_usuario(usuario, processo_id))
+
+
+def _dados_basicos(registro):
     return DadosBasicos(
         numero=registro.numero, numero_formatado=formatar_numero_processo(registro.numero),
         classe=registro.classe_descricao or registro.classe_codigo,
         classe_codigo=int(registro.classe_codigo) if str(registro.classe_codigo or '').isdigit() else None,
         orgao_julgador=registro.orgao_julgador_nome, nivel_sigilo=registro.nivel_sigilo,
-        partes=tuple(
-            ParteDoProcesso(nome=pa.pessoa.nome, polo=pa.polo.codigo,
-                            polo_descricao=pa.polo.descricao or POLOS.get(pa.polo.codigo, pa.polo.codigo))
-            for pa in partes if pa.pessoa.nome
-        ),
+        partes=_partes(registro),
     )
 
 

@@ -12,4 +12,5 @@ urlpatterns = [
     path('execucoes/<int:pk>/andamento/', views.andamento, name='andamento'),
     path('execucoes/<int:pk>/aprovar/', views.aprovar, name='aprovar'),
     path('execucoes/<int:pk>/decidir/', views.decidir, name='decidir'),
+    path('execucoes/<int:pk>/documento.<str:formato>', views.baixar, name='baixar'),
 ]

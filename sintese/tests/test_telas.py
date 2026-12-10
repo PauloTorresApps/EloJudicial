@@ -4,7 +4,7 @@ from django.test import RequestFactory
 from django.urls import reverse
 
 from sintese import execucao as fluxo
-from sintese import llm, progresso
+from sintese import fonte, llm, perspectiva, progresso
 from sintese.models import DecisaoGate, Execucao, VersaoSintese
 from sintese.tests.test_consolidacao import TEXTO_DECISAO, BaseConsolidacao, delta, item, narrativa
 from sintese.tests.test_fonte import DECISAO, NUMERO
@@ -12,6 +12,7 @@ from sintese.tests.test_fundacao import sintese
 from sintese.tests.test_vinculos import peca, residuo
 
 Estado = Execucao.Estado
+NEUTRA = {'perspectiva': 'neutra'}
 
 
 @sintese(HABILITADO=True)
@@ -23,20 +24,21 @@ class Telas(BaseConsolidacao):
     def url(self, nome, e):
         return reverse(f'sintese:{nome}', args=[e.pk])
 
-    def gerar_pela_tela(self):
+    def gerar_pela_tela(self, perspectiva='neutra'):
         with self.captureOnCommitCallbacks(execute=True):
-            resposta = self.client.post(reverse('sintese:gerar', args=[self.ambiente.pk, NUMERO]))
-        e = Execucao.objects.get()
+            resposta = self.client.post(reverse('sintese:gerar', args=[self.ambiente.pk, NUMERO]),
+                                        {'perspectiva': perspectiva})
+        e = Execucao.objects.order_by('-pk').first()
         self.assertRedirects(resposta, self.url('execucao', e))
         e.refresh_from_db()
         return e
 
-    def aprovar_e_gerar(self):
+    def aprovar_e_gerar(self, perspectiva='neutra'):
         """Gera pela tela, aprova a estimativa e roda o pipeline com as respostas simuladas."""
         self.com_paginas(DECISAO, TEXTO_DECISAO)
-        self.simular(peca('decisao', resultado='deferido', trecho=TEXTO_DECISAO), residuo('sem_vinculo'),
-                     delta([item(situacao='deferido')]), narrativa())
-        e = self.gerar_pela_tela()
+        self.simulado = self.simular(peca('decisao', resultado='deferido', trecho=TEXTO_DECISAO), residuo('sem_vinculo'),
+                                     delta([item(situacao='deferido')]), narrativa())
+        e = self.gerar_pela_tela(perspectiva)
         with self.captureOnCommitCallbacks(execute=True):
             self.client.post(self.url('aprovar', e))
         e.refresh_from_db()
@@ -57,9 +59,67 @@ class Telas(BaseConsolidacao):
         self.assertContains(pagina, 'Estimativa de custo')
         self.assertContains(pagina, 'Aprovar e gerar')
 
+    # --- perspectiva (sintese/docs/0012) -----------------------------------------------------------
+
+    def parte(self):
+        return fonte.partes(self.ana, self.processo.pk)[0]
+
+    def test_gerar_sempre_pede_a_perspectiva_com_as_partes(self):
+        url = reverse('sintese:gerar', args=[self.ambiente.pk, NUMERO])
+        pagina = self.client.get(url, {'voltar_para': '/processo/'})
+        parte = self.parte()
+        self.assertContains(pagina, 'Sob a perspectiva de qual parte?')
+        self.assertContains(pagina, parte.nome)
+        self.assertContains(pagina, f'value="{perspectiva.chave(perspectiva.de_parte(parte))}"')
+        self.assertContains(pagina, 'value="neutra"')
+        resposta = self.client.post(url, {'voltar_para': '/processo/'})  # sem escolher
+        self.assertRedirects(resposta, f'{url}?voltar_para=%2Fprocesso%2F', fetch_redirect_response=False)
+        self.assertFalse(Execucao.objects.exists())
+
+    def test_voltar_para_outro_site_e_ignorado(self):
+        resposta = self.client.post(reverse('sintese:gerar', args=[self.ambiente.pk, '00000000000000000000']),
+                                    {'voltar_para': 'https://exemplo.com/'})
+        self.assertRedirects(resposta, reverse('sintese:sinteses'), fetch_redirect_response=False)
+
+    def test_perspectiva_da_parte_orienta_a_narrativa_e_aparece_na_sintese(self):
+        parte = self.parte()
+        e = self.aprovar_e_gerar(perspectiva.chave(perspectiva.de_parte(parte)))
+        self.assertEqual(e.perspectiva, perspectiva.de_parte(parte))
+        mensagens = [m['content'] for m in self.simulado.call_args_list[-1].args[0]['messages']]
+        self.assertTrue(any(m.startswith('PERSPECTIVA DA SÍNTESE') and parte.polo_descricao in m for m in mensagens))
+        for chamada in self.simulado.call_args_list[:-1]:  # análise, vínculo e estado continuam neutros
+            self.assertNotIn('PERSPECTIVA DA SÍNTESE', str(chamada.args[0]['messages']))
+        self.assertIn(f'- Perspectiva: {perspectiva.rotulo(e.perspectiva)}', e.versoes.get().markdown)
+        self.assertContains(self.client.get(self.url('execucao', e)), f'perspectiva: {perspectiva.rotulo(e.perspectiva)}')
+
+    def test_visao_neutra_nao_manda_instrucao(self):
+        e = self.aprovar_e_gerar()
+        self.assertEqual(e.perspectiva, {})
+        self.assertNotIn('PERSPECTIVA DA SÍNTESE', str(self.simulado.call_args_list[-1].args[0]['messages']))
+        self.assertIn('- Perspectiva: visão neutra (nenhuma parte)', e.versoes.get().markdown)
+
+    def test_outra_perspectiva_refaz_a_preparada(self):
+        e = self.gerar_pela_tela()
+        nova = self.gerar_pela_tela(perspectiva.chave(perspectiva.de_parte(self.parte())))
+        self.assertNotEqual(nova.pk, e.pk)
+        e.refresh_from_db()
+        self.assertEqual(e.estado, Estado.DESCARTADA)
+        self.assertEqual(e.transicoes.get(para=Estado.DESCARTADA).motivo, 'outra perspectiva escolhida; preparada de novo')
+        self.assertEqual(nova.perspectiva['nome'], self.parte().nome)
+
+    def test_outra_perspectiva_com_a_execucao_em_andamento_avisa(self):
+        e = self.gerar_pela_tela()
+        Execucao.objects.filter(pk=e.pk).update(estado=Estado.MAPEANDO)  # já aprovada: o custo começou
+        resposta = self.client.post(reverse('sintese:gerar', args=[self.ambiente.pk, NUMERO]),
+                                    {'perspectiva': perspectiva.chave(perspectiva.de_parte(self.parte()))}, follow=True)
+        self.assertEqual(Execucao.objects.count(), 1)
+        self.assertContains(resposta, 'Descarte-a para gerar com outra.')
+        e.refresh_from_db()
+        self.assertEqual(e.perspectiva, {})
+
     def test_gerar_de_novo_reaproveita_a_execucao_em_andamento(self):
         e = self.gerar_pela_tela()
-        self.client.post(reverse('sintese:gerar', args=[self.ambiente.pk, NUMERO]))
+        self.client.post(reverse('sintese:gerar', args=[self.ambiente.pk, NUMERO]), NEUTRA)
         self.assertEqual(Execucao.objects.count(), 1)
         self.assertEqual(e.estado, Estado.PREPARADA)
 
@@ -74,7 +134,7 @@ class Telas(BaseConsolidacao):
         self.assertNotContains(pagina, 'Decisões não ingeridas')
 
         with self.captureOnCommitCallbacks(execute=True):
-            resposta = self.client.post(reverse('sintese:gerar', args=[self.ambiente.pk, NUMERO]))
+            resposta = self.client.post(reverse('sintese:gerar', args=[self.ambiente.pk, NUMERO]), NEUTRA)
         nova = Execucao.objects.order_by('-pk').first()
         self.assertRedirects(resposta, self.url('execucao', nova))
         e.refresh_from_db()
@@ -121,6 +181,42 @@ class Telas(BaseConsolidacao):
         d = DecisaoGate.objects.get(execucao=e)
         self.assertEqual((d.usuario, d.versao_resultante.numero, d.escore), (self.ana, 1, e.escore))
         self.assertEqual(fluxo.sintese_confirmada(self.ana, self.processo), e.versoes.get())
+
+    def test_confirmar_disponibiliza_o_documento_em_md_e_pdf(self):
+        e = self.aprovar_e_gerar()
+        self.assertEqual(self.client.get(reverse('sintese:baixar', args=[e.pk, 'pdf'])).status_code, 404)
+        pagina = self.decidir(e, 'confirmar', versao=1)
+        self.assertContains(pagina, 'O documento está disponível em PDF e Markdown.')
+        self.assertContains(pagina, reverse('sintese:baixar', args=[e.pk, 'pdf']))
+
+        md = self.client.get(reverse('sintese:baixar', args=[e.pk, 'md']))
+        self.assertEqual(md['Content-Type'], 'text/markdown; charset=utf-8')
+        self.assertEqual(md['Content-Disposition'], f'attachment; filename="sintese-{NUMERO}-v1.md"')
+        texto = md.content.decode()
+        self.assertIn('[evento 2.1, 0002_001_DECDESPA1]', texto)
+        self.assertNotIn(DECISAO, texto)
+        self.assertIn('## Confirmação', texto)
+        self.assertIn('Versão 1 (gerada)', texto)
+
+        pdf = self.client.get(reverse('sintese:baixar', args=[e.pk, 'pdf']))
+        self.assertEqual(pdf['Content-Type'], 'application/pdf')
+        self.assertTrue(pdf.content.startswith(b'%PDF-'))
+        self.assertEqual(self.client.get(reverse('sintese:baixar', args=[e.pk, 'txt'])).status_code, 404)
+
+    def test_documento_e_da_versao_editada_e_confirmada(self):
+        e = self.aprovar_e_gerar()
+        self.decidir(e, 'editar', versao=1, texto='# Texto revisto\n\n- **item** com “aspas” e travessão — ok')
+        self.decidir(e, 'confirmar', versao=2)
+        md = self.client.get(reverse('sintese:baixar', args=[e.pk, 'md'])).content.decode()
+        self.assertTrue(md.startswith('# Texto revisto'))
+        self.assertIn('Versão 2 (editada pelo usuário)', md)
+        self.assertTrue(self.client.get(reverse('sintese:baixar', args=[e.pk, 'pdf'])).content.startswith(b'%PDF-'))
+
+    def test_documento_de_outro_usuario(self):
+        e = self.aprovar_e_gerar()
+        self.decidir(e, 'confirmar', versao=1)
+        self.client.force_login(self.beto)
+        self.assertEqual(self.client.get(reverse('sintese:baixar', args=[e.pk, 'md'])).status_code, 404)
 
     def test_versao_desatualizada_e_recusada(self):
         e = self.aprovar_e_gerar()
@@ -207,6 +303,7 @@ class Telas(BaseConsolidacao):
         modelo = Template('{% load sintese %}{% botao_sintese ambiente numero %}')
         html = modelo.render(Context({'request': request, 'ambiente': self.ambiente.pk, 'numero': NUMERO}))
         self.assertIn('Gerar síntese', html)
+        self.assertIn(reverse('sintese:gerar', args=[self.ambiente.pk, NUMERO]) + '?voltar_para=%2Fprocesso%2F', html)
         # Primeira visita: a tela é montada antes de a consulta guardar o processo; o botão aparece assim mesmo.
         self.assertIn('Gerar síntese', modelo.render(Context({'request': request, 'ambiente': self.ambiente.pk,
                                                               'numero': '00000000000000000000'})))
@@ -240,11 +337,11 @@ class Telas(BaseConsolidacao):
             self.client.post(self.url('aprovar', e))  # o MAP termina e a vinculação nunca roda
         e.refresh_from_db()
         self.assertEqual(e.estado, Estado.MAPEADA)
-        self.client.post(reverse('sintese:gerar', args=[self.ambiente.pk, NUMERO]))
+        self.client.post(reverse('sintese:gerar', args=[self.ambiente.pk, NUMERO]), NEUTRA)
         self.assertEqual(Execucao.objects.count(), 1)  # ainda dentro do prazo: é a mesma
         depois = timezone.now() + fluxo.SEM_ANDAMENTO + timedelta(minutes=1)
         with mock.patch('django.utils.timezone.now', return_value=depois), self.captureOnCommitCallbacks(execute=True):
-            self.client.post(reverse('sintese:gerar', args=[self.ambiente.pk, NUMERO]))
+            self.client.post(reverse('sintese:gerar', args=[self.ambiente.pk, NUMERO]), NEUTRA)
         e.refresh_from_db()
         self.assertEqual(e.estado, Estado.FALHOU)
         self.assertIn('Interrompida', e.transicoes.get(para=Estado.FALHOU).motivo)

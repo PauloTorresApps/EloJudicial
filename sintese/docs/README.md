@@ -21,6 +21,8 @@ O plano de implementação, com os marcos, as regras (R1–R15) e as decisões d
 | [0008](0008-llm-pelo-openrouter-com-perfis-por-etapa.md) | LLM só pelo `openrouter`, um perfil por etapa, esquema de saída fora do prompt | Aceita | 2026-12-04 |
 | [0009](0009-acompanhamento-visual-das-etapas.md) | Acompanhamento visual das etapas, peça por peça (em processamento marcado no cache) | Aceita | 2026-12-08 |
 | [0010](0010-preparada-refeita-apos-nova-ingestao.md) | Execução preparada é refeita quando documentos são ingeridos depois da preparação | Aceita | 2026-12-09 |
+| [0011](0011-documento-da-sintese-confirmada.md) | Documento da síntese confirmada em Markdown e PDF, gerado na hora pelo fpdf2 | Aceita | 2026-12-10 |
+| [0012](0012-perspectiva-escolhida-pelo-usuario.md) | Perspectiva da síntese escolhida pelo usuário entre as partes do processo | Aceita | 2026-12-10 |
 
 ## Decisões em aberto
 

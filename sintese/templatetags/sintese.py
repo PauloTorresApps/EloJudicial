@@ -6,6 +6,8 @@ mostra nada. O botão aparece mesmo sem o processo guardado: na tela do processo
 """
 
 from django import template
+from django.urls import reverse
+from django.utils.http import urlencode
 
 from sintese import fonte
 from sintese.execucao import habilitado
@@ -23,6 +25,7 @@ def botao_sintese(context, ambiente_pk, numero):
         processo_id = fonte.processo_por_numero(request.user, ambiente_pk, numero)
     except fonte.NaoEncontrado:
         processo_id = None
-    return {'mostrar': True, 'ambiente_pk': ambiente_pk, 'numero': numero, 'voltar_para': request.path,
+    url_gerar = f"{reverse('sintese:gerar', args=[ambiente_pk, numero])}?{urlencode({'voltar_para': request.path})}"
+    return {'mostrar': True, 'url_gerar': url_gerar,
             'sintese': Sintese.objects.filter(usuario=request.user, processo_id=processo_id).first() if processo_id else None,
             'csrf_token': context.get('csrf_token')}
