@@ -76,8 +76,16 @@ def eventos_referidos(complementos):
 
 
 def vigencia():
-    """A regra da vigência das decisões pelos recursos (sintese/dados/vigencia.toml)."""
+    """A regra da vigência das decisões e da situação do processo (sintese/dados/vigencia.toml)."""
     return _ler('vigencia')
+
+
+@functools.cache
+def efeitos_dos_movimentos():
+    """{'decisao': {código TPU: efeito}, 'processo': {código TPU: situação}}, pelo código exato."""
+    tabela = vigencia()
+    return {secao: {item['codigo']: efeito for efeito, itens in tabela[secao].items() for item in itens}
+            for secao in ('decisao', 'processo')}
 
 
 # --- TPU e fases (S6) -----------------------------------------------------------------------------

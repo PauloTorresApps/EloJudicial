@@ -7,14 +7,15 @@ quem confere e aplica é este módulo. O estado ao fim de uma fase:
      "itens": {chave: {categoria, descricao, situacao, envolvido, polos, prazo_dias, documentos, desde_fase,
                        historico: [{fase, situacao, documentos, observacao}]}},
      "efeitos": [{decisao, efeito, documentos, observacao, fase}],
-     "decisoes": {id_documento: vigência}}
+     "decisoes": {id_documento: vigência},
+     "processo": {situacao, evento, transito}}
 
 `polos` e `efeitos` vêm da versão 2 (planos/olhadinha.md, E2); um estado sem `versao` é da versão 1. Os efeitos
-(revogação, anulação…) são os que a LLM leu nas peças, conferidos aqui; a vigência que os combina com os
-movimentos do tribunal e os recursos é a da etapa E3.
+(revogação, anulação…) são os que a LLM leu nas peças, conferidos aqui. `processo` (a situação do processo pelos
+movimentos do tribunal) vem da E3; estados anteriores não o têm.
 
-As decisões não são itens: a vigência vem de sintese.vigencia (pelos vínculos) e prevalece sobre a leitura
-da LLM. Os itens foram escolhidos pelo responsável em 2026-12-07 (esquemas.Categoria).
+As decisões não são itens: a vigência vem de sintese.vigencia, que combina os movimentos do tribunal, os
+efeitos conferidos e os recursos, nesta ordem de confiança (sintese/docs/0021). Os itens foram escolhidos pelo responsável em 2026-12-07 (esquemas.Categoria).
 """
 
 import copy
@@ -24,7 +25,7 @@ from .comum import identificador
 from .esquemas import POLOS_FIXOS, SITUACOES_POR_CATEGORIA, VERSAO_CONSOLIDACAO
 from .fases import fase_do_evento
 from .tabelas import verificacao, vigencia
-from .vigencia import calcular
+from . import vigencia as vigencia_das_decisoes
 
 CITACAO = re.compile(r'\[doc:([^\]\s]+)\]')
 _CHAVE = re.compile(r'^[a-z0-9][a-z0-9-]{0,79}$')
@@ -39,9 +40,11 @@ def documentos_da_fase(pecas, fases, fase):
     return [d for d in pecas.documentos if fase_do_evento(fases, d.evento) == fase]
 
 
-def decisoes(pecas, vinculos, ate):
-    """{id_documento: vigência} dos atos decisórios até a posição `ate` (o fim da fase)."""
-    return {d.id_documento: situacao for d, (situacao, _, _) in calcular(pecas, vinculos, ate).items()}
+def com_vigencia(dados, pecas, vinculos, ate, ate_evento):
+    """O estado com a vigência das decisões e a situação do processo ao fim da fase (`ate`: a posição do último
+    documento até ela; `ate_evento`: o último evento dela), pelos efeitos já registrados em `dados`."""
+    resultado = vigencia_das_decisoes.calcular(pecas, vinculos, dados.get('efeitos', []), ate, ate_evento)
+    return {**dados, 'decisoes': resultado.situacoes(), 'processo': resultado.processo}
 
 
 def problemas(delta, anterior, da_fase, ate_a_fase, polos=frozenset(), tipos=None, ordem=None):

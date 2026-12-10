@@ -34,6 +34,7 @@ O fluxo completo da síntese (da solicitação à revisão do dono), em diagrama
 | [0018](0018-documentos-da-ultima-ingestao.md) | A última ingestão terminada define os documentos da síntese | Aceita | 2026-12-10 |
 | [0019](0019-referencia-a-anexo-do-mesmo-evento.md) | A análise aceita referência a anexo do mesmo evento | Aceita | 2026-12-10 |
 | [0020](0020-citacao-literal-por-letras-e-numeros.md) | A citação literal é conferida pelas letras e números | Aceita | 2026-12-10 |
+| [0021](0021-vigencia-ampliada-e-situacao-do-processo.md) | Vigência ampliada das decisões (movimentos, leitura das peças, recursos) e situação do processo | Aceita | 2026-12-10 |
 
 ## Decisões em aberto
 

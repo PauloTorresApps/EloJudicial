@@ -8,8 +8,8 @@ from ingestao.models import PaginaExtraida
 from judicial.models import ProcessoVinculado
 from sintese import verificacao
 from sintese.models import NarrativaFase
-from sintese.tests.test_consolidacao import (AUDIENCIA_INSTRUCAO, TEXTO_DECISAO, BaseConsolidacao, delta, item,
-                                             mudanca, narrativa)
+from sintese.tests.test_consolidacao import (AUDIENCIA_INSTRUCAO, TEXTO_DECISAO, BaseConsolidacao, delta, efeito,
+                                             item, mudanca, narrativa)
 from sintese.tests.test_fonte import DECISAO, INICIAL
 from sintese.tests.test_vinculos import TEXTO_PETICAO, peca, residuo
 
@@ -17,14 +17,14 @@ from sintese.tests.test_vinculos import TEXTO_PETICAO, peca, residuo
 class Escore(SimpleTestCase):
     def test_pesos_por_nivel(self):
         alertas = [SimpleNamespace(nivel=n, regra='x') for n in ('erro', 'aviso', 'aviso', 'info')]
-        self.assertEqual(verificacao.escore(alertas), (70, 2))
+        self.assertEqual(verificacao.escore(alertas), (70, 3))
         self.assertEqual(verificacao.escore([SimpleNamespace(nivel='erro', regra='x')] * 9)[0], 0)
 
     def test_decisao_nao_ingerida_nao_pesa(self):
         """Mede a entrada, não a síntese: na execução 206, 15 despachos não ingeridos zeravam o escore."""
         alertas = [SimpleNamespace(nivel='aviso', regra='decisao_nao_ingerida')] * 15
         alertas.append(SimpleNamespace(nivel='aviso', regra='ordem_narrativa'))
-        self.assertEqual(verificacao.escore(alertas), (95, 2))
+        self.assertEqual(verificacao.escore(alertas), (95, 3))
 
 
 class Regras(BaseConsolidacao):
@@ -33,7 +33,7 @@ class Regras(BaseConsolidacao):
 
     def test_sintese_limpa_tem_escore_cheio(self):
         e, _ = self.uma_fase(delta([item(situacao='deferido')]), narrativa())
-        self.assertEqual((e.escore, e.versao_escore, self.regras(e)), (100, 2, []))
+        self.assertEqual((e.escore, e.versao_escore, self.regras(e)), (100, 3, []))
 
     def test_contradicao_com_o_resultado_da_decisao(self):
         self.com_paginas(DECISAO, TEXTO_DECISAO)
@@ -93,10 +93,36 @@ class Regras(BaseConsolidacao):
         self.assertIn('1 página(s) sem texto', e.alertas.get(regra='insumo_baixa_qualidade').mensagem)
 
     def test_vigencia_do_estado_diferente_da_calculada(self):
-        with mock.patch('sintese.estado.decisoes', return_value={DECISAO: 'reformada'}):
+        with mock.patch('sintese.vigencia.Resultado.situacoes', return_value={DECISAO: 'reformada'}):
             e, _ = self.uma_fase(delta([item(situacao='deferido')]), narrativa())
         self.assertEqual(e.alertas.get(regra='vigencia_incorreta').nivel, 'erro')
         self.assertEqual(e.escore, 80)
+
+    def test_vigencia_conflitante(self):
+        """O tribunal anula (movimento 11373, Refer. ao Evento 2); a leitura das peças diz "revogada"."""
+        self.com_paginas(DECISAO, TEXTO_DECISAO)
+        self.evento(3, 'SENTENÇA', complementos=['Refer. ao Evento 2'], codigo_tpu=11373, texto='Anulo a decisão.')
+        e, _ = self.gerar(peca('decisao', resultado='deferido', trecho=TEXTO_DECISAO),
+                          peca('sentenca', trecho='Anulo a decisão.'), residuo('sem_vinculo'),
+                          delta([item(situacao='deferido')]), narrativa(),  # fase 1; a sentença abre a fase 2
+                          delta(efeitos=[efeito(tipo='revogada')]), narrativa('O juízo anulou [doc:d3].'))
+        self.assertEqual(e.estado, 'consolidada')
+        alerta = e.alertas.get(regra='vigencia_conflitante')
+        self.assertEqual((alerta.nivel, sorted(alerta.documentos)), ('aviso', sorted([DECISAO, 'd3'])))
+        self.assertIn('Valeu movimento do tribunal: anulada; descartado: leitura das peças: revogada', alerta.mensagem)
+        self.assertEqual(e.status_decisoes.get(documento__id_documento=DECISAO).situacao, 'anulada')
+        self.assertFalse(e.alertas.filter(regra__in=('vigencia_incorreta', 'efeito_sem_amparo')).exists())
+
+    def test_efeito_sem_amparo(self):
+        """Rede de segurança: um efeito que passasse pela conferência do delta citando peça que não é decisão."""
+        with mock.patch('sintese.estado.problemas', return_value=[]):
+            e, _ = self.uma_fase(delta([item(situacao='deferido')],
+                                       efeitos=[efeito(decisao=INICIAL, tipo='revogada', documentos=(DECISAO,))]),
+                                 narrativa())
+        alerta = e.alertas.get(regra='efeito_sem_amparo')
+        self.assertEqual(alerta.nivel, 'erro')
+        self.assertIn('não é decisão, sentença nem acórdão', alerta.mensagem)
+        self.assertFalse(e.alertas.filter(regra='vigencia_conflitante').exists())
 
     def test_citacao_inexistente(self):
         e, _ = self.uma_fase(delta([item(situacao='deferido')]), narrativa())

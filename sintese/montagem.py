@@ -11,7 +11,7 @@ from django.template.loader import render_to_string
 from . import perspectiva
 from .estado import CITACAO
 from .models import DocumentoAnalisado, EstadoFase, NarrativaFase, StatusDecisao, VersaoSintese
-from .tabelas import tpu_fases
+from .tabelas import tpu_fases, vigencia
 
 GRUPOS = [('pedido', 'Pedidos'), ('determinacao', 'Determinações'), ('medida', 'Medidas'),
           ('obrigacao', 'Obrigações e condenações'), ('questao', 'Questões em aberto')]
@@ -36,12 +36,41 @@ def _situacao(estado_final):
 
 
 def _decisoes(execucao, estado_final):
+    """A vigência de cada decisão: a gravada no fim da consolidação (StatusDecisao, com a peça e o evento que a
+    mudaram) ou, sem ela, a do estado final."""
     por_id = {d.id_documento: d for d in execucao.documentos.all()}
     rotulos = dict(StatusDecisao.Situacao.choices)
-    return [{'numero': por_id[i].numero_exibido, 'descricao': (por_id[i].descricao or 'decisão').lower(),
-             'situacao': rotulos.get(s, s).lower(), 'id': i}
-            for i, s in sorted(estado_final.get('decisoes', {}).items(), key=lambda par: por_id[par[0]].chave_ordem)
-            if i in por_id]
+    gravadas = {s.documento.id_documento: s for s in
+                StatusDecisao.objects.filter(execucao=execucao).select_related('documento', 'alterada_por')}
+    linhas = []
+    for i, situacao in sorted(estado_final.get('decisoes', {}).items(), key=lambda par: por_id[par[0]].chave_ordem
+                              if par[0] in por_id else 0):
+        if i not in por_id:
+            continue
+        status = gravadas.get(i)
+        situacao = status.situacao if status else situacao
+        por = ''
+        if status and status.alterada_por_id and situacao != StatusDecisao.Situacao.RECURSO_PENDENTE:
+            por = f' por [doc:{status.alterada_por.id_documento}]'
+        elif status and status.evento:
+            por = f' pelo evento {status.evento}'
+        linhas.append({'numero': por_id[i].numero_exibido, 'descricao': (por_id[i].descricao or 'decisão').lower(),
+                       'situacao': rotulos.get(situacao, situacao).lower(), 'id': i, 'por': por})
+    return linhas
+
+
+def _processo(estado_final):
+    """A situação do processo pelos movimentos do tribunal ('' em estado anterior à E3)."""
+    processo = estado_final.get('processo')
+    if not processo:
+        return ''
+    nomes = vigencia()['situacoes_do_processo']
+    texto = nomes.get(processo['situacao'], processo['situacao'])
+    if processo['evento'] and processo['situacao'] != 'em_andamento':
+        texto += f' (evento {processo["evento"]})'
+    if processo.get('transito') and processo['situacao'] != 'transitado_em_julgado':
+        texto += f'; transitado em julgado no evento {processo["transito"]}'
+    return texto
 
 
 def nome_do_arquivo(documento):
@@ -86,7 +115,7 @@ def markdown(execucao, dados_basicos):
         'processo': dados_basicos, 'perspectiva': perspectiva.rotulo(execucao.perspectiva),
         'ultimo_evento': max((d.evento for d in documentos if d.evento), default='—'),
         'analisados': len(com_texto), 'total': len(documentos),
-        'situacao': _situacao(final), 'decisoes': _decisoes(execucao, final),
+        'situacao': _situacao(final), 'decisoes': _decisoes(execucao, final), 'situacao_processo': _processo(final),
         'fases': [{'ordem': f.ordem, 'narrativa': narrativas.get(f.pk, ''),
                    'nome': nomes.get(f.tipo, f.tipo) + (f' ({f.ciclo}º ciclo)' if f.ciclo > 1 else '')
                    + (f', eventos {f.evento_inicial} a {f.evento_final}' if f.evento_inicial else '')} for f in fases],

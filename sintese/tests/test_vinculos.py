@@ -6,7 +6,7 @@ from django.test import SimpleTestCase
 
 from judicial.models import DocumentoProcesso, Movimento
 from sintese import execucao as fluxo
-from sintese import tasks
+from sintese import tasks, vigencia
 from sintese.models import Alerta, Execucao, MovimentoAnalisado, ResiduoVinculo, StatusDecisao, Vinculo
 from sintese.tabelas import eventos_referidos
 from sintese.tests.test_fonte import DECISAO, INICIAL
@@ -77,6 +77,8 @@ class BaseVinculo(BaseMap):
                 for v in Vinculo.objects.filter(execucao=e).select_related('origem', 'destino')]
 
     def status(self, e):
+        """A vigência gravada (no fluxo, no fim da consolidação; aqui, logo depois da vinculação)."""
+        vigencia.aplicar(e)
         return {s.documento.id_documento: s.situacao for s in StatusDecisao.objects.filter(execucao=e)}
 
 
@@ -252,7 +254,8 @@ class Vigencia(BaseVinculo):
         e = self.recurso_e_julgamento('provido')
         self.assertEqual(self.status(e), {DECISAO: Situacao.REFORMADA, 'd4': Situacao.VIGENTE})
         s = StatusDecisao.objects.get(execucao=e, documento__id_documento=DECISAO)
-        self.assertEqual((s.recurso.id_documento, s.alterada_por.id_documento), ('d3', 'd4'))
+        self.assertEqual((s.recurso.id_documento, s.alterada_por.id_documento, s.origem, s.evento),
+                         ('d3', 'd4', 'recurso', 4))
 
     def test_parcialmente_provido(self):
         e = self.recurso_e_julgamento('parcialmente_provido')
@@ -264,6 +267,7 @@ class Vigencia(BaseVinculo):
 
     def test_recurso_sem_julgamento_fica_pendente(self):
         e = self.recurso_e_julgamento(None)
+        vigencia.aplicar(e)
         s = StatusDecisao.objects.get(execucao=e, documento__id_documento=DECISAO)
         self.assertEqual((s.situacao, s.recurso.id_documento, s.alterada_por), (Situacao.RECURSO_PENDENTE, 'd3', None))
 

@@ -3,7 +3,7 @@ from django.test import SimpleTestCase
 
 from sintese import estado
 from sintese.esquemas import VERSAO_CONSOLIDACAO, DeltaFase, Efeito, ItemNovo, Mudanca
-from sintese.models import EstadoFase, Execucao, NarrativaFase, VersaoSintese
+from sintese.models import EstadoFase, Execucao, NarrativaFase, StatusDecisao, VersaoSintese
 from sintese.tests.test_fonte import DECISAO, INICIAL
 from sintese.tests.test_llm import resposta
 from sintese.tests.test_vinculos import BaseVinculo, peca, residuo
@@ -247,3 +247,25 @@ class Efeitos(BaseConsolidacao):
         self.assertEqual(fase2.estado['efeitos'], [{'decisao': DECISAO, 'efeito': 'reconsiderada', 'documentos': ['d3'],
                                                      'observacao': None, 'fase': 2}])
         self.assertEqual(fase2.delta['efeitos'][0]['efeito'], 'reconsiderada')
+
+    def test_efeito_muda_a_vigencia(self):
+        """E3: o efeito conferido muda a vigência no estado da fase, na gravada e na síntese."""
+        self.com_paginas(DECISAO, TEXTO_DECISAO)
+        self.evento(3, 'TERMO DE AUDIÊNCIA', codigo_tpu=AUDIENCIA_INSTRUCAO, texto=TEXTO_AUDIENCIA)
+        e, _ = self.gerar(
+            peca('decisao', resultado='deferido', trecho=TEXTO_DECISAO),
+            peca('termo_ou_ata', trecho=TEXTO_AUDIENCIA),
+            residuo('sem_vinculo'), residuo('sem_vinculo'),
+            delta([item()]), narrativa(),
+            delta(efeitos=[efeito()]), narrativa('Reconsiderada a decisão [doc:d3].'))
+        estados = {f.fase.ordem: f.estado for f in EstadoFase.objects.filter(execucao=e).select_related('fase')}
+        self.assertEqual((estados[1]['decisoes'][DECISAO], estados[2]['decisoes'][DECISAO]), ('vigente', 'reconsiderada'))
+        self.assertEqual(estados[2]['processo'], {'situacao': 'em_andamento', 'evento': None, 'transito': None})
+        s = StatusDecisao.objects.get(execucao=e, documento__id_documento=DECISAO)
+        self.assertEqual((s.situacao, s.origem, s.evento, s.alterada_por.id_documento),
+                         ('reconsiderada', 'consolidacao', 3, 'd3'))
+        texto = e.versoes.get().markdown
+        self.assertIn('**reconsiderada** por [evento 3.1, 0003_001_DOC1]', texto)
+        self.assertIn('Situação do processo, pelos movimentos do tribunal: **em andamento**', texto)
+        self.assertFalse(e.alertas.filter(regra__in=('vigencia_incorreta', 'vigencia_conflitante',
+                                                     'efeito_sem_amparo')).exists())

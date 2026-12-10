@@ -1,16 +1,28 @@
-# Vigência das decisões pelos recursos (planos/sintese.md, S5).
+# Vigência das decisões e situação do processo (planos/sintese.md, S5; planos/olhadinha.md, E3).
 #
-# Escolhida pelo responsável em 2026-12-07: só pelo recurso. Revogação, reconsideração e embargos que
-# substituem a decisão ficam para a consolidação (S7). A varredura vai do documento mais antigo ao mais
-# recente, pelos vínculos já gravados (sintese/dados/regras_vinculo.toml):
-#   recurso R --recorre--> decisão D   : D fica com recurso pendente
-#   julgamento J --aprecia--> R        : D fica como diz o resultado de J
+# Três fontes, nesta ordem de confiança (sintese/docs/0021):
+#   1. movimentos do tribunal, pelo código TPU exato (tabelas [decisao] e [processo] abaixo);
+#   2. efeitos que a consolidação leu nas peças (esquemas.Efeito), conferidos pelo código;
+#   3. recursos: a varredura ordenada pelos vínculos já gravados (sintese/dados/regras_vinculo.toml):
+#        recurso R --recorre--> decisão D   : D fica com recurso pendente
+#        julgamento J --aprecia--> R        : D fica como diz o resultado de J
+# Quando duas fontes dizem coisas diferentes sobre a mesma decisão no mesmo evento, vale a mais confiável e a
+# verificação grava o alerta vigencia_conflitante.
 # O tipo de cada documento é o tipo_de_ato da extração (esquemas.TipoDeAto) ou, sem extração, a natureza
 # pela tabela de tipos decisórios.
 provisorio = false
 
 # Atos que têm vigência.
 decisorios = ["decisao", "sentenca", "acordao"]
+
+# Situações que dizem a mesma coisa por caminhos diferentes: fontes que discordam só dentro de um grupo não
+# geram vigencia_conflitante. O primeiro grupo é o do recurso provido: a fonte "recurso" só sabe "reformada",
+# e o tribunal ou a leitura das peças dizem como (embargos acolhidos, liminar cassada em agravo, sentença
+# anulada na apelação).
+equivalentes = [
+  ["reformada", "parcialmente_reformada", "modificada_por_embargos", "substituida", "cassada", "anulada"],
+  ["revogada", "reconsiderada"],
+]
 
 [recurso]
 tipos = ["recurso"]
@@ -28,3 +40,240 @@ provido = "reformada"
 parcialmente_provido = "parcialmente_reformada"
 nao_provido = "mantida"
 nao_conhecido = "mantida"
+
+# Efeito → situação da decisão (StatusDecisao.Situacao). "restabelecida" devolve a decisão a vigente.
+[efeitos]
+revogada = "revogada"
+reconsiderada = "reconsiderada"
+anulada = "anulada"
+cassada = "cassada"
+suspensa = "suspensa"
+modificada_por_embargos = "modificada_por_embargos"
+substituida = "substituida"
+restabelecida = "vigente"
+
+# Situação do processo: o último movimento da tabela [processo] vale; o trânsito em julgado fica registrado
+# mesmo depois do arquivamento.
+[situacoes_do_processo]
+em_andamento = "em andamento"
+suspenso = "suspenso"
+extinto = "extinto"
+transitado_em_julgado = "transitado em julgado"
+arquivado = "arquivado"
+
+# --- Movimentos do tribunal: código TPU EXATO → efeito -------------------------------------------------
+# Escolha do responsável (2026-12-10, planos/olhadinha.md §10 C-c): o tipo do movimento sai só do código,
+# sem herança pela árvore da TPU e sem olhar o nome. Código fora destas listas não muda nada. Os nomes são
+# os da TPU (sintese/dados/tpu/movimentos.tsv, "pai > código") e o teste confere que batem.
+#
+# [decisao]: o efeito vale para a decisão do evento citado no "Refer. ao Evento" do movimento; se o evento
+# citado não tem decisão, para as decisões que a peça dele recorre ou impugna (recurso recebido com efeito
+# suspensivo, embargos acolhidos). Sem referência, não vale para decisão nenhuma.
+# "nenhum": o tribunal diz que nada mudou; efeito da consolidação no mesmo evento e na mesma decisão é
+# descartado (com vigencia_conflitante).
+#
+# [processo]: muda a situação do processo, com ou sem referência.
+[decisao]
+revogada = [
+  { codigo = 945, nome = "Revogação > Decisão anterior" },
+  { codigo = 128, nome = "Revogação > Prisão" },
+  { codigo = 347, nome = "Revogação > Tutela Provisória" },
+  { codigo = 348, nome = "Revogação > Liminar" },
+  { codigo = 349, nome = "Revogação > Gratuidade de Justiça" },
+  { codigo = 1004, nome = "Revogação > Livramento Condicional" },
+  { codigo = 1016, nome = "Revogação > Suspensão Condicional da Pena" },
+  { codigo = 11426, nome = "Revogação > Medida protetiva" },
+  { codigo = 12145, nome = "Revogação > Detração/Remição" },
+  { codigo = 12479, nome = "Revogação > Medida Protetiva da Lei Maria da Penha Determinada por Autoridade Policial" },
+  { codigo = 12734, nome = "Revogação > Revogação do Acordo de Não Persecução Penal" },
+  { codigo = 12737, nome = "Revogação > Revogação da Suspensão Condicional do Processo" },
+  { codigo = 11002, nome = "Revogação > Revogação da Suspensão do Processo" },
+  { codigo = 14683, nome = "Revogação > Medida Cautelar Diversa da Prisão" },
+  { codigo = 15025, nome = "Revogação > Revogação da Transação Penal" },
+  { codigo = 15082, nome = "Decisão > Revogação de Internação de Adolescente" },
+  { codigo = 15489, nome = "Revogação > Medida Protetiva da Lei Maria da Penha" },
+  { codigo = 15494, nome = "Revogação > Medida Protetiva da Lei Henry Borel" },
+  { codigo = 15499, nome = "Revogação > Medida de Proteção do Estatuto do Idoso" },
+  { codigo = 15504, nome = "Revogação > Medida de Proteção do Estatuto da Criança e do Adolescente" },
+  { codigo = 15509, nome = "Revogação > Medida de Proteção da Lei 13.431/2017" },
+  { codigo = 15542, nome = "Revogação > Menagem" },
+  { codigo = 15581, nome = "Revogação > Reabilitação Criminal" },
+  { codigo = 15208, nome = "Revogação > Aproximação de Pretendente à Adoção" },
+  { codigo = 15210, nome = "Revogação > Busca Ativa para Adoção" },
+]
+reconsiderada = [
+  { codigo = 190, nome = "Decisão > Reforma de decisão anterior" },
+]
+modificada_por_embargos = [
+  { codigo = 198, nome = "Com Resolução do Mérito > Acolhimento de Embargos de Declaração" },
+  { codigo = 871, nome = "Com Resolução do Mérito > Acolhimento em parte de Embargos de Declaração" },
+  { codigo = 15162, nome = "Decisão > Acolhimento de Embargos de Declaração" },
+  { codigo = 15163, nome = "Decisão > Acolhimento em Parte de Embargos de Declaração" },
+]
+anulada = [
+  { codigo = 11373, nome = "Sem Resolução de Mérito > Anulação de sentença/acórdão" },
+]
+suspensa = [
+  { codigo = 151, nome = "Decisão > Concessão de efeito suspensivo" },
+  { codigo = 394, nome = "Recurso > Com efeito suspensivo" },
+]
+restabelecida = [
+  { codigo = 944, nome = "Homologação > Desistência de Recurso" },
+]
+nenhum = [
+  { codigo = 200, nome = "Com Resolução do Mérito > Não-Acolhimento de Embargos de Declaração" },
+  { codigo = 15164, nome = "Decisão > Não Acolhimento de Embargos de Declaração" },
+  { codigo = 15408, nome = "Sem Resolução de Mérito > Não Conhecimento de Embargos de Declaração" },
+  { codigo = 15409, nome = "Decisão > Não Conhecimento de Embargos de Declaração" },
+  { codigo = 1059, nome = "Recurso > Sem efeito suspensivo" },
+]
+
+[processo]
+suspenso = [
+  { codigo = 25, nome = "Decisão > Suspensão ou Sobrestamento" },
+  { codigo = 11025, nome = "Despacho > Suspensão ou Sobrestamento" },
+  { codigo = 263, nome = "Suspensão ou Sobrestamento > Réu revel citado por edital" },
+  { codigo = 264, nome = "Suspensão ou Sobrestamento > Suspensão Condicional do Processo" },
+  { codigo = 265, nome = "Suspensão ou Sobrestamento > Recurso Extraordinário com repercussão geral" },
+  { codigo = 268, nome = "Suspensão ou Sobrestamento > Morte ou perda da capacidade" },
+  { codigo = 270, nome = "Suspensão ou Sobrestamento > Convenção das Partes" },
+  { codigo = 271, nome = "Suspensão ou Sobrestamento > Exceção de Incompetência, suspeição ou Impedimento" },
+  { codigo = 272, nome = "Suspensão ou Sobrestamento > A depender do julgamento de outra causa, de outro juízo ou declaração incidente" },
+  { codigo = 275, nome = "Suspensão ou Sobrestamento > Força maior" },
+  { codigo = 276, nome = "Suspensão ou Sobrestamento > Execução frustrada" },
+  { codigo = 277, nome = "Suspensão ou Sobrestamento > Convenção das Partes para Satisfação Voluntária da Obrigação em Execução ou Cumprimento de Sentença" },
+  { codigo = 278, nome = "Suspensão ou Sobrestamento > Recebimento de Embargos à Execução" },
+  { codigo = 279, nome = "Suspensão ou Sobrestamento > Incidente de Insanidade Mental" },
+  { codigo = 898, nome = "Suspensão ou Sobrestamento > Por decisão judicial" },
+  { codigo = 947, nome = "Suspensão ou Sobrestamento > Por pendência de AIREsp" },
+  { codigo = 960, nome = "Suspensão ou Sobrestamento > Conflito de Competência" },
+  { codigo = 971, nome = "Suspensão ou Sobrestamento > Exceção da Verdade" },
+  { codigo = 11975, nome = "Suspensão ou Sobrestamento > Recurso Especial repetitivo" },
+  { codigo = 12098, nome = "Suspensão ou Sobrestamento > Incidente de Resolução de Demandas Repetitivas" },
+  { codigo = 12099, nome = "Suspensão ou Sobrestamento > Por decisão do Presidente do STJ - SIRDR" },
+  { codigo = 12100, nome = "Suspensão ou Sobrestamento > Por decisão do Presidente do STF - SIRDR" },
+  { codigo = 12259, nome = "Suspensão ou Sobrestamento > Prescrição intercorrente (art. 921, § 4º, CPC)" },
+  { codigo = 14968, nome = "Suspensão ou Sobrestamento > Por Incidente de Assunção de Competência - IAC" },
+  { codigo = 14969, nome = "Suspensão ou Sobrestamento > Por Grupo de Representativos" },
+  { codigo = 14970, nome = "Suspensão ou Sobrestamento > Por Controvérsia" },
+  { codigo = 14971, nome = "Suspensão ou Sobrestamento > Por Ação de Controle Concentrado de Constitucionalidade" },
+  { codigo = 14972, nome = "Suspensão ou Sobrestamento > Por Decisão do Presidente do TST - SIRDR" },
+  { codigo = 14973, nome = "Suspensão ou Sobrestamento > Por Recurso de Revista Repetitivo" },
+  { codigo = 15067, nome = "Suspensão ou Sobrestamento > REsp Sobrestado por Possível Prejudicialidade de RE" },
+  { codigo = 15204, nome = "Suspensão ou Sobrestamento > Não Localização do Adolescente" },
+  { codigo = 15247, nome = "Suspensão ou Sobrestamento > Por Expedição de Precatório" },
+  { codigo = 15248, nome = "Suspensão ou Sobrestamento > Por Expedição de RPV" },
+  { codigo = 15413, nome = "Suspensão ou Sobrestamento > Ação Coletiva" },
+  { codigo = 15415, nome = "Suspensão ou Sobrestamento > Incidente de Resolução de Demandas Repetitivas do TST" },
+  { codigo = 15425, nome = "Suspensão ou Sobrestamento > Aguardando Apresentação ou Captura de Desertor" },
+  { codigo = 15780, nome = "Suspensão ou Sobrestamento > Por Recurso Especial com Relevância da Questão Federal Reconhecida" },
+  { codigo = 11012, nome = "Suspensão ou Sobrestamento > Conflito de Competência" },
+  { codigo = 11013, nome = "Suspensão ou Sobrestamento > Convenção das Partes" },
+  { codigo = 11014, nome = "Suspensão ou Sobrestamento > Convenção das Partes para Cumprimento Voluntário da obrigação" },
+  { codigo = 11015, nome = "Suspensão ou Sobrestamento > Exceção de Incompetência, suspeição ou Impedimento" },
+  { codigo = 11016, nome = "Suspensão ou Sobrestamento > Exceção da Verdade" },
+  { codigo = 11017, nome = "Suspensão ou Sobrestamento > Incidente de Insanidade Mental" },
+  { codigo = 11018, nome = "Suspensão ou Sobrestamento > Recebimento de Embargos à Execução" },
+  { codigo = 15009, nome = "Suspensão ou Sobrestamento > Por Impedimento ou Suspeição" },
+  { codigo = 15238, nome = "Suspensão ou Sobrestamento > Homologação de Acordo ou Transação" },
+  { codigo = 1015, nome = "Determinação > Suspensão do Processo" },
+  { codigo = 12065, nome = "Escrivão/Diretor de Secretaria/Secretário Jurídico > Cumprimento de Suspensão ou Sobrestamento" },
+  { codigo = 12184, nome = "Sem Resolução de Mérito > Suspensão Condicional do Processo" },
+  { codigo = 12274, nome = "Deliberado em Sessão > Sobrestado" },
+  { codigo = 15422, nome = "Deliberado em Sessão > Suspensão para Submissão de Proposta de Afetação" },
+  { codigo = 11395, nome = "Concessão > Remissão ao Adolescente como Forma de Suspensão do Processo" },
+]
+em_andamento = [
+  { codigo = 12066, nome = "Escrivão/Diretor de Secretaria/Secretário Jurídico > Cumprimento de Levantamento da Suspensão" },
+  { codigo = 12067, nome = "Decisão > Levantamento da Suspensão ou Dessobrestamento" },
+  { codigo = 12068, nome = "Despacho > Levantamento da Suspensão ou Dessobrestamento" },
+  { codigo = 14974, nome = "Escrivão/Diretor de Secretaria/Secretário Jurídico > Levantamento da Causa Suspensiva ou de Sobrestamento" },
+  { codigo = 14975, nome = "Levantamento da Causa Suspensiva ou de Sobrestamento > Suspensão/Sobrestamento por Recurso Extraordinário com Repercussão Geral" },
+  { codigo = 14976, nome = "Levantamento da Causa Suspensiva ou de Sobrestamento > Suspensão/Sobrestamento por Recurso Especial Repetitivo" },
+  { codigo = 14977, nome = "Levantamento da Causa Suspensiva ou de Sobrestamento > Suspensão/Sobrestamento Determinada por Decisão do Presidente do STF - SIRDR" },
+  { codigo = 14978, nome = "Levantamento da Causa Suspensiva ou de Sobrestamento > Suspensão/Sobrestamento Determinada por Decisão do Presidente do STJ - SIRDR" },
+  { codigo = 14979, nome = "Levantamento da Causa Suspensiva ou de Sobrestamento > Suspensão/Sobrestamento Determinada por Incidente de Assunção de Competência - IAC" },
+  { codigo = 14980, nome = "Levantamento da Causa Suspensiva ou de Sobrestamento > Suspensão/Sobrestamento Determinada por Grupo de Representativos" },
+  { codigo = 14981, nome = "Levantamento da Causa Suspensiva ou de Sobrestamento > Suspensão/Sobrestamento Determinada por Controvérsia" },
+  { codigo = 14982, nome = "Levantamento da Causa Suspensiva ou de Sobrestamento > Suspensão/Sobrestamento Determinada por Ação de Controle Concentrado de Constitucionalidade - STF" },
+  { codigo = 14983, nome = "Levantamento da Causa Suspensiva ou de Sobrestamento > Suspensão/Sobrestamento Determinada por Decisão do Presidente do TST - SIRDR" },
+  { codigo = 14984, nome = "Levantamento da Causa Suspensiva ou de Sobrestamento > Suspensão/Sobrestamento Determinada por Recurso de Revista Repetitivo" },
+  { codigo = 14985, nome = "Levantamento da Causa Suspensiva ou de Sobrestamento > Suspensão/Sobrestamento por Incidente de Resolução de Demandas Repetitivas" },
+  { codigo = 15414, nome = "Levantamento da Causa Suspensiva ou de Sobrestamento > Ação Coletiva" },
+  { codigo = 15416, nome = "Levantamento da Causa Suspensiva ou de Sobrestamento > Suspensão/Sobrestamento por Incidente de Resolução de Demandas Repetitivas do TST" },
+  { codigo = 15794, nome = "Levantamento da Causa Suspensiva ou de Sobrestamento > Suspensão/Sobrestamento Determinada por Recurso Especial com Relevância da Questão Federal Reconhecida" },
+  { codigo = 893, nome = "Escrivão/Diretor de Secretaria/Secretário Jurídico > Desarquivamento" },
+  { codigo = 849, nome = "Escrivão/Diretor de Secretaria/Secretário Jurídico > Reativação" },
+  { codigo = 11002, nome = "Revogação > Revogação da Suspensão do Processo" },
+  { codigo = 12737, nome = "Revogação > Revogação da Suspensão Condicional do Processo" },
+  { codigo = 15025, nome = "Revogação > Revogação da Transação Penal" },
+]
+extinto = [
+  { codigo = 456, nome = "Sem Resolução de Mérito > Extinção" },
+  { codigo = 454, nome = "Extinção > Indeferimento da petição inicial" },
+  { codigo = 457, nome = "Extinção > Paralisação por negligência das partes" },
+  { codigo = 458, nome = "Extinção > Abandono da causa" },
+  { codigo = 459, nome = "Extinção > Ausência de pressupostos processuais" },
+  { codigo = 460, nome = "Extinção > Perempção, litispendência ou coisa julgada" },
+  { codigo = 461, nome = "Extinção > Ausência das condições da ação" },
+  { codigo = 462, nome = "Extinção > Convenção de arbitragem" },
+  { codigo = 463, nome = "Extinção > Desistência" },
+  { codigo = 464, nome = "Extinção > Ação intransmissível" },
+  { codigo = 465, nome = "Extinção > Confusão entre autor e réu" },
+  { codigo = 11374, nome = "Extinção > Devedor não encontrado" },
+  { codigo = 11375, nome = "Extinção > Inexistência de bens penhoráveis" },
+  { codigo = 11376, nome = "Extinção > Ausência do autor à audiência" },
+  { codigo = 11377, nome = "Extinção > Inadmissibilidade do procedimento sumaríssimo" },
+  { codigo = 11378, nome = "Extinção > Incompetência territorial" },
+  { codigo = 11379, nome = "Extinção > Incompetência em razão da pessoa" },
+  { codigo = 11380, nome = "Extinção > Autor falecido e sem habilitação de sucessores" },
+  { codigo = 11381, nome = "Extinção > Ausência de citação de sucessores do réu falecido" },
+  { codigo = 12256, nome = "Extinção > Continência" },
+  { codigo = 12298, nome = "Extinção > Cancelamento de Dívida Ativa" },
+  { codigo = 12325, nome = "Extinção > Perda do objeto" },
+  { codigo = 12617, nome = "Extinção > Renúncia" },
+  { codigo = 14848, nome = "Extinção > Ausência de Requerimento Administrativo Prévio" },
+  { codigo = 15245, nome = "Extinção > Unificação de Medida Socioeducativa" },
+  { codigo = 15249, nome = "Extinção > Morte do Adolescente/Socioeducando" },
+  { codigo = 15250, nome = "Extinção > Aplicação de Pena Privativa de Liberdade ao Adolescente/Socioeducando" },
+  { codigo = 973, nome = "Com Resolução do Mérito > Extinção da Punibilidade ou da Pena" },
+  { codigo = 1042, nome = "Extinção da Punibilidade ou da Pena > Morte do agente" },
+  { codigo = 1043, nome = "Extinção da Punibilidade ou da Pena > Anistia, graça ou indulto" },
+  { codigo = 1044, nome = "Extinção da Punibilidade ou da Pena > Retroatividade de lei" },
+  { codigo = 1045, nome = "Extinção da Punibilidade ou da Pena > Prescrição, decadência ou perempção" },
+  { codigo = 1046, nome = "Extinção da Punibilidade ou da Pena > Renúncia do queixoso ou perdão aceito" },
+  { codigo = 1047, nome = "Extinção da Punibilidade ou da Pena > Retratação do agente" },
+  { codigo = 1048, nome = "Extinção da Punibilidade ou da Pena > Perdão judicial" },
+  { codigo = 1049, nome = "Extinção da Punibilidade ou da Pena > Pagamento integral do débito" },
+  { codigo = 1050, nome = "Extinção da Punibilidade ou da Pena > Cumprimento da Pena" },
+  { codigo = 11411, nome = "Extinção da Punibilidade ou da Pena > Cumprimento da suspensão condicional do processo" },
+  { codigo = 11801, nome = "Extinção da Punibilidade ou da Pena > Reparação do dano" },
+  { codigo = 11878, nome = "Extinção da Punibilidade ou da Pena > Prescrição" },
+  { codigo = 11879, nome = "Extinção da Punibilidade ou da Pena > Decadência ou perempção" },
+  { codigo = 12028, nome = "Extinção da Punibilidade ou da Pena > Cumprimento de transação penal" },
+  { codigo = 12616, nome = "Extinção da Punibilidade ou da Pena > Composição Civil dos Danos" },
+  { codigo = 12735, nome = "Extinção da Punibilidade ou da Pena > Cumprimento de ANPP" },
+  { codigo = 15322, nome = "Extinção da Punibilidade ou da Pena > Extinção da Pena - Cumprimento de Sursis" },
+  { codigo = 196, nome = "Com Resolução do Mérito > Extinção da execução ou do cumprimento da sentença" },
+  { codigo = 10964, nome = "Com Resolução do Mérito > Extinção por Cumprimento de Medida Sócio-Educativa" },
+  { codigo = 15252, nome = "Com Resolução do Mérito > Extinção do processo de execução de medida socioeducativa em razão da perda do caráter pedagógico" },
+  { codigo = 15253, nome = "Sem Resolução de Mérito > Concessão de Remissão a Adolescente com Extinção do Processo" },
+  { codigo = 466, nome = "Com Resolução do Mérito > Homologação de Transação" },
+  { codigo = 14099, nome = "Com Resolução do Mérito > Homologação de Acordo em Execução ou em Cumprimento de Sentença" },
+]
+transitado_em_julgado = [
+  { codigo = 848, nome = "Escrivão/Diretor de Secretaria/Secretário Jurídico > Trânsito em julgado" },
+]
+arquivado = [
+  { codigo = 861, nome = "Escrivão/Diretor de Secretaria/Secretário Jurídico > Arquivamento" },
+  { codigo = 245, nome = "Arquivamento > Provisório" },
+  { codigo = 246, nome = "Arquivamento > Definitivo" },
+  { codigo = 14997, nome = "Arquivamento > Arquivamento Provisório - Aguardando Captura de Réu Condenado" },
+  { codigo = 14998, nome = "Arquivamento > Arquivamento Provisório - Adolescente Aguardando Apreensão" },
+  { codigo = 228, nome = "Sem Resolução de Mérito > Arquivamento" },
+  { codigo = 472, nome = "Arquivamento > Sumaríssimo (art. 852-B, § 1º/CLT)" },
+  { codigo = 473, nome = "Arquivamento > Ausência do Reclamante" },
+  { codigo = 1063, nome = "Determinação > Determinação de arquivamento de procedimentos investigatórios" },
+  { codigo = 12430, nome = "Determinação > Arquivamento" },
+  { codigo = 22, nome = "Distribuidor > Baixa Definitiva" },
+]

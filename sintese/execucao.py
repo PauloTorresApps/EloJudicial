@@ -237,9 +237,9 @@ def registrar_residuo(documento, situacao, candidatos, vinculo=None, motivo=''):
 
 
 def concluir_vinculacao(execucao):
-    """Vigência das decisões (sintese.vigencia), alertas das peças que a camada 4 não ligou, e VINCULADA.
-    A vinculação nunca derruba a execução: o que não foi ligado vira alerta."""
-    vigencia.aplicar(execucao)
+    """Alertas das peças que a camada 4 não ligou, e VINCULADA. A vinculação nunca derruba a execução: o que
+    não foi ligado vira alerta. A vigência das decisões é gravada no fim da consolidação, com os efeitos lidos
+    nas peças (concluir_consolidacao)."""
     Residuo = ResiduoVinculo.Situacao
     alertas = []
     for r in ResiduoVinculo.objects.filter(execucao=execucao).exclude(
@@ -304,8 +304,10 @@ def registrar_fase(fase, resultado):
 
 
 def concluir_consolidacao(execucao):
-    """Verifica (alertas da S8 e escore), monta a versão 1 da síntese por template e passa a CONSOLIDADA
-    (a execução já travada). A verificação vem antes, para os alertas dela entrarem no texto."""
+    """Grava a vigência final das decisões (sintese.vigencia, com os efeitos do estado da última fase), verifica
+    (alertas da S8 e escore), monta a versão 1 da síntese por template e passa a CONSOLIDADA (a execução já
+    travada). A verificação vem antes, para os alertas dela entrarem no texto."""
+    vigencia.aplicar(execucao)
     verificacao.verificar(execucao)
     dados = fonte.ler(execucao.sintese.usuario, execucao.sintese.processo_id).dados
     montagem.gerar_versao(execucao, dados)

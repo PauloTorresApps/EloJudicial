@@ -63,10 +63,15 @@ class Contexto:
         self.documentos = estado.documentos_da_fase(self.pecas, self.fases, fase)
         self.analisados = [d for d in self.documentos if d.pk in self.pecas.extracoes]
         self.vinculos = list(execucao.vinculos.select_related('origem', 'destino'))
-        ate = max((d.chave_ordem for d in self.documentos), default=0)
+        # Até o fim da fase: os documentos até o último evento dela (o último da fase, ou o último antes dela, se
+        # ela não tem documento) e os movimentos até o último evento (a situação do processo e a vigência pelos
+        # movimentos mudam mesmo em fase sem peça).
+        self.ate_evento = fase.evento_final
+        self.ate = max((d.chave_ordem for d in self.pecas.documentos
+                        if self.ate_evento is None or (d.evento or 0) <= self.ate_evento), default=0)
         self.ids_da_fase = {d.id_documento for d in self.documentos}
-        self.ids_ate_a_fase = {d.id_documento for d in self.pecas.documentos if d.chave_ordem <= ate}
-        self.decisoes = estado.decisoes(self.pecas, self.vinculos, ate) if self.documentos else anterior['decisoes']
+        self.ids_ate_a_fase = {d.id_documento for d in self.pecas.documentos if d.chave_ordem <= self.ate}
+        self.decisoes = estado.com_vigencia(anterior, self.pecas, self.vinculos, self.ate, self.ate_evento)['decisoes']
         self.niveis = [d.nivel_sigilo for d in self.analisados]
         # Para conferir o delta (estado.problemas): os polos do processo, gravados na preparação, e o tipo e a
         # posição de cada documento, para os efeitos sobre decisões anteriores.
@@ -123,9 +128,12 @@ def _json(dados):
 def _estado_para_o_modelo(dados):
     """O estado sem o histórico (o modelo só precisa da situação atual de cada item), com os efeitos já
     registrados sobre decisões, para não serem declarados de novo."""
-    return {'itens': {k: {c: v for c, v in item.items() if c != 'historico'} for k, item in dados['itens'].items()},
-            'efeitos': [{c: v for c, v in e.items() if c != 'fase'} for e in dados.get('efeitos', [])],
-            'decisoes': dados['decisoes']}
+    modelo = {'itens': {k: {c: v for c, v in item.items() if c != 'historico'} for k, item in dados['itens'].items()},
+              'efeitos': [{c: v for c, v in e.items() if c != 'fase'} for e in dados.get('efeitos', [])],
+              'decisoes': dados['decisoes']}
+    if processo := dados.get('processo'):
+        modelo['situacao_do_processo'] = processo['situacao']
+    return modelo
 
 
 # --- chamadas -------------------------------------------------------------------------------------
@@ -184,7 +192,7 @@ def consolidar_fase(execucao, fase, anterior):
     seguintes dependeria dele). Erros transitórios (llm.ErroTransitorio) sobem para a tarefa."""
     contexto = Contexto(execucao, fase, anterior)
     if not contexto.analisados:
-        novo = {**anterior, 'decisoes': contexto.decisoes}
+        novo = estado.com_vigencia(anterior, contexto.pecas, contexto.vinculos, contexto.ate, contexto.ate_evento)
         return ResultadoFase(EstadoFase.Situacao.SEM_PECAS, {}, novo, narrativa_automatica(contexto),
                              NarrativaFase.Origem.AUTOMATICA)
     try:
@@ -193,8 +201,8 @@ def consolidar_fase(execucao, fase, anterior):
         raise
     except llm.ErroLLM as exc:
         raise ConsolidacaoFalhou(sem_ids(f'Fase {fase.ordem} ({nome_da_fase(fase)}): {exc}', contexto.pecas.documentos)) from None
-    novo = estado.aplicar(anterior, delta, fase.ordem)
-    novo['decisoes'] = contexto.decisoes
+    novo = estado.com_vigencia(estado.aplicar(anterior, delta, fase.ordem), contexto.pecas, contexto.vinculos,
+                               contexto.ate, contexto.ate_evento)
     resultado = ResultadoFase(EstadoFase.Situacao.CONSOLIDADA, asdict(delta), novo, '', NarrativaFase.Origem.LLM,
                               geracao_estado=geracao)
     try:

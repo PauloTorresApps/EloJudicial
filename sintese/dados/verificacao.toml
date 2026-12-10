@@ -21,6 +21,7 @@ indeferido = ["deferido", "procedente", "provido", "homologado"]
 [escore]
 # Versão 2 (2026-12-07): regras cuja falta o usuário já vê na estimativa, antes de aprovar, não pesam (medem a
 # entrada, e não a qualidade da síntese). Na execução 205/206, 15 despachos não ingeridos zeravam o escore.
-versao = 2
+# Versão 3 (2026-12-10, planos/olhadinha.md E3): entram vigencia_conflitante (aviso) e efeito_sem_amparo (erro).
+versao = 3
 pesos = { erro = 20, aviso = 5, info = 0 }
 regras_sem_peso = ["decisao_nao_ingerida"]

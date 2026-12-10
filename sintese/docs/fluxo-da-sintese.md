@@ -45,10 +45,9 @@ flowchart TD
     subgraph LIG["Ligação entre as peças"]
         VIN["Camadas 1–3 · regras<br/>estrutural, extração, processual"] --> RES["Camada 4 · LLM<br/>só peças sem vínculo"]
         RES --> FANIN2["Fan-in: contador no banco"]
-        FANIN2 --> VIG["Vigência das decisões<br/>sem LLM"]
     end
 
-    VIG --> CONS
+    FANIN2 --> CONS
 
     subgraph RED["Redação das fases · REDUCE · LLM"]
         CONS["Fase 1, 2, ... N em sequência"] --> DELTA["sintese-consolidar<br/>delta do estado"]
@@ -89,7 +88,7 @@ stateDiagram-v2
     MAPEANDO --> MAPEADA: última unidade registrada
     MAPEANDO --> FALHOU: peça essencial sem análise ou nenhuma analisada
     MAPEADA --> VINCULANDO: camadas 1 a 3 gravadas
-    VINCULANDO --> VINCULADA: última peça da camada 4 e vigência
+    VINCULANDO --> VINCULADA: última peça da camada 4
     VINCULADA --> CONSOLIDANDO
     CONSOLIDANDO --> CONSOLIDANDO: próxima fase
     CONSOLIDANDO --> CONSOLIDADA: verificação e montagem da versão 1
@@ -240,9 +239,14 @@ A camada 4 roda uma tarefa por peça pendente (`vincular_peca`), com o mesmo fan
 trecho precisa ser literal. `indeterminado` vira o alerta `vinculo_indeterminado`; a vinculação
 nunca derruba a execução.
 
-Ao fim, `vigencia.aplicar` percorre as decisões do mais antigo ao mais recente pelos vínculos:
-decisão recorrida fica com **recurso pendente**; o julgamento do recurso a deixa **reformada,
-parcialmente reformada ou mantida**, pelo resultado da extração.
+**Vigência das decisões** (`vigencia.py`, [0021](0021-vigencia-ampliada-e-situacao-do-processo.md)),
+calculada a cada fase da redação e gravada (`StatusDecisao`) no fim dela, por três fontes, nesta ordem de
+confiança: (1) os **movimentos do tribunal**, pelo código TPU exato (`dados/vigencia.toml`): revogação,
+reconsideração, anulação, efeito suspensivo, embargos acolhidos, aplicados à decisão do "Refer. ao Evento"; e a
+**situação do processo** (em andamento, suspenso, extinto, transitado em julgado, arquivado); (2) os **efeitos
+lidos pela consolidação** (cassada, substituída…), conferidos pelo código; (3) os **recursos**: decisão
+recorrida fica com recurso pendente; o julgamento a deixa reformada, parcialmente reformada ou mantida.
+Fontes que discordam sobre a mesma decisão no mesmo evento geram `vigencia_conflitante`; vale a mais confiável.
 
 ### 3.6 Redação das fases (REDUCE, com LLM) — `tasks.consolidar_fase`, `consolidacao.py`, `estado.py`
 
@@ -273,7 +277,8 @@ flowchart LR
   substituída, restabelecida). O código confere os dois: polo que não existe no processo, decisão que não é
   ato decisório ou não é anterior, ou peça que não é da fase nem do juízo voltam ao modelo
   ([0016](0016-decisoes-da-olhadinha.md)). **A LLM devolve só o delta** (itens novos e mudanças); quem confere e aplica é o código.
-  A vigência calculada na etapa anterior prevalece sobre a leitura do modelo.
+  A vigência (seção 3.5) é recalculada ao fim de cada fase, com os efeitos já aplicados, e vai no estado
+  junto com a situação do processo.
 - **Narrativa** em ordem cronológica, cada afirmação com `[doc:<id>]`. A perspectiva escolhida muda
   só o destaque (o que a parte precisa saber), nunca os fatos, a ordem ou as citações.
 - Fase sem peça analisada não chama a LLM: repete o estado e lista as peças.
@@ -284,7 +289,8 @@ Depois da última fase, `concluir_consolidacao`:
 
 1. **Verifica** (sem LLM) a saída da IA contra os dados estruturados: `citacao_inexistente`,
    `citacao_natureza_incompativel`, `contradicao_resultado`, `omissao_ato_decisorio`,
-   `vigencia_incorreta`, `ordem_narrativa`, `insumo_baixa_qualidade`. **Escore** = 100 − 20 por erro
+   `vigencia_incorreta`, `vigencia_conflitante`, `efeito_sem_amparo`, `ordem_narrativa`,
+   `insumo_baixa_qualidade`. Antes, grava a vigência final das decisões. **Escore** (versão 3) = 100 − 20 por erro
    − 5 por aviso (mínimo 0; `decisao_nao_ingerida` não pesa).
 2. **Monta** a versão 1 pelo template `templates/sintese/sintese.md`: situação atual (do estado
    final), histórico por fase (das narrativas), alertas e a linha da perspectiva. Para o usuário,

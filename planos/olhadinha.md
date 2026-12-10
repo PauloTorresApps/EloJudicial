@@ -3,7 +3,8 @@
 Situação: **proposta**, revista em 2026-12-10 com as decisões do responsável
 ([0014](../sintese/docs/0014-perspectiva-como-ponto-de-vista.md),
 [0015](../sintese/docs/0015-perspectiva-pelo-polo-e-riscos-por-regras.md),
-[0016](../sintese/docs/0016-decisoes-da-olhadinha.md)). Etapas E1 e E2 implementadas e a E2 medida (2026-12-10, seção 9.1). A próxima é a E3.
+[0016](../sintese/docs/0016-decisoes-da-olhadinha.md)). Etapas E1 a E3 implementadas, a E2 medida (2026-12-10,
+seção 9.1) e a E3 conferida a seco (seção 9.2). A próxima é a E4.
 
 A Olhadinha é um quadro lido em cerca de 30 segundos, no topo da síntese, que responde a seis perguntas:
 
@@ -238,12 +239,12 @@ Cada etapa é entregue com a suíte verde e ADR quando decidir algo novo.
 | **E0** | Confirmações da seção 10; atualização do §11 de `planos/sintese.md` (V1) | Respostas registradas na 0016 |
 | **E1** ✅ 2026-12-10 | **Polos na execução e perspectiva pelo polo:** partes e polos gravados na preparação (campo novo, migração), índice com o código do polo, `perspectiva.py` e a tela de escolha pelos polos, execuções antigas de uma parte valendo como o polo dela, polo `CI` e `TC` sem descrição (V7) | Execução guarda os polos; índice estável byte a byte; a montagem não relê as partes (V4); tela lista AUTOR, RÉU, Terceiro… |
 | **E2** ✅ 2026-12-10 (medida: ver 9.1) | **Consolidação versão 2:** `ItemNovo.polos` e `DeltaFase.efeitos`, validação em `estado.problemas`, descrição no esquema | Código inválido volta ao modelo; em 3 processos reais do dev, ≥ 90% das determinações e obrigações com polo identificado (meta provisória); custo extra medido < 3% da consolidação |
-| **E3** | **Vigência ampliada (P7):** tabela TPU em `vigencia.toml`, efeitos da consolidação, situação do processo, `StatusDecisao` com os valores novos (migração), `vigencia_conflitante`, `efeito_sem_amparo` | Um teste por efeito; código fora da tabela e código filho de um código da tabela não mudam nada; casos do gabarito 1 a 3 corretos; tabela código → efeito apresentada ao responsável; a "Situação atual" já mostra a vigência nova |
+| **E3** ✅ 2026-12-10 ([0021](../sintese/docs/0021-vigencia-ampliada-e-situacao-do-processo.md); ver 9.2) | **Vigência ampliada (P7):** tabela TPU em `vigencia.toml`, efeitos da consolidação, situação do processo, `StatusDecisao` com os valores novos (migração), `vigencia_conflitante`, `efeito_sem_amparo` | Um teste por efeito; código fora da tabela e código filho de um código da tabela não mudam nada; casos do gabarito 1 a 3 corretos; tabela código → efeito apresentada ao responsável; a "Situação atual" já mostra a vigência nova |
 | **E4** | **Intimações (P2):** leitura em `fonte.py`, ligação ao polo, cópia na execução | Só as do dono; ligação por documento e por nome; nunca data final; sem documento, "Não foi possível localizar" |
 | **E5** | **Quadro, perguntas 1–4:** `olhadinha.py`, `dados/olhadinha.toml`, template, acima do texto na tela e nos arquivos | Toda linha com citação ou "Não foi possível localizar"; até 5 por pergunta; não aparece no texto editável |
 | **E6** | **Perguntas 5 e 6 e perspectiva:** recorte pelo polo, visão neutra por polo, riscos da seção 6, caixa de incompletude | Mesma execução vista pelo polo ativo, pelo passivo e neutra com os mesmos fatos; pontos de cada polo iguais na visão dele e no grupo dele na neutra; nunca "não precisa fazer nada" |
 | **E7** | **Linguagem e glossário:** `dados/glossario.toml`, rótulos simples, "Termos usados" | Todos os rótulos de situação, efeito e polo cobertos; PDF sem caracteres trocados por "?" |
-| **E8** | **Verificação:** regras da seção 8, escore v3 | Um positivo e um negativo por regra; escores antigos preservados |
+| **E8** | **Verificação:** regras da seção 8 (`vigencia_conflitante` e `efeito_sem_amparo` já entraram na E3, com o escore v3), escore v4 | Um positivo e um negativo por regra; escores antigos preservados |
 | **E9** | **Gabarito:** casos da seção 11 no conjunto do C4 | Resultado medido e registrado |
 
 E1 a E4 já melhoram a síntese atual (vigência e "Situação atual") antes de o quadro existir.
@@ -282,6 +283,40 @@ dia, então nenhuma análise veio do cache (0006).
   vinculação (42 chamadas, 21 vínculos indeterminados); o esquema da versão 2 fica perto de 1% da
   consolidação.
 - **Amostra pequena:** três execuções. A medição deve ser repetida no C4.
+
+### 9.2 Entrega da E3 (2026-12-10)
+
+- **Tabela código → efeito** em `sintese/dados/vigencia.toml`, montada da TPU oficial (2026-11-05), com o nome de
+  cada código conferido por teste. Para a revisão do responsável, código a código:
+  - `[decisao]` (efeito sobre a decisão do "Refer. ao Evento"; 39 códigos): **revogada**: 945 Decisão anterior e
+    os filhos de 157 "Revogação" que revogam um ato (prisão, tutela, liminar, gratuidade, livramento, sursis,
+    detração/remição, medidas protetivas e cautelares, ANPP, suspensão condicional do processo, transação
+    penal, internação, menagem…); **reconsiderada**: 190 Reforma de decisão anterior; **modificada por
+    embargos**: 198, 871, 15162, 15163 (embargos de declaração acolhidos, inteira ou em parte); **anulada**:
+    11373 Anulação de sentença/acórdão; **suspensa**: 151 Concessão de efeito suspensivo, 394 Recurso recebido
+    com efeito suspensivo; **restabelecida**: 944 Homologação de desistência de recurso; **nenhum**: 200, 15164,
+    15408, 15409 (embargos não acolhidos ou não conhecidos) e 1059 (recurso sem efeito suspensivo).
+  - `[processo]` (138 códigos): **suspenso**: 25 e 11025 "Suspensão ou Sobrestamento" e todos os filhos deles
+    (898 por decisão judicial, 263 réu revel citado por edital, 264 suspensão condicional do processo, 275 força
+    maior, 11012, 11013…), 1015, 12065, 12184, 12274, 15422, 11395; **em andamento**: 12066/12067/12068
+    levantamento da suspensão, 14974 e filhos (levantamento da causa suspensiva), 893 desarquivamento, 849
+    reativação, e as revogações 11002, 12737 e 15025 (que também revogam a decisão); **extinto**: 456 e filhos
+    (extinção sem mérito, inclusive 463 desistência), 973 e filhos (extinção da punibilidade ou da pena), 196,
+    10964, 15252, 15253, 466 e 14099 (homologação de transação ou acordo); **transitado em julgado**: 848;
+    **arquivado**: 861 e filhos (245 provisório, 246 definitivo, 14997, 14998), 228 e filhos, 1063, 12430, 22
+    Baixa definitiva.
+  - **Ficaram de fora**, para o responsável decidir: 12733 e 12738 (homologação de ANPP e de transação penal: o
+    processo aguarda o cumprimento, mas o tribunal não o marca como suspenso), 12768 e 15203 (manutenção de
+    decisão em juízo de retratação) e 12172/12179 (suspensão de precatório ou RPV, que não suspende o processo).
+- **Equivalências:** "reformada" (recurso provido) não conflita com cassada, anulada, substituída nem modificada
+  por embargos; revogada e reconsiderada também não conflitam entre si.
+- **Conferência a seco no dev** (sem modelo; execuções 202 a 209, estados da versão 1, sem efeitos lidos):
+  nenhuma decisão muda de situação pelos movimentos (o dev não tem revogação, anulação nem embargos
+  codificados) e nenhum conflito. Situação do processo: 5000976-87.2013.8.27.2733 **arquivado** (evento 160, Baixa
+  Definitiva, depois da baixa por migração ao SEEU no 147 e da reativação no 149); os outros, em andamento.
+- **Ainda sem teste real** dos efeitos sobre decisões: os casos 1 a 3 do gabarito estão como testes sintéticos
+  (`sintese/tests/test_vigencia.py`). Gerar uma síntese nova do 5000976-87.2013.8.27.2733 mostraria a regressão
+  `substituida` da execução 14 já aplicada na vigência.
 
 ---
 

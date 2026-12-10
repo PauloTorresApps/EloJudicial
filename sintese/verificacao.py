@@ -18,6 +18,7 @@ from .estado import citacoes
 from .fases import fase_do_evento
 from .models import Alerta, EstadoFase, Execucao, NarrativaFase, StatusDecisao, UnidadeAnalise
 from .tabelas import verificacao, vigencia
+from .vigencia import calcular as calcular_vigencia
 from .vinculos import Pecas
 
 Nivel = Alerta.Nivel
@@ -131,6 +132,48 @@ class Verificador:
                         'A vigência das decisões no estado final não confere com a calculada: '
                         + ', '.join(self.nome(i) for i in divergentes) + '.')
 
+    def efeitos(self):
+        """Os efeitos sobre decisões registrados no estado da última fase (vazio sem fase consolidada)."""
+        return self.estados[-1].estado.get('efeitos', []) if self.estados else []
+
+    def vigencia_conflitante(self):
+        """Fontes da vigência (movimento do tribunal, leitura das peças, recurso) que discordam sobre uma decisão
+        no mesmo evento; vale a mais confiável (sintese/docs/0021)."""
+        vinculos = list(self.execucao.vinculos.select_related('destino'))
+        rotulos = dict(StatusDecisao.Situacao.choices)
+        origens = dict(StatusDecisao.Origem.choices)
+
+        def dito(proposta):
+            situacao = rotulos.get(proposta.situacao, 'sem mudança').lower() if proposta.situacao else 'sem mudança'
+            return f'{origens[proposta.origem].lower()}: {situacao}'
+
+        for c in calcular_vigencia(self.pecas, vinculos, self.efeitos()).conflitos:
+            documentos = [c.decisao.id_documento] + [p.produtor.id_documento for p in [c.escolhida, *c.descartadas]
+                                                     if p.produtor is not None]
+            evento = f' no evento {c.evento}' if c.evento else ''
+            self.alerta('vigencia_conflitante', Nivel.AVISO, documentos,
+                        f'A situação da decisão do {self.nome(c.decisao.id_documento)}{evento} diverge entre as fontes. '
+                        f'Valeu {dito(c.escolhida)}; descartado: ' + '; '.join(map(dito, c.descartadas)) + '.')
+
+    def efeito_sem_amparo(self):
+        """Efeito sobre decisão citando peça que não é do juízo ou tribunal, decisão que não é ato decisório ou
+        decisão que não é anterior à peça (rede de segurança: sintese.estado já recusa esses deltas)."""
+        decisorios = set(vigencia()['decisorios'])
+        for e in self.efeitos():
+            decisao = self.por_id.get(e['decisao'])
+            pecas = [self.por_id.get(d) for d in e['documentos']]
+            motivo = ''
+            if decisao is None or self.pecas.tipo(decisao) not in decisorios:
+                motivo = 'o documento afetado não é decisão, sentença nem acórdão'
+            elif not pecas or None in pecas or not all(self.do_juizo(d.id_documento) for d in pecas):
+                motivo = 'a peça citada não é ato do juízo ou do tribunal'
+            elif any(d.chave_ordem <= decisao.chave_ordem for d in pecas):
+                motivo = 'a peça citada não é posterior à decisão'
+            if motivo:
+                self.alerta('efeito_sem_amparo', Nivel.ERRO, [e['decisao'], *e['documentos']],
+                            f'O efeito "{e["efeito"].replace("_", " ")}" sobre o {self.nome(e["decisao"])} '
+                            f'(fase {e.get("fase", "?")}) não se sustenta: {motivo}.')
+
     def ordem_narrativa(self):
         for n in self.narrativas.values():
             if n.origem != NarrativaFase.Origem.LLM:
@@ -167,6 +210,8 @@ class Verificador:
         self.natureza_e_contradicao()
         self.omissao_ato_decisorio()
         self.vigencia_incorreta()
+        self.vigencia_conflitante()
+        self.efeito_sem_amparo()
         self.ordem_narrativa()
         self.insumo_baixa_qualidade()
         return self.alertas

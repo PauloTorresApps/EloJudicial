@@ -8,7 +8,9 @@
 Texto gerado com o auxílio de um modelo de IA, a partir das peças ingeridas. Confira nas peças citadas antes de usar.
 
 ## Situação atual
-{% for grupo in situacao %}
+{% if situacao_processo %}
+Situação do processo, pelos movimentos do tribunal: **{{ situacao_processo }}**.
+{% endif %}{% for grupo in situacao %}
 ### {{ grupo.titulo }}
 
 {% for item in grupo.itens %}- **{{ item.situacao }}**: {{ item.descricao }}{% if item.envolvido %} ({{ item.envolvido }}){% endif %}{% if item.prazo_dias %}, prazo de {{ item.prazo_dias }} dias{% endif %} {{ item.citacoes }}
@@ -17,7 +19,7 @@ Nenhum pedido, determinação, medida, obrigação ou questão registrado.
 {% endfor %}{% if decisoes %}
 ### Decisões
 
-{% for d in decisoes %}- Evento {{ d.numero }} ({{ d.descricao }}): **{{ d.situacao }}** [doc:{{ d.id }}]
+{% for d in decisoes %}- Evento {{ d.numero }} ({{ d.descricao }}): **{{ d.situacao }}**{{ d.por }} [doc:{{ d.id }}]
 {% endfor %}{% endif %}
 ## Histórico por fase
 {% for f in fases %}

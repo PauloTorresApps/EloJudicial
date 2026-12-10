@@ -389,7 +389,8 @@ class ResiduoVinculo(Imutavel):
 
 
 class StatusDecisao(Imutavel):
-    """A vigência de cada ato decisório ao fim do processo, pela varredura ordenada dos recursos (S5)."""
+    """A vigência de cada ato decisório ao fim do processo (sintese.vigencia): pelos movimentos do tribunal,
+    pelos efeitos lidos na consolidação e pelos recursos (planos/olhadinha.md, E3)."""
 
     class Situacao(models.TextChoices):
         VIGENTE = 'vigente', 'Vigente'
@@ -397,6 +398,18 @@ class StatusDecisao(Imutavel):
         MANTIDA = 'mantida', 'Mantida em recurso'
         PARCIALMENTE_REFORMADA = 'parcialmente_reformada', 'Parcialmente reformada'
         REFORMADA = 'reformada', 'Reformada'
+        REVOGADA = 'revogada', 'Revogada'
+        RECONSIDERADA = 'reconsiderada', 'Reconsiderada'
+        ANULADA = 'anulada', 'Anulada'
+        CASSADA = 'cassada', 'Cassada'
+        SUSPENSA = 'suspensa', 'Suspensa'
+        MODIFICADA_POR_EMBARGOS = 'modificada_por_embargos', 'Modificada por embargos de declaração'
+        SUBSTITUIDA = 'substituida', 'Substituída por decisão posterior'
+
+    class Origem(models.TextChoices):
+        MOVIMENTO = 'movimento', 'Movimento do tribunal'
+        CONSOLIDACAO = 'consolidacao', 'Leitura das peças'
+        RECURSO = 'recurso', 'Julgamento de recurso'
 
     execucao = models.ForeignKey(Execucao, on_delete=models.CASCADE, related_name='status_decisoes',
                                  verbose_name='execução')
@@ -406,7 +419,10 @@ class StatusDecisao(Imutavel):
     recurso = models.ForeignKey(DocumentoAnalisado, on_delete=models.CASCADE, null=True, blank=True,
                                 related_name='+', verbose_name='último recurso')
     alterada_por = models.ForeignKey(DocumentoAnalisado, on_delete=models.CASCADE, null=True, blank=True,
-                                     related_name='+', verbose_name='julgamento que alterou')
+                                     related_name='+', verbose_name='peça que alterou')
+    origem = models.CharField('origem da situação', max_length=15, choices=Origem, blank=True,
+                              help_text='Vazia: a decisão nunca mudou de situação (ou execução anterior à E3).')
+    evento = models.PositiveIntegerField('evento que alterou', null=True, blank=True)
 
     class Meta:
         verbose_name = 'vigência da decisão'
