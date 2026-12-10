@@ -12,7 +12,7 @@ from django.db import transaction
 from django.db.models import F, Max
 from django.utils import timezone
 
-from . import estado, fases, fonte, indice, montagem, ordem, unidades, verificacao, vigencia, vinculos
+from . import estado, fases, fonte, indice, juncao, montagem, ordem, unidades, verificacao, vigencia, vinculos
 from .models import (Alerta, DecisaoGate, DocumentoAnalisado, EstadoFase, Execucao, MapeamentoUnidade, NarrativaFase,
                      ResiduoVinculo, Sintese, TransicaoExecucao, UnidadeAnalise, VersaoSintese)
 from .tabelas import natureza_bloqueante
@@ -150,7 +150,7 @@ def concluir_mapeamento(execucao):
     derruba a execução: a síntese sem ela seria enganosa. As demais viram alerta e a execução segue. Se
     nenhuma peça analisável foi analisada, também falha.
     """
-    mapeamentos = list(MapeamentoUnidade.objects.filter(execucao=execucao).select_related('unidade__documento'))
+    mapeamentos = list(MapeamentoUnidade.objects.filter(execucao=execucao).select_related('unidade__documento', 'extracao'))
     sem_analise = [m for m in mapeamentos if m.situacao in (MapeamentoUnidade.Situacao.FALHOU,
                                                              MapeamentoUnidade.Situacao.BLOQUEADA)]
     analisaveis = [m for m in mapeamentos if m.situacao != MapeamentoUnidade.Situacao.DISPENSADA]
@@ -167,6 +167,7 @@ def concluir_mapeamento(execucao):
             nivel=Alerta.Nivel.ERRO if critica else Alerta.Nivel.AVISO, documentos=[documento.id_documento],
             mensagem=f'Evento {documento.numero_exibido} ({documento.descricao or "tipo não informado"}): '
                      f'a peça não foi analisada{trechos}. {lista[0].motivo}'.strip()))
+    alertas.extend(_divergencias_entre_trechos(execucao, mapeamentos))
     Alerta.objects.bulk_create(alertas)
     if criticas:
         motivo = f'{criticas} peça(s) decisória(s) essencial(is) sem análise.'
@@ -176,6 +177,23 @@ def concluir_mapeamento(execucao):
         _transicionar(execucao, Estado.MAPEANDO, Estado.MAPEADA)
         return
     _transicionar(execucao, Estado.MAPEANDO, Estado.FALHOU, motivo=motivo)
+
+
+def _divergencias_entre_trechos(execucao, mapeamentos):
+    """O alerta resultado_divergente_entre_trechos dos documentos em faixas cujas análises discordam do resultado
+    (sintese.juncao, sintese/docs/0013). `mapeamentos`: com a unidade, o documento e a extração carregados."""
+    documentos = {m.unidade.documento_id: m.unidade.documento for m in mapeamentos}
+    com_extracao = [m for m in mapeamentos if m.situacao in MapeamentoUnidade.COM_EXTRACAO]
+    alertas = []
+    for pk, faixas in sorted(juncao.faixas_dos_mapeamentos(com_extracao).items(),
+                             key=lambda item: documentos[item[0]].chave_ordem):
+        if len(faixas) > 1 and (divergencia := juncao.juntar(faixas)['divergencia']):
+            d = documentos[pk]
+            alertas.append(Alerta(execucao=execucao, regra='resultado_divergente_entre_trechos', nivel=Alerta.Nivel.AVISO,
+                                  documentos=[d.id_documento],
+                                  mensagem=f'Evento {d.numero_exibido} ({d.descricao or "tipo não informado"}): '
+                                           f'{divergencia}'[:2000]))
+    return alertas
 
 
 # --- vinculação e vigência: fan-in do resíduo (S5) ------------------------------------------------

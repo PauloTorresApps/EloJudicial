@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 
 from django.db import transaction
 
+from . import juncao
 from .comum import identificador
 from .models import DocumentoAnalisado, MapeamentoUnidade, Vinculo
 from .tabelas import regras_vinculo, tipo_formal
@@ -52,27 +53,24 @@ class Pecas:
             self.por_evento.setdefault(d.evento, []).append(d)
         self.movimentos = {m.numero: m for m in execucao.movimentos.all()}
         self.formais = {d.pk for d in self.documentos if tipo_formal(d.descricao)}
-        self.extracoes = {}  # documento.pk → [resultado de cada unidade, em ordem]
+        # documento.pk → a extração do documento, com as faixas de páginas já juntadas (sintese.juncao)
         mapeamentos = (MapeamentoUnidade.objects.filter(execucao=execucao, situacao__in=MapeamentoUnidade.COM_EXTRACAO)
-                       .select_related('extracao', 'unidade').order_by('unidade__documento__chave_ordem', 'unidade__ordem'))
-        for m in mapeamentos:
-            self.extracoes.setdefault(m.unidade.documento_id, []).append(m.extracao.resultado)
+                       .select_related('extracao', 'unidade'))
+        self.extracoes = {pk: juncao.juntar(faixas) for pk, faixas in juncao.faixas_dos_mapeamentos(mapeamentos).items()}
 
     def formal(self, documento):
         return documento.pk in self.formais
 
     def tipo(self, documento):
-        """O tipo_de_ato da extração (a primeira unidade) ou, sem extração, a natureza pela tabela."""
-        if resultados := self.extracoes.get(documento.pk):
-            return resultados[0]['tipo_de_ato']
+        """O tipo_de_ato da extração ou, sem extração, a natureza pela tabela."""
+        if extracao := self.extracoes.get(documento.pk):
+            return extracao['tipo_de_ato']
         return documento.natureza
 
     def resultado(self, documento):
-        """O resultado decidido na peça: o da última unidade que decide algo (o dispositivo fica no fim)."""
-        for r in reversed(self.extracoes.get(documento.pk, [])):
-            if r['resultado'] not in RESULTADOS_SEM_DECISAO:
-                return r['resultado']
-        return ''
+        """O resultado decidido na peça ('' se ela não decide); nas peças em faixas, o da junção (sintese.juncao)."""
+        resultado = self.extracoes.get(documento.pk, {}).get('resultado', '')
+        return '' if resultado in RESULTADOS_SEM_DECISAO else resultado
 
     def peca_do_evento(self, numero):
         """A peça principal do evento: o primeiro documento não formal."""
@@ -126,17 +124,16 @@ def _extracao(pecas, propostas):
     for origem in pecas.documentos:
         if pecas.formal(origem):
             continue
-        for resultado in pecas.extracoes.get(origem.pk, []):
-            for ref in resultado['referencias']:
-                destino = pecas.por_id.get(identificador(ref['documento']))
-                if destino is None or destino.chave_ordem >= origem.chave_ordem:
-                    continue
-                if (proposta := propostas.get((origem.pk, destino.pk))) is None:
-                    propostas[origem.pk, destino.pk] = Proposta(
-                        origem, destino, ref['relacao'], Camada.EXTRACAO, confianca, ['citada na peça'], ref['trecho'])
-                elif proposta.camada == Camada.ESTRUTURAL and proposta.trecho is None:
-                    proposta.relacao, proposta.trecho = ref['relacao'], ref['trecho']
-                    proposta.evidencias.append('confirmada pela análise da peça')
+        for ref in pecas.extracoes.get(origem.pk, {}).get('referencias', []):
+            destino = pecas.por_id.get(identificador(ref['documento']))
+            if destino is None or destino.chave_ordem >= origem.chave_ordem:
+                continue
+            if (proposta := propostas.get((origem.pk, destino.pk))) is None:
+                propostas[origem.pk, destino.pk] = Proposta(
+                    origem, destino, ref['relacao'], Camada.EXTRACAO, confianca, ['citada na peça'], ref['trecho'])
+            elif proposta.camada == Camada.ESTRUTURAL and proposta.trecho is None:
+                proposta.relacao, proposta.trecho = ref['relacao'], ref['trecho']
+                proposta.evidencias.append('confirmada pela análise da peça')
 
 
 def _processual(pecas, propostas):

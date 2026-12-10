@@ -148,7 +148,8 @@ def _situacoes_das_etapas(execucao):
 # Alertas sobre o texto da própria peça, mostrados na análise. Os da ligação (vinculo_indeterminado) já vêm do
 # desfecho de cada peça na etapa seguinte; peca_nao_analisada repetiria o erro; os da verificação final
 # (narrativa, omissões) ficam na lista de alertas da página.
-ALERTAS_DA_ANALISE = {'sigilo_nao_informado', 'integridade_divergente', 'bloco_nao_segmentado'}
+ALERTAS_DA_ANALISE = {'sigilo_nao_informado', 'integridade_divergente', 'bloco_nao_segmentado',
+                      'resultado_divergente_entre_trechos'}
 
 
 def _avisos_por_documento(execucao):

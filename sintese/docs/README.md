@@ -7,6 +7,9 @@ nem reescrita. Se mudar, uma nova decisão a substitui.
 O plano de implementação, com os marcos, as regras (R1–R15) e as decisões de produto, está em
 [planos/sintese.md](../../planos/sintese.md).
 
+O fluxo completo da síntese (da solicitação à revisão do dono), em diagramas, está em
+[fluxo-da-sintese.md](fluxo-da-sintese.md).
+
 ## Índice
 
 | Nº | Decisão | Status | Data |
@@ -23,6 +26,7 @@ O plano de implementação, com os marcos, as regras (R1–R15) e as decisões d
 | [0010](0010-preparada-refeita-apos-nova-ingestao.md) | Execução preparada é refeita quando documentos são ingeridos depois da preparação | Aceita | 2026-12-09 |
 | [0011](0011-documento-da-sintese-confirmada.md) | Documento da síntese confirmada em Markdown e PDF, gerado na hora pelo fpdf2 | Aceita | 2026-12-10 |
 | [0012](0012-perspectiva-escolhida-pelo-usuario.md) | Perspectiva da síntese escolhida pelo usuário entre as partes do processo | Aceita | 2026-12-10 |
+| [0013](0013-juncao-das-faixas-de-um-documento.md) | Junção das extrações de um documento dividido em faixas de páginas | Aceita | 2026-12-10 |
 
 ## Decisões em aberto
 

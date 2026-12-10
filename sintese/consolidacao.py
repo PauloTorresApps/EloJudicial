@@ -71,17 +71,17 @@ class Contexto:
 
     def _peca(self, d):
         linhas = [f'[doc:{d.id_documento}] evento {d.numero_exibido} — {d.descricao or "tipo não informado"}']
-        resultados = self.pecas.extracoes.get(d.pk)
-        if not resultados:
+        extracao = self.pecas.extracoes.get(d.pk)
+        if not extracao:
             linhas.append(f'  (não analisada: {d.get_situacao_display().lower()})')
             return '\n'.join(linhas)
-        primeiro = resultados[0]
-        linhas.append(f'  tipo: {primeiro["tipo_de_ato"]}; autor: {primeiro["autor"]}; '
+        linhas.append(f'  tipo: {extracao["tipo_de_ato"]}; autor: {extracao["autor"]}; '
                       f'resultado: {self.pecas.resultado(d) or "nao_se_aplica"}')
-        for r in resultados:
-            linhas.append(f'  resumo: {r["resumo"]}')
-            linhas.extend(f'  {i["tipo"]}: {i["descricao"]}' + (f' (para: {i["destinatario"]})' if i['destinatario'] else '')
-                          + (f' (prazo: {i["prazo_dias"]} dias)' if i['prazo_dias'] else '') for i in r['itens'])
+        if extracao['divergencia']:
+            linhas.append('  atenção: o resultado é incerto, os trechos da peça divergem')
+        linhas.extend(f'  resumo ({rotulo}): {texto}' if rotulo else f'  resumo: {texto}' for rotulo, texto in extracao['resumos'])
+        linhas.extend(f'  {i["tipo"]}: {i["descricao"]}' + (f' (para: {i["destinatario"]})' if i['destinatario'] else '')
+                      + (f' (prazo: {i["prazo_dias"]} dias)' if i['prazo_dias'] else '') for i in extracao['itens'])
         for v in self.vinculos:
             if v.origem_id == d.pk:
                 linhas.append(f'  {v.relacao} [doc:{v.destino.id_documento}] (evento {v.destino.numero_exibido})')
@@ -97,7 +97,7 @@ class Contexto:
             if (v.origem.id_documento in self.ids_da_fase and destino.id_documento not in self.ids_da_fase
                     and destino.pk not in vistas and destino.pk in self.pecas.extracoes):
                 vistas.add(destino.pk)
-                resumo = self.pecas.extracoes[destino.pk][0]['resumo']
+                resumo = self.pecas.extracoes[destino.pk]['resumo']
                 linhas.append(f'[doc:{destino.id_documento}] evento {destino.numero_exibido} — '
                               f'{destino.descricao or "tipo não informado"}: {resumo}')
                 self.niveis.append(destino.nivel_sigilo)

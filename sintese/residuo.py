@@ -12,7 +12,7 @@ Devolve o desfecho; quem grava e move o contador é execucao.registrar_residuo.
 import logging
 from dataclasses import dataclass
 
-from . import esquemas, llm, mapeamento
+from . import esquemas, juncao, llm, mapeamento
 from .comum import identificador
 from .esquemas import VinculoResidual
 from .models import MapeamentoUnidade, ResiduoVinculo, Vinculo
@@ -36,8 +36,11 @@ def unidade_da_peca(documento):
 
 
 def _resumo(documento):
-    unidade = unidade_da_peca(documento)
-    return unidade.mapeamento.extracao.resultado.get('resumo', '') if unidade else ''
+    """O resumo do candidato: o de todas as faixas analisadas, juntas (sintese.juncao), não só o do começo."""
+    mapeamentos = MapeamentoUnidade.objects.filter(unidade__documento=documento, situacao__in=MapeamentoUnidade.COM_EXTRACAO
+                                                   ).select_related('extracao', 'unidade')
+    faixas = juncao.faixas_dos_mapeamentos(mapeamentos).get(documento.pk)
+    return juncao.juntar(faixas)['resumo'] if faixas else ''
 
 
 def mensagens(execucao, documento, unidade, texto, candidatos):

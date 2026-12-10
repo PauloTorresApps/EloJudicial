@@ -6,7 +6,8 @@ as situações. Conteúdo em sintese/dados/verificacao.toml (provisório até o 
 
 As regras do plano que nascem antes ficam onde nascem: decisao_nao_ingerida, bloqueado_por_sigilo,
 sigilo_nao_informado, numeracao_mudou, ordinal_ambiguo, integridade_divergente e autos_apartados no
-retrato; bloco_nao_segmentado nas unidades; falha_extracao é o peca_nao_analisada do MAP;
+retrato; bloco_nao_segmentado nas unidades; falha_extracao é o peca_nao_analisada do MAP, que também grava
+resultado_divergente_entre_trechos (sintese.juncao);
 vinculo_indeterminado na vinculação. Aqui ficam as que conferem a saída da consolidação.
 """
 
