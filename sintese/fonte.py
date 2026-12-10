@@ -5,20 +5,24 @@ Devolve dataclasses próprios, com o mínimo que a síntese usa:
 - os movimentos e documentos na ordem do processo, pela mesma regra das telas
   (judicial.sincronizacao.carregar → organizar_processo; judicial/docs/0007);
 - para cada documento da última ingestão concluída, a melhor ocorrência ingerida pelo próprio usuário
-  (ingestao/docs/0009; sintese/docs/0018).
+  (ingestao/docs/0009; sintese/docs/0018);
+- as intimações pendentes do próprio usuário no processo, ligadas ao polo da parte destinatária; o número do
+  documento do destinatário serve só para a ligação e não sai daqui (planos/olhadinha.md, seção 4).
 
 Tudo é filtrado pelo dono: processo ou arquivo de outro usuário levam a `NaoEncontrado`.
 """
 
+import unicodedata
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from django.db.models import Avg, Count
+from django.db.models import Avg, Count, Q
 
 from ingestao.models import ArquivoIngerido, LoteIngestao, PaginaExtraida
 from judicial import sincronizacao
 from judicial.mni.comum import POLOS, conferir_numeracao, formatar_numero_processo
-from judicial.models import Endereco, Parte, Pessoa, PessoaDocumento, Processo
+from judicial.models import (AvisoPendente, ConsultaAvisos, Endereco, Parte, Pessoa, PessoaDocumento, Processo,
+                             Representacao)
 
 
 # Situações das páginas sem texto aproveitável e o método do texto do próprio arquivo (ingestao/extracao.py).
@@ -317,3 +321,91 @@ def _ocorrencias(registro):
                            evento=a.evento, sequencia=a.sequencia)
         for id_doc, a in melhores.items()
     }
+
+
+# --- intimações pendentes do usuário (planos/olhadinha.md, E4) -----------------------------------------
+
+@dataclass(frozen=True)
+class IntimacaoPendente:
+    """O que o tribunal informou sobre uma intimação pendente. Nunca a data final do prazo (judicial/docs/0003)."""
+    tipo: str  # descrição do tipo de comunicação (Intimação, Citação...)
+    prazo: str  # como o tribunal informou ("10 dias", "Sem prazo"); vazio em "data certa"
+    disponibilizada_em: datetime | None
+    evento: int | None
+    urgente: bool
+    prazo_aberto: bool  # o eproc informa "Aberto" quando o prazo já começou a correr
+    destinatario: str  # o nome, como veio no aviso
+    polo: str  # código do polo da parte destinatária; vazio sem ligação
+    polo_descricao: str
+    ligacao: str  # documento, representante, nome ou vazio
+
+
+@dataclass(frozen=True)
+class Intimacoes:
+    consultadas_em: datetime | None  # a última consulta completa e bem-sucedida aos avisos do ambiente
+    pendentes: tuple[IntimacaoPendente, ...]
+
+
+def _normalizado(nome):
+    sem_acento = unicodedata.normalize('NFKD', nome or '').encode('ascii', 'ignore').decode()
+    return ' '.join(sem_acento.upper().split())
+
+
+def _polos_por_destinatario(registro):
+    """Três dicionários, {documento: polos} das partes, {documento: polos} dos representantes (os das partes
+    representadas) e {nome normalizado: polos} de partes e representantes; polos = {(código, descrição)}."""
+    def polo(parte):
+        return (parte.polo.codigo or SEM_CODIGO,
+                parte.polo.descricao or POLOS.get(parte.polo.codigo) or OUTROS_PARTICIPANTES)
+
+    por_documento, por_representante, por_nome = {}, {}, {}
+    partes = list(Parte.objects.filter(polo__processo=registro, pessoa__isnull=False).select_related('polo', 'pessoa'))
+    documentos = {}
+    for pk, codigo in PessoaDocumento.objects.filter(pessoa__processo=registro).values_list('pessoa_id', 'codigo'):
+        documentos.setdefault(pk, set()).add(codigo)
+    for pa in partes:
+        for documento in {pa.pessoa.documento_principal, *documentos.get(pa.pessoa_id, ())} - {''}:
+            por_documento.setdefault(documento, set()).add(polo(pa))
+        if pa.pessoa.nome:
+            por_nome.setdefault(_normalizado(pa.pessoa.nome), set()).add(polo(pa))
+    for r in Representacao.objects.filter(parte__polo__processo=registro).select_related('representante', 'parte__polo'):
+        if r.representante.documento_principal:
+            por_representante.setdefault(r.representante.documento_principal, set()).add(polo(r.parte))
+        por_nome.setdefault(_normalizado(r.representante.nome), set()).add(polo(r.parte))
+    return por_documento, por_representante, por_nome
+
+
+def _ligar(aviso, por_documento, por_representante, por_nome):
+    """(código, descrição, ligação) do polo do destinatário: pelo documento da parte, pelo do representante, pelo
+    nome. Destinatário que leva a mais de um polo fica sem ligação."""
+    tentativas = (('documento', por_documento.get(aviso.destinatario_documento) if aviso.destinatario_documento else None),
+                  ('representante', por_representante.get(aviso.destinatario_documento) if aviso.destinatario_documento else None),
+                  ('nome', por_nome.get(_normalizado(aviso.destinatario))))
+    for ligacao, polos in tentativas:
+        if polos:
+            if len(polos) > 1:
+                return '', '', ''
+            (codigo, descricao), = polos
+            return codigo, descricao, ligacao
+    return '', '', ''
+
+
+def intimacoes(usuario, processo_id):
+    """As intimações pendentes do usuário no processo, da mais antiga para a mais recente (regra R12: só as
+    dele), com o polo de cada uma."""
+    registro = processo_do_usuario(usuario, processo_id)
+    avisos = (AvisoPendente.objects.filter(usuario=usuario, pendente=True)
+              .filter(Q(processo=registro) | Q(processo__isnull=True, ambiente=registro.ambiente,
+                                               numero_processo=registro.numero))
+              .order_by('data_disponibilizacao', 'evento', 'pk'))
+    consulta = (ConsultaAvisos.objects.filter(usuario=usuario, ambiente=registro.ambiente, sucesso=True, tipos_aviso='')
+                .values_list('realizada_em', flat=True).first())
+    tabelas = _polos_por_destinatario(registro)
+    pendentes = []
+    for a in avisos:
+        polo, descricao, ligacao = _ligar(a, *tabelas)
+        pendentes.append(IntimacaoPendente(
+            tipo=a.tipo, prazo=a.prazo_descricao, disponibilizada_em=a.data_disponibilizacao, evento=a.evento,
+            urgente=a.urgente, prazo_aberto=a.prazo_aberto, destinatario=a.destinatario, polo=polo,
+            polo_descricao=descricao, ligacao=ligacao))
+    return Intimacoes(consultadas_em=consulta, pendentes=tuple(pendentes))

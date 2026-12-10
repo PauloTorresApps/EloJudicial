@@ -290,7 +290,9 @@ Depois da última fase, `concluir_consolidacao`:
 1. **Verifica** (sem LLM) a saída da IA contra os dados estruturados: `citacao_inexistente`,
    `citacao_natureza_incompativel`, `contradicao_resultado`, `omissao_ato_decisorio`,
    `vigencia_incorreta`, `vigencia_conflitante`, `efeito_sem_amparo`, `ordem_narrativa`,
-   `insumo_baixa_qualidade`. Antes, grava a vigência final das decisões. **Escore** (versão 3) = 100 − 20 por erro
+   `insumo_baixa_qualidade`. Antes, grava a vigência final das decisões. Depois, copia para a execução as
+   intimações pendentes do dono no processo, ligadas ao polo e com a hora da última consulta ao tribunal
+   ([0022](0022-intimacoes-pendentes-na-execucao.md)); elas não vão ao modelo nem ao texto editável. **Escore** (versão 3) = 100 − 20 por erro
    − 5 por aviso (mínimo 0; `decisao_nao_ingerida` não pesa).
 2. **Monta** a versão 1 pelo template `templates/sintese/sintese.md`: situação atual (do estado
    final), histórico por fase (das narrativas), alertas e a linha da perspectiva. Para o usuário,

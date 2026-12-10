@@ -66,6 +66,16 @@ class Execucao(models.Model):
         help_text='As partes do processo na preparação, na ordem do processo: [{nome, polo, polo_descricao}] '
                   '(planos/olhadinha.md, E1). As etapas seguintes usam estas, não as do processo atualizado.',
     )
+    intimacoes = models.JSONField(
+        'intimações pendentes', null=True, blank=True,
+        help_text='Cópia, na montagem, das intimações pendentes do dono no processo (planos/olhadinha.md, E4): '
+                  '[{tipo, prazo, disponibilizada_em, evento, urgente, prazo_aberto, destinatario, polo, '
+                  'polo_descricao, ligacao, documento}]. Vazio (nulo): execução anterior à E4 ou não montada.',
+    )
+    intimacoes_consultadas_em = models.DateTimeField(
+        'intimações consultadas em', null=True, blank=True,
+        help_text='A última consulta completa aos avisos do tribunal antes da cópia.',
+    )
     unidades_restantes = models.PositiveIntegerField(
         'unidades por analisar', default=0,
         help_text='Contador do fan-in do MAP (sintese/docs/0002): a tarefa que o leva a zero avança a execução.',

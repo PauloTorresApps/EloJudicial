@@ -3,8 +3,8 @@
 Situação: **proposta**, revista em 2026-12-10 com as decisões do responsável
 ([0014](../sintese/docs/0014-perspectiva-como-ponto-de-vista.md),
 [0015](../sintese/docs/0015-perspectiva-pelo-polo-e-riscos-por-regras.md),
-[0016](../sintese/docs/0016-decisoes-da-olhadinha.md)). Etapas E1 a E3 implementadas, a E2 medida (2026-12-10,
-seção 9.1) e a E3 conferida a seco (seção 9.2). A próxima é a E4.
+[0016](../sintese/docs/0016-decisoes-da-olhadinha.md)). Etapas E1 a E4 implementadas, a E2 medida (2026-12-10,
+seção 9.1), a E3 e a E4 conferidas a seco (seções 9.2 e 9.3). A próxima é a E5.
 
 A Olhadinha é um quadro lido em cerca de 30 segundos, no topo da síntese, que responde a seis perguntas:
 
@@ -240,7 +240,7 @@ Cada etapa é entregue com a suíte verde e ADR quando decidir algo novo.
 | **E1** ✅ 2026-12-10 | **Polos na execução e perspectiva pelo polo:** partes e polos gravados na preparação (campo novo, migração), índice com o código do polo, `perspectiva.py` e a tela de escolha pelos polos, execuções antigas de uma parte valendo como o polo dela, polo `CI` e `TC` sem descrição (V7) | Execução guarda os polos; índice estável byte a byte; a montagem não relê as partes (V4); tela lista AUTOR, RÉU, Terceiro… |
 | **E2** ✅ 2026-12-10 (medida: ver 9.1) | **Consolidação versão 2:** `ItemNovo.polos` e `DeltaFase.efeitos`, validação em `estado.problemas`, descrição no esquema | Código inválido volta ao modelo; em 3 processos reais do dev, ≥ 90% das determinações e obrigações com polo identificado (meta provisória); custo extra medido < 3% da consolidação |
 | **E3** ✅ 2026-12-10 ([0021](../sintese/docs/0021-vigencia-ampliada-e-situacao-do-processo.md); ver 9.2) | **Vigência ampliada (P7):** tabela TPU em `vigencia.toml`, efeitos da consolidação, situação do processo, `StatusDecisao` com os valores novos (migração), `vigencia_conflitante`, `efeito_sem_amparo` | Um teste por efeito; código fora da tabela e código filho de um código da tabela não mudam nada; casos do gabarito 1 a 3 corretos; tabela código → efeito apresentada ao responsável; a "Situação atual" já mostra a vigência nova |
-| **E4** | **Intimações (P2):** leitura em `fonte.py`, ligação ao polo, cópia na execução | Só as do dono; ligação por documento e por nome; nunca data final; sem documento, "Não foi possível localizar" |
+| **E4** ✅ 2026-12-10 ([0022](../sintese/docs/0022-intimacoes-pendentes-na-execucao.md); ver 9.3) | **Intimações (P2):** leitura em `fonte.py`, ligação ao polo, cópia na execução | Só as do dono; ligação por documento e por nome; nunca data final; sem documento, "Não foi possível localizar" |
 | **E5** | **Quadro, perguntas 1–4:** `olhadinha.py`, `dados/olhadinha.toml`, template, acima do texto na tela e nos arquivos | Toda linha com citação ou "Não foi possível localizar"; até 5 por pergunta; não aparece no texto editável |
 | **E6** | **Perguntas 5 e 6 e perspectiva:** recorte pelo polo, visão neutra por polo, riscos da seção 6, caixa de incompletude | Mesma execução vista pelo polo ativo, pelo passivo e neutra com os mesmos fatos; pontos de cada polo iguais na visão dele e no grupo dele na neutra; nunca "não precisa fazer nada" |
 | **E7** | **Linguagem e glossário:** `dados/glossario.toml`, rótulos simples, "Termos usados" | Todos os rótulos de situação, efeito e polo cobertos; PDF sem caracteres trocados por "?" |
@@ -317,6 +317,19 @@ dia, então nenhuma análise veio do cache (0006).
 - **Ainda sem teste real** dos efeitos sobre decisões: os casos 1 a 3 do gabarito estão como testes sintéticos
   (`sintese/tests/test_vigencia.py`). Gerar uma síntese nova do 5000976-87.2013.8.27.2733 mostraria a regressão
   `substituida` da execução 14 já aplicada na vigência.
+
+### 9.3 Entrega da E4 (2026-12-10)
+
+- `fonte.intimacoes`: só as pendentes do dono; ligação ao polo pelo documento da parte, pelo do representante
+  (polo das partes representadas) e pelo nome normalizado; destinatário em dois polos fica sem ligação. O número
+  do documento não sai do `fonte`.
+- Cópia em `Execucao.intimacoes` na montagem (migração 0013), com a hora da última consulta completa e
+  bem-sucedida aos avisos do ambiente; a de só urgentes não conta. Citação: o documento do evento; sem ele,
+  "Não foi possível localizar o documento do evento". Nunca a data final nem os parâmetros do aviso.
+- **Conferência a seco no dev:** das 482 intimações pendentes, 148 ligam pelo documento (145 AT, 3 PA); as 334
+  restantes são ao "MINISTÉRIO PÚBLICO" em processos em que ele não é parte cadastrada (inquéritos, sobretudo) e
+  ficam em "Intimações pendentes em seu nome". **Decisão em aberto para a E6:** ligar essas ao valor fixo
+  `ministerio_publico`. Os três processos com síntese no dev não têm intimação pendente.
 
 ---
 

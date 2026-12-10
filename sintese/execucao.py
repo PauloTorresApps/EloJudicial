@@ -12,7 +12,7 @@ from django.db import transaction
 from django.db.models import F, Max
 from django.utils import timezone
 
-from . import estado, fases, fonte, indice, juncao, montagem, ordem, unidades, verificacao, vigencia, vinculos
+from . import estado, fases, fonte, indice, intimacoes, juncao, montagem, ordem, unidades, verificacao, vigencia, vinculos
 from . import perspectiva as ponto_de_vista
 from .models import (Alerta, DecisaoGate, DocumentoAnalisado, EstadoFase, Execucao, MapeamentoUnidade, NarrativaFase,
                      ResiduoVinculo, Sintese, TransicaoExecucao, UnidadeAnalise, VersaoSintese)
@@ -309,7 +309,9 @@ def concluir_consolidacao(execucao):
     travada). A verificação vem antes, para os alertas dela entrarem no texto."""
     vigencia.aplicar(execucao)
     verificacao.verificar(execucao)
-    dados = fonte.ler(execucao.sintese.usuario, execucao.sintese.processo_id).dados
+    usuario, processo_id = execucao.sintese.usuario, execucao.sintese.processo_id
+    intimacoes.copiar(execucao, fonte.intimacoes(usuario, processo_id))  # planos/olhadinha.md, E4
+    dados = fonte.ler(usuario, processo_id).dados
     montagem.gerar_versao(execucao, dados)
     _transicionar(execucao, Estado.CONSOLIDANDO, Estado.CONSOLIDADA)
 
