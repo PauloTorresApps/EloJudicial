@@ -20,7 +20,7 @@ Citar um processo só pelo número CNJ formatado (`NNNNNNN-DD.AAAA.J.TR.OOOO`, c
 execução da síntese podem aparecer quando necessários.
 
 ## Trabalho em andamento
-- Plano da Olhadinha: `planos/olhadinha.md` (a seção 9 tem as etapas; E1 a E4 prontas, a próxima é a E5).
+- Plano da Olhadinha: `planos/olhadinha.md` (a seção 9 tem as etapas; E1 a E5 prontas, a próxima é a E6).
 - Fluxo da síntese: `sintese/docs/fluxo-da-sintese.md`; decisões em `sintese/docs/README.md`.
 
 ## Ambiente

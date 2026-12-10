@@ -12,7 +12,7 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.views.decorators.http import require_POST
 
-from . import apresentacao, documento, fonte, llm, progresso, tasks
+from . import apresentacao, documento, fonte, llm, olhadinha, progresso, tasks
 from . import perspectiva as ponto_de_vista
 from . import execucao as fluxo
 from .models import DecisaoGate, Execucao, Sintese
@@ -122,6 +122,8 @@ def _contexto_da_execucao(request, e):
     if versao:
         contexto['versao'] = versao
         contexto['texto'] = apresentacao.html(versao.markdown, e)
+        if quadro := olhadinha.markdown(e):  # planos/olhadinha.md: acima do texto, fora da edição (P5)
+            contexto['olhadinha'] = apresentacao.html(quadro, e)
         contexto['editavel'] = apresentacao.legivel(versao.markdown, e)
         contexto['versoes'] = list(e.versoes.order_by('numero'))
         if versao.versao_base_id:

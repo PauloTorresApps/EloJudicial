@@ -1,7 +1,7 @@
 """Documento da síntese confirmada, em Markdown e PDF (sintese/docs/0011), sem LLM.
 
 Só a versão que o dono confirmou vira documento: a decisão CONFIRMAR da execução diz qual versão, quem e
-quando. O texto é o mesmo da tela (`montagem.legivel`: citações "[evento 8.1, 0008_001_DECDESPA1]", nunca o
+quando. Antes da primeira seção vai a Olhadinha (sintese/docs/0023). O texto é o mesmo da tela (`montagem.legivel`: citações "[evento 8.1, 0008_001_DECDESPA1]", nunca o
 id_documento), com uma seção final que registra a confirmação. O PDF é desenhado pelo fpdf2 a partir do
 mesmo subconjunto de Markdown que a tela entende (títulos, listas, negrito, parágrafos), com as fontes
 padrão do PDF (Windows-1252, que cobre o português); caractere fora dela é aproximado ou vira "?".
@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from django.utils import timezone
 from fpdf import FPDF
 
-from . import montagem
+from . import montagem, olhadinha
 from .models import DecisaoGate, Execucao
 
 _NEGRITO = re.compile(r'\*\*(.+?)\*\*')
@@ -50,7 +50,9 @@ def _rodape(decisao, processo):
 
 
 def markdown(execucao, decisao, processo=None):
-    texto = montagem.legivel(decisao.versao_resultante.markdown, list(execucao.documentos.all())).rstrip()
+    # A Olhadinha vai antes da primeira seção, gerada dos dados da execução: a mesma em toda versão (P5).
+    texto = olhadinha.com_olhadinha(decisao.versao_resultante.markdown, execucao)
+    texto = montagem.legivel(texto, list(execucao.documentos.all())).rstrip()
     return f'{texto}\n\n{_rodape(decisao, processo)}'
 
 

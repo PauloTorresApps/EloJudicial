@@ -124,3 +124,8 @@ def tpu_fases():
 def verificacao():
     """A tabela da verificação (sintese/dados/verificacao.toml)."""
     return _ler('verificacao')
+
+
+def olhadinha():
+    """Textos e listas do quadro da Olhadinha (sintese/dados/olhadinha.toml)."""
+    return _ler('olhadinha')

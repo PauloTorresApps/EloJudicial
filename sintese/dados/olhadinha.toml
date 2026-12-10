@@ -1,0 +1,53 @@
+# Olhadinha: quadro no topo da síntese (planos/olhadinha.md, seção 5; sintese/docs/0023).
+#
+# Provisório (regra R3): textos e listas escritos como ponto de partida, a revisar pelo responsável e no C4.
+# A linguagem simples e o glossário vêm na E7.
+provisorio = true
+
+titulo = "Olhadinha"
+nota = "Quadro montado só com os dados desta síntese, sem nova consulta ao modelo de IA. Confira nas peças citadas."
+
+# Até quantas linhas por pergunta (P9); o resto vira "e mais N na Situação atual".
+max_por_pergunta = 5
+mais = "E mais {n} na Situação atual."
+nao_localizado = "Não foi possível localizar"
+nada = "Nada localizado nas peças analisadas."
+
+[perguntas]
+pe = "1. Em que pé está o processo?"
+valendo = "2. O que já foi decidido e continua valendo?"
+pendente = "3. O que está pendente?"
+mudou = "4. O que mudou por último?"
+
+# Último ato relevante (pergunta 1): o último documento não formal que seja ato decisório, tenha um destes
+# tipos (esquemas.TipoDeAto) ou seja origem de vínculo de uma das relações abaixo.
+[ultimo_ato]
+tipos = ["inicial", "resposta", "recurso", "contrarrazoes", "alegacoes_finais", "acordo_ou_transacao",
+         "manifestacao_ministerial", "laudo_ou_parecer"]
+relacoes = ["recorre", "impugna"]
+
+# Pergunta 2: itens que estão decididos e valendo.
+[valendo]
+pedido = ["deferido", "parcialmente_deferido"]
+medida = ["vigente"]
+obrigacao = ["em_aberto", "em_cumprimento"]
+# Decisões que deixaram de valer (StatusDecisao.Situacao): não entram. "suspensa" entra, como suspensa.
+decisoes_fora = ["reformada", "revogada", "reconsiderada", "anulada", "cassada", "substituida"]
+
+# Pergunta 3: itens pendentes, e decisões com recurso pendente.
+[pendente]
+pedido = ["pendente"]
+determinacao = ["pendente"]
+obrigacao = ["em_aberto", "em_cumprimento"]
+questao = ["aberta"]
+decisoes = ["recurso_pendente"]
+
+# Alertas de cobertura: se a execução tiver algum, o quadro avisa que a resposta pode estar incompleta.
+[cobertura]
+peca_nao_analisada = "peça(s) não analisada(s)"
+decisao_nao_ingerida = "decisão(ões) não ingerida(s)"
+peca_essencial_indisponivel = "peça(s) essencial(is) indisponível(is)"
+bloqueado_por_sigilo = "documento(s) bloqueado(s) pelo sigilo"
+sigilo_nao_informado = "documento(s) sem nível de sigilo informado"
+resultado_divergente_entre_trechos = "peça(s) com resultado divergente entre trechos"
+polo_nao_identificado = "item(ns) sem polo identificado"

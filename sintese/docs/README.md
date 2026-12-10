@@ -36,6 +36,7 @@ O fluxo completo da síntese (da solicitação à revisão do dono), em diagrama
 | [0020](0020-citacao-literal-por-letras-e-numeros.md) | A citação literal é conferida pelas letras e números | Aceita | 2026-12-10 |
 | [0021](0021-vigencia-ampliada-e-situacao-do-processo.md) | Vigência ampliada das decisões (movimentos, leitura das peças, recursos) e situação do processo | Aceita | 2026-12-10 |
 | [0022](0022-intimacoes-pendentes-na-execucao.md) | Intimações pendentes do dono copiadas para a execução, ligadas ao polo | Aceita | 2026-12-10 |
+| [0023](0023-quadro-da-olhadinha.md) | Quadro da Olhadinha gerado na exibição, perguntas 1 a 4 | Aceita | 2026-12-10 |
 
 ## Decisões em aberto
 
