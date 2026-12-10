@@ -3,8 +3,8 @@
 Situação: **proposta**, revista em 2026-12-10 com as decisões do responsável
 ([0014](../sintese/docs/0014-perspectiva-como-ponto-de-vista.md),
 [0015](../sintese/docs/0015-perspectiva-pelo-polo-e-riscos-por-regras.md),
-[0016](../sintese/docs/0016-decisoes-da-olhadinha.md)). Etapas E1 a E5 implementadas, a E2 medida (2026-12-10,
-seção 9.1), a E3 a E5 conferidas a seco (seções 9.2 a 9.4). A próxima é a E6.
+[0016](../sintese/docs/0016-decisoes-da-olhadinha.md)). Etapas E1 a E6 implementadas, a E2 medida (2026-12-10,
+seção 9.1), a E3 a E6 conferidas a seco (seções 9.2 a 9.5). A próxima é a E7.
 
 A Olhadinha é um quadro lido em cerca de 30 segundos, no topo da síntese, que responde a seis perguntas:
 
@@ -242,7 +242,7 @@ Cada etapa é entregue com a suíte verde e ADR quando decidir algo novo.
 | **E3** ✅ 2026-12-10 ([0021](../sintese/docs/0021-vigencia-ampliada-e-situacao-do-processo.md); ver 9.2) | **Vigência ampliada (P7):** tabela TPU em `vigencia.toml`, efeitos da consolidação, situação do processo, `StatusDecisao` com os valores novos (migração), `vigencia_conflitante`, `efeito_sem_amparo` | Um teste por efeito; código fora da tabela e código filho de um código da tabela não mudam nada; casos do gabarito 1 a 3 corretos; tabela código → efeito apresentada ao responsável; a "Situação atual" já mostra a vigência nova |
 | **E4** ✅ 2026-12-10 ([0022](../sintese/docs/0022-intimacoes-pendentes-na-execucao.md); ver 9.3) | **Intimações (P2):** leitura em `fonte.py`, ligação ao polo, cópia na execução | Só as do dono; ligação por documento e por nome; nunca data final; sem documento, "Não foi possível localizar" |
 | **E5** ✅ 2026-12-10 ([0023](../sintese/docs/0023-quadro-da-olhadinha.md); ver 9.4) | **Quadro, perguntas 1–4:** `olhadinha.py`, `dados/olhadinha.toml`, template, acima do texto na tela e nos arquivos | Toda linha com citação ou "Não foi possível localizar"; até 5 por pergunta; não aparece no texto editável |
-| **E6** | **Perguntas 5 e 6 e perspectiva:** recorte pelo polo, visão neutra por polo, riscos da seção 6, caixa de incompletude | Mesma execução vista pelo polo ativo, pelo passivo e neutra com os mesmos fatos; pontos de cada polo iguais na visão dele e no grupo dele na neutra; nunca "não precisa fazer nada" |
+| **E6** ✅ 2026-12-10 ([0024](../sintese/docs/0024-perguntas-5-e-6-e-recorte-pelo-polo.md); ver 9.5) | **Perguntas 5 e 6 e perspectiva:** recorte pelo polo, visão neutra por polo, riscos da seção 6, caixa de incompletude | Mesma execução vista pelo polo ativo, pelo passivo e neutra com os mesmos fatos; pontos de cada polo iguais na visão dele e no grupo dele na neutra; nunca "não precisa fazer nada" |
 | **E7** | **Linguagem e glossário:** `dados/glossario.toml`, rótulos simples, "Termos usados" | Todos os rótulos de situação, efeito e polo cobertos; PDF sem caracteres trocados por "?" |
 | **E8** | **Verificação:** regras da seção 8 (`vigencia_conflitante` e `efeito_sem_amparo` já entraram na E3, com o escore v3), escore v4 | Um positivo e um negativo por regra; escores antigos preservados |
 | **E9** | **Gabarito:** casos da seção 11 no conjunto do C4 | Resultado medido e registrado |
@@ -342,6 +342,18 @@ dia, então nenhuma análise veio do cache (0006).
   (encerramento, evento 160) não tem peça.
 - **Observação para a E7:** as descrições dos itens vêm da consolidação e podem ser longas; a obrigação em aberto
   aparece nas perguntas 2 e 3, como manda a seção 5.
+
+### 9.5 Entrega da E6 (2026-12-10)
+
+- Perguntas 5 e 6 por polo, pela mesma função na visão do polo e no grupo dele na neutra; destaque dos itens do
+  polo nas perguntas 2 a 4. Testes: as três visões com os mesmos fatos, os grupos iguais às visões, cada regra
+  de risco e nunca "não precisa fazer nada".
+- **Divergências do texto do plano**, registradas na 0024: "pedido contra o polo" ficou só na pergunta 6 (o estado
+  diz quem pediu, não contra quem); as lacunas viram uma linha por tipo de alerta.
+- **Conferência a seco** no 5000976-87.2013.8.27.2733 (execução 206, estado da versão 1, sem polos nos itens):
+  nada dirigido a polo; a pergunta 6 mostra só a lacuna das 15 decisões não ingeridas, numa linha. Falta ver as
+  perguntas 5 e 6 numa execução real gerada depois da E2.
+- **Continua em aberto:** ligar ao valor `ministerio_publico` as intimações ao MP que não é parte (0022).
 
 ---
 

@@ -18,6 +18,23 @@ pe = "1. Em que pé está o processo?"
 valendo = "2. O que já foi decidido e continua valendo?"
 pendente = "3. O que está pendente?"
 mudou = "4. O que mudou por último?"
+# {polo}: o nome do polo como o tribunal o dá (perspectiva.nome_do_polo).
+fazer = "5. O que {polo} precisa fazer?"
+fazer_neutra = "5. Algum polo precisa fazer algo?"
+riscos = "6. Pontos de atenção para {polo}"
+riscos_neutra = "6. Pontos de atenção por polo"
+
+# Textos das perguntas 5 e 6 (planos/olhadinha.md, seções 5 e 6).
+[textos]
+nada_a_fazer = "Nenhuma providência localizada nas peças analisadas."
+nada_de_riscos = "Nenhum ponto de atenção localizado nas peças analisadas."
+talvez_incompleta = "Esta resposta pode estar incompleta: veja o aviso no início do quadro."
+nao_substitui = "A síntese não substitui a leitura das intimações no sistema do tribunal."
+nao_e_parecer = "Apoio à leitura, não é parecer jurídico."
+sem_polo = "Intimações pendentes em seu nome, sem polo identificado"
+# Destaque na visão de um polo: itens do polo primeiro, com a marca.
+do_seu_polo = "do seu polo"
+ao_seu_polo = "dirigido ao seu polo"
 
 # Último ato relevante (pergunta 1): o último documento não formal que seja ato decisório, tenha um destes
 # tipos (esquemas.TipoDeAto) ou seja origem de vínculo de uma das relações abaixo.
@@ -51,3 +68,29 @@ bloqueado_por_sigilo = "documento(s) bloqueado(s) pelo sigilo"
 sigilo_nao_informado = "documento(s) sem nível de sigilo informado"
 resultado_divergente_entre_trechos = "peça(s) com resultado divergente entre trechos"
 polo_nao_identificado = "item(ns) sem polo identificado"
+
+# Pergunta 5: o que se dirige ao polo (ou a todos os polos) e ainda depende dele.
+[fazer]
+determinacao = ["pendente"]
+obrigacao = ["em_aberto", "em_cumprimento"]
+
+# Pergunta 6: pontos de atenção, só por regras (P10, sintese/docs/0015), na ordem abaixo. Rótulo de cada regra.
+[riscos]
+prazo_pendente = "Prazo ou providência pendente"
+obrigacao_contra = "Obrigação em aberto"
+medida_contra = "Medida em vigor"
+pedido_negado = "Pedido do polo negado, sem recurso registrado"
+decisao_favoravel_atacada = "Decisão favorável ao polo com recurso pendente ou suspensa"
+decisao_favoravel_desfeita = "Decisão favorável ao polo desfeita"
+pedido_contra_pendente = "Pedido de outro polo ainda sem decisão"
+processo_suspenso_ou_extinto = "Processo {situacao}"
+lacuna = "Lacuna nas peças analisadas"
+
+[regras_de_risco]
+pedido_negado = ["indeferido", "prejudicado"]
+pedido_favoravel = ["deferido", "parcialmente_deferido"]
+decisao_atacada = ["recurso_pendente", "suspensa"]
+decisao_desfeita = ["reformada", "parcialmente_reformada", "revogada", "reconsiderada", "anulada", "cassada",
+                    "substituida"]
+# Alertas que viram lacuna: o documento citado no alerta.
+lacunas = ["decisao_nao_ingerida", "peca_essencial_indisponivel"]

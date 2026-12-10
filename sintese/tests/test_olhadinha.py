@@ -121,3 +121,141 @@ class Exibicao(BaseConsolidacao):
         self.assertIn('[evento 2.1, 0002_001_DECDESPA1]', md)
         self.assertNotIn(DECISAO, md)
         self.assertTrue(self.client.get(reverse('sintese:baixar', args=[e.pk, 'pdf'])).content.startswith(b'%PDF-'))
+
+
+# --- E6: perguntas 5 e 6 e perspectiva --------------------------------------------------------------
+
+from sintese.tests.test_intimacoes import ComAvisos  # noqa: E402
+
+SUSPENSAO_POR_DECISAO = 898
+MARCAS = re.compile(r' \((do seu polo|dirigido ao seu polo)\)')
+
+
+def com(base, **campos):
+    return {**base, **campos}
+
+
+class Perspectiva(ComAvisos, BaseConsolidacao):
+    def gerar_com_polos(self):
+        self.aviso('PESSOA AUTORA EXEMPLO', '11144477735', evento=2)  # intimação ligada ao polo ativo
+        itens = [
+            com(item('ordem-ao-reu', 'pendente', categoria='determinacao', polos=('PA',)), descricao='Apresentar defesa',
+                prazo_dias=10),
+            com(item('pagar-custas', 'em_aberto', categoria='obrigacao', polos=('AT',)), descricao='Pagar as custas'),
+            com(item('pedido-do-autor', 'pendente', polos=('AT',)), descricao='Pedido de perícia'),
+            com(item('cautelar', 'vigente', categoria='medida', polos=('PA',)), descricao='Proibição de contato'),
+            com(item('pedido-do-reu', 'indeferido', polos=('PA',)), descricao='Pedido de liberdade'),
+        ]
+        e, _ = self.uma_fase(delta(itens), narrativa())
+        return e
+
+    def visao(self, e, polo):
+        perspectiva = {} if polo is None else {'polo': polo, 'polo_descricao': {'AT': '', 'PA': ''}[polo]}
+        Execucao.objects.filter(pk=e.pk).update(perspectiva=perspectiva)
+        e.refresh_from_db()
+        return olhadinha.markdown(e)
+
+    def test_mesmos_fatos_nas_tres_visoes(self):
+        e = self.gerar_com_polos()
+        visoes = [self.visao(e, polo) for polo in (None, 'AT', 'PA')]
+        for n in (1, 2, 3, 4):
+            fatos = [sorted(MARCAS.sub('', l) for l in secao(v, n) if LINHA.match(l)) for v in visoes]
+            with self.subTest(pergunta=n):
+                self.assertEqual(fatos[0], fatos[1])
+                self.assertEqual(fatos[0], fatos[2])
+        # O destaque: na visão do réu, o que é dele vem primeiro, marcado.
+        primeira = next(l for l in secao(visoes[2], 3) if LINHA.match(l))
+        self.assertIn('Apresentar defesa', primeira)
+        self.assertIn('(dirigido ao seu polo)', primeira)
+        self.assertNotIn('seu polo', visoes[0])
+
+    def test_o_que_cada_polo_precisa_fazer(self):
+        e = self.gerar_com_polos()
+        autor = '\n'.join(secao(self.visao(e, 'AT'), 5))
+        self.assertIn('Intimação, prazo de 10 dias', autor)  # a intimação ligada a ele vem primeiro
+        self.assertIn('Pagar as custas', autor)
+        self.assertNotIn('Apresentar defesa', autor)
+        reu = '\n'.join(secao(self.visao(e, 'PA'), 5))
+        self.assertIn('Apresentar defesa', reu)
+        self.assertNotIn('Intimação, prazo', reu)
+        self.assertIn('A síntese não substitui a leitura das intimações', reu)
+
+    def test_pontos_de_atencao_por_regras(self):
+        e = self.gerar_com_polos()
+        reu = '\n'.join(secao(self.visao(e, 'PA'), 6))
+        self.assertIn('Apoio à leitura, não é parecer jurídico.', reu)
+        for esperado in ('**Prazo ou providência pendente**: Apresentar defesa', '**Medida em vigor**: Proibição de contato',
+                         '**Pedido do polo negado, sem recurso registrado**: Pedido de liberdade',
+                         '**Pedido de outro polo ainda sem decisão**: Pedido de perícia'):
+            self.assertIn(esperado, reu)
+        autor = '\n'.join(secao(self.visao(e, 'AT'), 6))
+        self.assertIn('**Prazo ou providência pendente**: Intimação', autor)
+        self.assertIn('**Obrigação em aberto**: Pagar as custas', autor)
+        self.assertNotIn('Pedido de outro polo', autor)  # o réu não tem pedido pendente
+        self.assertNotIn('Proibição de contato', autor)
+
+    def test_grupo_do_polo_na_neutra_igual_a_visao_dele(self):
+        e = self.gerar_com_polos()
+        neutra = self.visao(e, None)
+        for polo, nome in (('AT', 'Polo ativo'), ('PA', 'Polo passivo')):
+            for n in (5, 6):
+                linhas = [l for l in secao(self.visao(e, polo), n) if LINHA.match(l)]
+                grupos = '\n'.join(secao(neutra, n)).split('\n**')
+                grupo = next(g for g in grupos if g.startswith(f'{nome}**'))
+                with self.subTest(polo=polo, pergunta=n):
+                    self.assertTrue(linhas)
+                    self.assertEqual(linhas, [l for l in grupo.splitlines() if LINHA.match(l)])
+
+    def test_nunca_diz_que_nao_precisa_fazer_nada(self):
+        e, _ = self.uma_fase(delta([item(situacao='deferido')]), narrativa())
+        for polo in (None, 'AT', 'PA'):
+            quadro = self.visao(e, polo)
+            self.assertNotIn('não precisa', quadro.lower())
+            self.assertIn('Nenhuma providência localizada nas peças analisadas.', '\n'.join(secao(quadro, 5)))
+
+    def test_intimacao_sem_polo_aparece_a_parte(self):
+        self.aviso('MINISTÉRIO PÚBLICO', evento=2)
+        e, _ = self.uma_fase(delta([item(situacao='deferido')]), narrativa())
+        quinta = '\n'.join(secao(self.visao(e, 'PA'), 5))
+        self.assertIn('**Intimações pendentes em seu nome, sem polo identificado**', quinta)
+
+    def test_processo_suspenso(self):
+        self.evento(3, complementos=[], codigo_tpu=SUSPENSAO_POR_DECISAO)  # evento sem documento
+        e, _ = self.uma_fase(delta([item(situacao='deferido')]), narrativa())
+        self.assertIn('**Processo suspenso** desde o evento 3', '\n'.join(secao(self.visao(e, 'AT'), 6)))
+        self.assertIn('processo suspenso (evento 3)', '\n'.join(secao(self.visao(e, 'AT'), 1)))
+
+    def test_lacuna_numa_linha_por_tipo(self):
+        self.com_paginas(INICIAL, 'Petição inicial.')
+        e, _ = self.gerar(peca('inicial', trecho='Petição inicial.'), delta([item(documentos=(INICIAL,))]),
+                          narrativa(f'A inicial [doc:{INICIAL}].'))
+        sexta = [l for l in secao(self.visao(e, 'PA'), 6) if LINHA.match(l)]  # o pedido pendente é do réu
+        self.assertEqual(sexta, [f'- **Lacuna nas peças analisadas**: 1 decisão(ões) não ingerida(s), que a síntese não '
+                                 f'considera; a mais recente [doc:{DECISAO}]'])
+
+
+class DecisaoFavoravel(BaseConsolidacao):
+    """Pedido do polo deferido cuja decisão está atacada por recurso ou foi desfeita no julgamento."""
+
+    def gerar(self, resultado):
+        self.com_paginas(DECISAO, TEXTO_DECISAO)
+        d3 = self.evento(3, 'APELAÇÃO', texto='Recorre da decisão.')
+        respostas = [peca('decisao', resultado='deferido', trecho=TEXTO_DECISAO),
+                     peca('recurso', [(DECISAO, 'recorre')], trecho='Recorre da decisão.')]
+        if resultado:
+            self.evento(4, 'DECISÃO', texto='Dou provimento.')
+            respostas.append(peca('decisao', [(d3, 'aprecia')], resultado, trecho='Dou provimento.'))
+        respostas += [residuo('sem_vinculo'), delta([item(situacao='deferido', polos=('AT',))]), narrativa()]
+        e, _ = super().gerar(*respostas)
+        Execucao.objects.filter(pk=e.pk).update(perspectiva={'polo': 'AT', 'polo_descricao': ''})
+        e.refresh_from_db()
+        return '\n'.join(secao(olhadinha.markdown(e), 6))
+
+    def test_com_recurso_pendente(self):
+        self.assertIn('**Decisão favorável ao polo com recurso pendente ou suspensa**: Liberdade provisória',
+                      self.gerar(None))
+
+    def test_reformada(self):
+        sexta = self.gerar('provido')
+        self.assertIn('**Decisão favorável ao polo desfeita**: Liberdade provisória', sexta)
+        self.assertNotIn('recurso pendente', sexta)

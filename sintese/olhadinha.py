@@ -5,14 +5,16 @@ Montado só por código (regra R1), a cada exibição, a partir dos dados imutá
 entra no Markdown da versão (P5): a tela o põe acima do texto, e os arquivos baixados, antes da primeira seção.
 Execuções anteriores às intimações copiadas (E4) não têm Olhadinha (P4).
 
-Esta etapa (E5) responde às perguntas 1 a 4; as perguntas 5 e 6 e o recorte pela perspectiva são da E6, e a
-linguagem simples com o glossário, da E7. Toda linha de item termina com a citação [doc:<id>] (convertida na
+Perguntas 1 a 4 (E5): os mesmos fatos em qualquer perspectiva; no ponto de vista de um polo, os itens dele vêm
+primeiro, marcados. Perguntas 5 e 6 (E6, sintese/docs/0024): o recorte pelo polo escolhido ou, na visão neutra,
+um grupo por polo, calculado pela mesma função (o grupo de um polo na neutra é igual à visão dele). Os pontos de
+atenção são só por regras (P10). A linguagem simples com o glossário é da E7. Toda linha de item termina com a citação [doc:<id>] (convertida na
 exibição para "[evento N.S, arquivo]") ou com "Não foi possível localizar" (P3).
 """
 
 from django.utils import timezone
 
-from . import montagem
+from . import intimacoes, montagem, perspectiva
 from .comum import identificador
 from .consolidacao import nome_da_fase
 from .models import EstadoFase, StatusDecisao
@@ -44,6 +46,9 @@ class Quadro:
         self.status = list(StatusDecisao.objects.filter(execucao=execucao)
                            .select_related('documento', 'alterada_por').order_by('documento__chave_ordem'))
         self.vinculos = list(execucao.vinculos.select_related('origem', 'destino'))
+        self.polo = perspectiva.chave(execucao.perspectiva) if execucao.perspectiva else None  # None: neutra
+        self.polos = perspectiva.polos(execucao.partes or [])
+        self.status_por_id = {st.documento.id_documento: st for st in self.status}
 
     # --- peças e citações -------------------------------------------------------------------------
 
@@ -67,27 +72,40 @@ class Quadro:
 
     # --- linhas -----------------------------------------------------------------------------------
 
-    def item(self, item):
+    def dirigido(self, item, polo):
+        """O item é do polo (pedido feito por ele) ou se dirige a ele ou a todos os polos."""
+        polos = item.get('polos') or []
+        return polo in polos or (item['categoria'] != 'pedido' and 'todos_os_polos' in polos)
+
+    def relevante(self, item):
+        return self.polo is not None and self.dirigido(item, self.polo)
+
+    def item(self, item, rotulo=None, marcar=True):
+        """A linha do item. `marcar`: o destaque do polo da perspectiva (só nas perguntas 2 a 4; nas 5 e 6 tudo já
+        é do polo, e o grupo de um polo na visão neutra tem de ser igual à visão dele)."""
         situacao = montagem.SITUACOES.get(item['situacao'], item['situacao'])
         envolvido = f' ({item["envolvido"]})' if item.get('envolvido') else ''
         prazo = f', prazo de {item["prazo_dias"]} dias' if item.get('prazo_dias') else ''
-        return f'**{situacao}**: {item["descricao"]}{envolvido}{prazo}{self.citar(*item["documentos"])}'
+        marca = ''
+        if marcar and self.relevante(item):
+            marca = f' ({self.t["textos"]["do_seu_polo" if item["categoria"] == "pedido" else "ao_seu_polo"]})'
+        return f'**{rotulo or situacao}**: {item["descricao"]}{envolvido}{prazo}{marca}{self.citar(*item["documentos"])}'
 
     def decisao(self, status):
         rotulo = StatusDecisao.Situacao(status.situacao).label.lower()
         resultado = f', resultado: {r}' if (r := self.resultado(status.documento)) else ''
         return f'**{rotulo}**: {self.nome(status.documento)}{resultado}{self.citar(status.documento.id_documento)}'
 
-    def limitar(self, linhas):
+    def limitar(self, linhas, nada=None, mais=True):
         """Até `max_por_pergunta` linhas, mais "E mais N na Situação atual"; vazio vira `nada`."""
         maximo = self.t['max_por_pergunta']
         if not linhas:
-            return [self.t['nada']]
+            return [nada or self.t['nada']]
         nao_localizado = f'. {self.t["nao_localizado"]}'
         # Descrição que já termina em ponto não ganha outro antes de "Não foi possível localizar".
         saida = [f'- {linha.replace("." + nao_localizado, nao_localizado)}' for linha in linhas[:maximo]]
         if len(linhas) > maximo:
-            saida.append(self.t['mais'].format(n=len(linhas) - maximo))
+            saida.append(self.t['mais'].format(n=len(linhas) - maximo) if mais else f'E mais {len(linhas) - maximo}.')
         return saida
 
     def itens(self, filtros):
@@ -135,14 +153,15 @@ class Quadro:
 
     def valendo(self):
         regra = self.t['valendo']
-        linhas = [(p, self.item(i)) for p, i in self.itens(regra)]
-        linhas += [(s.documento.chave_ordem, self.decisao(s)) for s in self.status
+        linhas = [(not self.relevante(i), -p, self.item(i)) for p, i in self.itens(regra)]
+        linhas += [(True, -s.documento.chave_ordem, self.decisao(s)) for s in self.status
                    if s.situacao not in regra['decisoes_fora']]
-        return [texto for _, texto in sorted(linhas, key=lambda par: -par[0])]
+        return [texto for *_, texto in sorted(linhas, key=lambda x: x[:2])]
 
     def pendente(self):
         regra = self.t['pendente']
-        itens = sorted(self.itens(regra), key=lambda par: (not par[1].get('prazo_dias'), -par[0]))
+        itens = sorted(self.itens(regra), key=lambda par: (not self.relevante(par[1]), not par[1].get('prazo_dias'),
+                                                            -par[0]))
         linhas = [self.item(i) for _, i in itens]
         linhas += [self.decisao(s) for s in reversed(self.status) if s.situacao in regra['decisoes']]
         return linhas
@@ -155,9 +174,11 @@ class Quadro:
         ultimo = consolidadas[-1]
         delta, itens = ultimo.delta, ultimo.estado.get('itens', {})
         linhas = []
-        for novo in delta.get('novos', []):
+        novos = sorted(delta.get('novos', []), key=lambda n: not self.relevante(itens.get(n['chave'], n)))
+        for novo in novos:
             situacao = montagem.SITUACOES.get(novo['situacao'], novo['situacao'])
-            linhas.append(f'Novo: {novo["descricao"]} (**{situacao}**){self.citar(*novo["documentos"])}')
+            marca = f' ({self.t["textos"]["ao_seu_polo"]})' if self.relevante(itens.get(novo['chave'], novo)) else ''
+            linhas.append(f'Novo: {novo["descricao"]} (**{situacao}**){marca}{self.citar(*novo["documentos"])}')
         for m in delta.get('mudancas', []):
             descricao = itens.get(m['chave'], {}).get('descricao', m['chave'])
             situacao = montagem.SITUACOES.get(m['situacao'], m['situacao'])
@@ -170,6 +191,103 @@ class Quadro:
         if ultimo.fase.ordem < self.fases[-1].ordem:
             cabecalho += ' as fases seguintes não têm peça analisada.'
         return cabecalho, linhas
+
+    # --- perguntas 5 e 6: pelo polo ------------------------------------------------------------------
+
+    def nome_do_polo(self, codigo):
+        polo = next((p for p in self.polos if p.codigo == codigo), None)
+        if polo is None:
+            return codigo
+        return perspectiva.nome_do_polo(perspectiva.de_polo(polo))
+
+    def intimacoes_do_polo(self, polo):
+        return intimacoes.por_polo(self.execucao).get(polo, [])
+
+    def fazer(self, polo):
+        """O que se dirige ao polo (ou a todos) e depende dele: intimações ligadas a ele e determinações e
+        obrigações pendentes; primeiro as intimações, depois o que tem prazo, depois o mais recente."""
+        regra = self.t['fazer']
+        linhas = [intimacoes.linha(i) for i in self.intimacoes_do_polo(polo)]
+        itens = [(p, i) for p, i in self.itens(regra) if self.dirigido(i, polo)]
+        itens.sort(key=lambda par: (not par[1].get('prazo_dias'), -par[0]))
+        return linhas + [self.item(i, marcar=False) for _, i in itens]
+
+    def decisoes_do_item(self, item):
+        return [self.status_por_id[i] for i in map(identificador, item['documentos']) if i in self.status_por_id]
+
+    def pontos(self, polo):
+        """Os pontos de atenção do polo, pelas regras da seção 6 do plano, na ordem da tabela [riscos]."""
+        rotulos, regra = self.t['riscos'], self.t['regras_de_risco']
+        itens = sorted(self.final.get('itens', {}).values(), key=lambda i: -self.posicao(i['documentos']))
+        do_polo = [i for i in itens if self.dirigido(i, polo)]
+        pontos = {r: [] for r in rotulos}
+        pontos['prazo_pendente'] += [f'**{rotulos["prazo_pendente"]}**: {intimacoes.linha(i)}'
+                                     for i in self.intimacoes_do_polo(polo)]
+        for i in do_polo:
+            c, s = i['categoria'], i['situacao']
+            decisoes = self.decisoes_do_item(i)
+            if c == 'determinacao' and s == 'pendente':
+                pontos['prazo_pendente'].append(self.item(i, rotulos['prazo_pendente'], marcar=False))
+            elif c == 'obrigacao' and s in ('em_aberto', 'em_cumprimento'):
+                pontos['obrigacao_contra'].append(self.item(i, rotulos['obrigacao_contra'], marcar=False))
+            elif c == 'medida' and s == 'vigente':
+                pontos['medida_contra'].append(self.item(i, rotulos['medida_contra'], marcar=False))
+            elif c == 'pedido' and s in regra['pedido_negado'] and not any(d.recurso_id for d in decisoes):
+                pontos['pedido_negado'].append(self.item(i, rotulos['pedido_negado'], marcar=False))
+            elif c == 'pedido' and s in regra['pedido_favoravel']:
+                if any(d.situacao in regra['decisao_desfeita'] for d in decisoes):
+                    pontos['decisao_favoravel_desfeita'].append(self.item(i, rotulos['decisao_favoravel_desfeita'], marcar=False))
+                elif any(d.situacao in regra['decisao_atacada'] for d in decisoes):
+                    pontos['decisao_favoravel_atacada'].append(self.item(i, rotulos['decisao_favoravel_atacada'], marcar=False))
+        outros = {p.codigo for p in self.polos} - {polo}
+        pontos['pedido_contra_pendente'] += [
+            self.item(i, rotulos['pedido_contra_pendente'], marcar=False) for i in itens
+            if i['categoria'] == 'pedido' and i['situacao'] == 'pendente' and outros & set(i.get('polos') or [])]
+        processo = self.final.get('processo')
+        if processo and processo['situacao'] != 'em_andamento':
+            nome = vigencia()['situacoes_do_processo'].get(processo['situacao'], processo['situacao'])
+            documentos = [d.id_documento for d in self.pecas.por_evento.get(processo['evento'], [])]
+            pontos['processo_suspenso_ou_extinto'].append(
+                f'**{rotulos["processo_suspenso_ou_extinto"].format(situacao=nome)}** desde o evento '
+                f'{processo["evento"]}{self.citar(*documentos)}')
+        # Uma linha por tipo de alerta, citando a peça mais recente: 15 despachos não ingeridos não podem empurrar
+        # os outros pontos para fora do limite.
+        documentos_por_regra = {}
+        for alerta in self.execucao.alertas.filter(regra__in=regra['lacunas']):
+            documentos_por_regra.setdefault(alerta.regra, []).extend(alerta.documentos)
+        for r in regra['lacunas']:
+            if r in documentos_por_regra:
+                n = self.execucao.alertas.filter(regra=r).count()
+                pontos['lacuna'].append(f'**{rotulos["lacuna"]}**: {n} {self.t["cobertura"][r]}, que a síntese não '
+                                        f'considera; a mais recente{self.citar(*documentos_por_regra[r])}')
+        return [linha for r in rotulos for linha in pontos[r]]
+
+    def por_polo(self, funcao, nada):
+        """As linhas de `funcao` para o polo da perspectiva ou, na neutra, um grupo por polo (o mesmo recorte)."""
+        if self.polo is not None:
+            return self.limitar(funcao(self.polo), nada, mais=False)
+        saida = []
+        for p in self.polos:
+            saida += [f'**{self.nome_do_polo(p.codigo)}**', '', *self.limitar(funcao(p.codigo), nada, mais=False), '']
+        return saida or [nada]
+
+    def pergunta_5(self):
+        t = self.t['textos']
+        titulo = (self.t['perguntas']['fazer'].format(polo=self.nome_do_polo(self.polo)) if self.polo is not None
+                  else self.t['perguntas']['fazer_neutra'])
+        saida = [f'### {titulo}', '', intimacoes.consultadas(self.execucao), '',
+                 *self.por_polo(self.fazer, t['nada_a_fazer']), '']
+        if sem_polo := self.intimacoes_do_polo(''):
+            saida += [f'**{t["sem_polo"]}**', '', *self.limitar([intimacoes.linha(i) for i in sem_polo], mais=False), '']
+        if self.incompleta():
+            saida += [t['talvez_incompleta'], '']
+        return saida + [t['nao_substitui'], '']
+
+    def pergunta_6(self):
+        t = self.t['textos']
+        titulo = (self.t['perguntas']['riscos'].format(polo=self.nome_do_polo(self.polo)) if self.polo is not None
+                  else self.t['perguntas']['riscos_neutra'])
+        return [f'### {titulo}', '', t['nao_e_parecer'], '', *self.por_polo(self.pontos, t['nada_de_riscos']), '']
 
     def incompleta(self):
         """A frase "Esta resposta pode estar incompleta", com os alertas de cobertura, ou ''."""
@@ -195,7 +313,9 @@ class Quadro:
         if cabecalho:
             saida += [cabecalho, '']
         saida += [*self.limitar(linhas), '']
-        return '\n'.join(saida)
+        saida += self.pergunta_5()
+        saida += self.pergunta_6()
+        return '\n'.join(saida).rstrip() + '\n'
 
 
 def markdown(execucao):
