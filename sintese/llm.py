@@ -82,6 +82,10 @@ LIMITES_PADRAO = {
     'consolidar': (16_000, 4_000),
     'narrar': (16_000, 4_000),
 }
+
+# Temperatura por etapa (sintese/docs/0045): zero onde a tarefa é extração, classificação ou estado; uma margem mínima
+# na redação. Modelo que não aceita o parâmetro (Claude Haiku 5.5) o ignora: o OpenRouter o descarta.
+TEMPERATURA_PADRAO = {'mapear': '0', 'vincular': '0', 'consolidar': '0', 'narrar': '0.15'}
 DESCRICOES = {
     'mapear': 'Síntese: extração estruturada de cada peça',
     'vincular': 'Síntese: a que documento anterior a peça se refere',
@@ -117,6 +121,7 @@ def criar_perfis(modelos):
             chave=chave, descricao=DESCRICOES[semente] + (' (reforço)' if semente != etapa else ''), modelo=modelo,
             prompt_sistema=(PROMPTS_PADRAO / f'{PERFIS[semente]}.md').read_text(encoding='utf-8').strip(),
             max_tokens=max_tokens, parametros_extras={'reasoning': {'max_tokens': raciocinio}},
+            temperatura=Decimal(TEMPERATURA_PADRAO[semente]),
             negar_coleta_dados=True, somente_zdr=True,
         )
         resultado[chave] = True

@@ -63,6 +63,8 @@ class Perfis(BaseLLM):
         perfil = Perfil.objects.get(chave='sintese-mapear')
         self.assertEqual((perfil.modelo.identificador, perfil.somente_zdr, perfil.negar_coleta_dados), (QWEN, True, True))
         self.assertIn('Fidelidade absoluta', perfil.prompt_sistema)
+        self.assertEqual(perfil.temperatura, 0)  # sintese/docs/0045
+        self.assertEqual(Perfil.objects.get(chave='sintese-narrar').temperatura, Decimal('0.15'))
         self.assertEqual(perfil.parametros_extras, {'reasoning': {'max_tokens': 2000}})
         self.assertEqual(Perfil.objects.get(chave='sintese-narrar').modelo.identificador, LUNA)
 
