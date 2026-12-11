@@ -194,7 +194,7 @@ class ExtracaoPeca:
 
 # --- Vinculação: resíduo por LLM (S5, camada 4) ---------------------------------------------------
 
-VERSAO_VINCULO_RESIDUAL = 3  # 2: situação contexto (sintese/docs/0038); 3: ato excluído é contexto (0039)
+VERSAO_VINCULO_RESIDUAL = 4  # 2: contexto (sintese/docs/0038); 3: ato excluído (0039); 4: prompt novo (0042)
 
 SituacaoDoVinculo = Literal['vinculado', 'sem_vinculo', 'contexto', 'indeterminado']
 
@@ -205,11 +205,12 @@ class VinculoResidual:
     vinculado quando o texto mostra a ligação (documento, relacao e trecho preenchidos); sem_vinculo quando a
     peça não se refere a nenhum documento anterior (por exemplo, a petição inicial ou um documento de prova
     avulso); contexto quando a peça trata da situação geral do processo ou de um fato já registrado nos autos
-    (por exemplo, a decisão que recebe a denúncia, o despacho que impulsiona o processo, a comunicação de que o
-    mandado de prisão foi cumprido, o despacho que exclui outro juntado por equívoco), ou de um ato que não existe
-    mais nos autos (excluído ou cancelado), sem responder a uma peça específica entre os candidatos; indeterminado só
-    quando a peça responde a uma peça específica, mas o texto não permite dizer com segurança qual. Fora de
-    vinculado, documento, relacao e trecho são nulos. relacao: impugna, recorre, aprecia (decide sobre), cumpre, responde,
+    (por exemplo, o despacho que só impulsiona o processo, a comunicação de que o mandado de prisão foi cumprido, o
+    despacho que exclui outro juntado por equívoco), ou de um ato que não existe mais nos autos (excluído ou
+    cancelado), sem responder a uma peça específica entre os candidatos; indeterminado só quando a peça responde a
+    uma peça específica, mas o texto não permite dizer com segurança qual, ou ela não está entre os candidatos.
+    A decisão que recebe a denúncia aprecia a denúncia (vinculado). Fora de vinculado, documento, relacao e trecho
+    são nulos. relacao: impugna, recorre, aprecia (decide sobre), cumpre, responde,
     complementa ou menciona."""
     situacao: SituacaoDoVinculo
     documento: str | None

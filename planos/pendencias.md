@@ -11,7 +11,7 @@ reúne o que pode ser feito sem você.
 ## Onde paramos
 
 - **Síntese** ([sintese.md](sintese.md)): etapas S0 a S11 prontas. Falta o C4 (item B1). As decisões estão em
-  [sintese/docs](../sintese/docs/README.md), até a ADR 0041.
+  [sintese/docs](../sintese/docs/README.md), até a ADR 0042.
 - **Olhadinha** ([olhadinha.md](olhadinha.md)): implementada (E1 a E9). Em 2026-12-11 entraram o grupo do MP que
   não é parte, a data e o local da audiência marcada e o "conforme a movimentação do evento N" (ADR 0036).
   "Abrir prazo" fica no pedido de dilação, e outros tribunais seguem adiados (`judicial/0020`).
@@ -20,8 +20,9 @@ reúne o que pode ser feito sem você.
 - **Processo baixado** (2026-12-11): a tela de ingestão marca só o começo e o fim (`judicial/0021`).
 - **Documentos citados** (2026-12-11): peça lida que cita "evento N" com documentos não ingeridos gera um aviso
   preciso e o botão para ingeri-los, antes de gerar ou na síntese pronta (ADR 0040, `judicial/0022`).
-- **Prompt do `sintese-mapear`** (2026-12-11): reescrito a partir do proposto pelo responsável (ADR 0041). Falta
-  conferir com a avaliação dos 8 casos (item C2). As análises em cache deixam de valer.
+- **Prompts do `sintese-mapear` e do `sintese-vincular`** (2026-12-11): reescritos a partir dos propostos pelo
+  responsável (ADRs 0041 e 0042). Falta conferir com a avaliação dos 8 casos (item C2). As análises em cache deixam
+  de valer.
 - **Avaliação com casos fictícios**: os 8 casos conferem (ADRs 0034 e 0035). Para rodar de novo:
   `docker compose exec -T web python manage.py avaliar_sintese` (sem custo) ou com `--gerar` (gasta).
 - **Testes**: 1007, todos verdes (`docker compose exec -T web python manage.py test`).
@@ -138,7 +139,8 @@ Itens que funcionam em homologação, mas ainda não foram vistos em produção.
   só existem no outro computador: estão fora do git e no banco de lá. Sem eles, `conferir_olhadinha` não acha
   casos.
 - Os perfis de IA de lá podem ter o prompt ajustado no admin: acrescentar ao `sintese-vincular` as duas regras
-  novas de "contexto" (ADRs 0038 e 0039) e trocar o do `sintese-mapear` pelo novo (ADR 0041); os textos estão em
+  novas de "contexto" (ADRs 0038 e 0039) e trocar os do `sintese-mapear` e do `sintese-vincular` pelos novos
+  (ADRs 0041 e 0042); os textos estão em
   `sintese/prompts_padrao/`.
 - Depois de puxar o código: `docker compose exec -T web python manage.py migrate` (migrações 0016 a 0018 da
   síntese) e
