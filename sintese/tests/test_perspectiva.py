@@ -63,3 +63,9 @@ class Instrucao(SimpleTestCase):
         for nome in ('ANA', 'CAIO'):
             self.assertNotIn(nome, texto)
         self.assertEqual(perspectiva.instrucao({}), '')
+
+
+class NomeSemDescricao(SimpleTestCase):
+    def test_polo_sem_descricao_usa_o_nome_do_mni(self):
+        self.assertEqual(perspectiva.nome_do_polo({'polo': 'TC', 'polo_descricao': ''}), 'Terceiro')
+        self.assertEqual(perspectiva.nome_do_polo({'polo': 'CI', 'polo_descricao': ' '}), 'Outros participantes')

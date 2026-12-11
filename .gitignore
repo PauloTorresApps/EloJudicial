@@ -11,3 +11,7 @@ docker/nginx/certs/
 !.env.example
 *.pem
 *.key
+
+# Gabarito com processos reais (planos/olhadinha.md, E9): dados de processos, nunca no repositório público.
+/sintese/avaliacao/real/*
+!/sintese/avaliacao/real/LEIA-ME.md

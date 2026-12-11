@@ -4,7 +4,7 @@ Situação: **proposta**, revista em 2026-12-10 com as decisões do responsável
 ([0014](../sintese/docs/0014-perspectiva-como-ponto-de-vista.md),
 [0015](../sintese/docs/0015-perspectiva-pelo-polo-e-riscos-por-regras.md),
 [0016](../sintese/docs/0016-decisoes-da-olhadinha.md)). Etapas E1 a E8 implementadas, a E2 medida (2026-12-10,
-seção 9.1), a E3 a E8 conferidas a seco (seções 9.2 a 9.7). A próxima é a E9.
+seção 9.1), a E3 a E8 conferidas a seco (seções 9.2 a 9.7). A E9 está preparada (9.8) e espera os casos anotados.
 
 A Olhadinha é um quadro lido em cerca de 30 segundos, no topo da síntese, que responde a seis perguntas:
 
@@ -245,7 +245,7 @@ Cada etapa é entregue com a suíte verde e ADR quando decidir algo novo.
 | **E6** ✅ 2026-12-10 ([0024](../sintese/docs/0024-perguntas-5-e-6-e-recorte-pelo-polo.md); ver 9.5) | **Perguntas 5 e 6 e perspectiva:** recorte pelo polo, visão neutra por polo, riscos da seção 6, caixa de incompletude | Mesma execução vista pelo polo ativo, pelo passivo e neutra com os mesmos fatos; pontos de cada polo iguais na visão dele e no grupo dele na neutra; nunca "não precisa fazer nada" |
 | **E7** ✅ 2026-12-10 ([0025](../sintese/docs/0025-linguagem-simples-e-glossario-da-olhadinha.md); ver 9.6) | **Linguagem e glossário:** `dados/glossario.toml`, rótulos simples, "Termos usados" | Todos os rótulos de situação, efeito e polo cobertos; PDF sem caracteres trocados por "?" |
 | **E8** ✅ 2026-12-10 ([0026](../sintese/docs/0026-verificacao-da-olhadinha-e-escore-v4.md); ver 9.7) | **Verificação:** regras da seção 8 (`vigencia_conflitante` e `efeito_sem_amparo` já entraram na E3, com o escore v3), escore v4 | Um positivo e um negativo por regra; escores antigos preservados |
-| **E9** | **Gabarito:** casos da seção 11 no conjunto do C4 | Resultado medido e registrado |
+| **E9** ⏳ preparada 2026-12-10 ([0027](../sintese/docs/0027-gabarito-da-olhadinha-fora-do-git.md); ver 9.8) | **Gabarito:** casos da seção 11 no conjunto do C4 | Resultado medido e registrado |
 
 E1 a E4 já melhoram a síntese atual (vigência e "Situação atual") antes de o quadro existir.
 
@@ -375,6 +375,31 @@ dia, então nenhuma análise veio do cache (0006).
 - As intimações passam a ser copiadas antes da verificação.
 - **Conferência a seco** nas execuções 202 a 209: nenhum alerta novo (estados sem polos; pendências já explicadas
   pela consolidação).
+
+### 9.8 Preparação da E9 (2026-12-10)
+
+- **Testes de unidade da seção 11** completados: polo com duas partes (um grupo só), `TC` sem descrição, `CI`
+  ("Outros participantes") e as classes execução fiscal, inquérito, reclamação e mandado de segurança, com os
+  nomes do tribunal nos títulos. Achado e corrigido: polo sem descrição dava o título "O que  (terceiro) precisa
+  fazer?" (`perspectiva.nome_do_polo` agora usa o nome do MNI).
+- **Conferência:** `manage.py conferir_olhadinha`, formato em `sintese/avaliacao/exemplo.toml`, casos reais em
+  `sintese/avaliacao/real/`, fora do git (0027).
+- **Candidatos no banco de desenvolvimento** (8 processos com documentos baixados), pelos movimentos e partes:
+
+  | Caso | Candidato |
+  |---|---|
+  | 1. Embargos que alteram a sentença | nenhum (sem movimento 198, 871, 15162, 15163) |
+  | 2. Recurso não conhecido | nenhum (sem 235) |
+  | 3. Cassada, reconsiderada, suspenso | suspenso: 0016392-33.2024.8.27.2722 e 0017576-87.2025.8.27.2722; cassada e reconsiderada: nenhum |
+  | 4. Resultado só no fim de documento longo | a escolher na leitura |
+  | 5. Prazo comum e MP fiscal da lei | nenhum com polo `FL` |
+  | 6. Dois réus | 0013563-11.2026.8.27.2722, 0016392-33.2024.8.27.2722, 0017576-87.2025.8.27.2722 e outros |
+  | 7. Sem pendências, com decisão não ingerida | 5000976-87.2013.8.27.2733 (15 decisões não ingeridas) |
+  | 8. Intimação pendente com e sem documento | a escolher entre os avisos pendentes |
+  | 9. Três visões | qualquer um dos acima |
+
+- **Falta, com o usuário:** escolher os processos (e baixar os dos casos sem candidato), autorizar as sínteses (gasto
+  com o modelo) e anotar o esperado de cada caso.
 
 ---
 

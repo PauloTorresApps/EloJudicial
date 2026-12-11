@@ -135,7 +135,9 @@ def com(base, **campos):
     return {**base, **campos}
 
 
-class Perspectiva(ComAvisos, BaseConsolidacao):
+class ComPolos(ComAvisos, BaseConsolidacao):
+    """Uma execução com itens dirigidos aos polos ativo e passivo e uma intimação ligada ao ativo."""
+
     def gerar_com_polos(self):
         self.aviso('PESSOA AUTORA EXEMPLO', '11144477735', evento=2)  # intimação ligada ao polo ativo
         itens = [
@@ -155,6 +157,9 @@ class Perspectiva(ComAvisos, BaseConsolidacao):
         e.refresh_from_db()
         return olhadinha.markdown(e)
 
+
+
+class Perspectiva(ComPolos):
     def test_mesmos_fatos_nas_tres_visoes(self):
         e = self.gerar_com_polos()
         visoes = [self.visao(e, polo) for polo in (None, 'AT', 'PA')]
@@ -317,3 +322,76 @@ class LinguagemSimples(BaseConsolidacao):
         e, _ = self.uma_fase(delta([item(situacao='deferido')]), narrativa())
         quadro = olhadinha.markdown(e)
         self.assertEqual(documento._cp1252(quadro), quadro)
+
+
+# --- E9: polos e classes da seção 11 do plano --------------------------------------------------------
+
+from sintese.fonte import OUTROS_PARTICIPANTES  # noqa: E402
+
+
+def partes(*polos):
+    """[(polo, descrição, nome)] → Execucao.partes."""
+    return [{'polo': p, 'polo_descricao': d, 'nome': n} for p, d, n in polos]
+
+
+class PolosDoProcesso(ComPolos):
+    """O quadro com os polos como o tribunal os manda: duas partes no mesmo polo, polo sem descrição, código fora
+    do MNI e as classes cujos polos não se chamam autor e réu."""
+
+    CLASSES = {
+        'execução fiscal': (('AT', 'EXEQUENTE', 'Fazenda Pública'), ('PA', 'EXECUTADO', 'Empresa Exemplo')),
+        'inquérito': (('AT', 'AUTOR', 'Delegacia de Polícia'), ('PA', 'INVESTIGADO', 'Pessoa Investigada')),
+        'reclamação': (('AT', 'RECLAMANTE', 'Pessoa Reclamante'), ('PA', 'RECLAMADO', 'Empresa Reclamada')),
+        'mandado de segurança': (('AT', 'IMPETRANTE', 'Pessoa Impetrante'), ('PA', 'IMPETRADO', 'Autoridade Coatora'),
+                                 ('TC', '', 'Ente Público')),
+    }
+
+    def com_partes(self, e, lista):
+        Execucao.objects.filter(pk=e.pk).update(partes=lista)
+        e.refresh_from_db()
+
+    def grupos(self, quadro, n):
+        return [l.strip('*') for l in secao(quadro, n) if re.fullmatch(r'\*\*[^*]+\*\*', l)]
+
+    def test_duas_partes_no_mesmo_polo_dao_um_grupo(self):
+        e = self.gerar_com_polos()
+        self.com_partes(e, partes(('AT', 'AUTOR', 'Pessoa A'), ('PA', 'RÉU', 'Pessoa B'), ('PA', 'RÉU', 'Pessoa C')))
+        neutra = self.visao(e, None)
+        self.assertEqual(self.grupos(neutra, 5), ['AUTOR (polo ativo)', 'RÉU (polo passivo)'])
+        self.assertEqual(self.grupos(neutra, 6), ['AUTOR (polo ativo)', 'RÉU (polo passivo)'])
+
+    def test_polo_sem_descricao_e_codigo_fora_do_mni(self):
+        e = self.gerar_com_polos()
+        self.com_partes(e, partes(('AT', 'AUTOR', 'Pessoa A'), ('PA', 'RÉU', 'Pessoa B'),
+                                  ('TC', 'Terceiro', 'Pessoa C'), ('CI', OUTROS_PARTICIPANTES, 'Pessoa D')))
+        neutra = self.visao(e, None)
+        grupos = self.grupos(neutra, 5)
+        self.assertEqual(len(grupos), 4)
+        self.assertTrue(any('Terceiro' in g for g in grupos))
+        self.assertTrue(any(OUTROS_PARTICIPANTES in g for g in grupos))
+        # Nada se dirige ao terceiro nem ao CI: o grupo diz que não localizou, nunca que não há o que fazer.
+        quinta = '\n'.join(secao(neutra, 5))
+        self.assertEqual(quinta.count('Nenhuma providência localizada nas peças analisadas.'), 2)
+        cinco_ci = '\n'.join(secao(self.visao_de(e, 'CI', OUTROS_PARTICIPANTES), 5))
+        self.assertIn('Nenhuma providência localizada', cinco_ci)
+
+    def visao_de(self, e, polo, descricao):
+        Execucao.objects.filter(pk=e.pk).update(perspectiva={'polo': polo, 'polo_descricao': descricao})
+        e.refresh_from_db()
+        return olhadinha.markdown(e)
+
+    def test_classes_com_os_nomes_do_tribunal(self):
+        e = self.gerar_com_polos()
+        for classe, lista in self.CLASSES.items():
+            with self.subTest(classe=classe):
+                self.com_partes(e, partes(*lista))
+                for polo, descricao, _ in lista:
+                    quadro = self.visao_de(e, polo, descricao)
+                    titulo = next(l for l in quadro.splitlines() if l.startswith('### 5.'))
+                    self.assertIn(descricao or 'Terceiro', titulo)
+                    linhas = [l for l in quadro.split('### Termos usados')[0].splitlines() if LINHA.match(l)]
+                    self.assertTrue(all('[doc:' in l or 'Não foi possível localizar' in l for l in linhas))
+                neutra = self.visao(e, None)
+                self.assertEqual(len(self.grupos(neutra, 6)), len(lista))
+                # O que é dirigido ao polo passivo continua dele, seja qual for o nome do polo.
+                self.assertIn('Apresentar defesa', '\n'.join(secao(self.visao_de(e, 'PA', lista[1][1]), 5)))

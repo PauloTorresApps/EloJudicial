@@ -1,0 +1,30 @@
+# Exemplo do formato do gabarito da Olhadinha (planos/olhadinha.md, E9; sintese/docs/0027). Processo fictício.
+# Os casos reais ficam em avaliacao/real/, fora do git.
+
+caso = 1                                  # o número do caso na seção 11 do plano
+descricao = "Embargos de declaração que alteram a sentença"
+processo = "0000000-00.0000.0.00.0000"    # número CNJ
+# execucao = 0                            # opcional: sem ela, a execução mais recente do processo com Olhadinha
+visoes = ["neutra", "AT", "PA"]           # as visões conferidas: "neutra" ou o código do polo
+
+# Situação esperada do processo (dados/vigencia.toml, [situacoes_do_processo]); opcional.
+situacao_do_processo = "em_andamento"
+
+# Vigência esperada das decisões, pelo documento como o eproc o numera ("evento.sequência").
+[decisoes]
+"12.1" = "modificada_por_embargos"
+"15.1" = "vigente"
+
+# Trechos que devem aparecer (ou não) na pergunta, em todas as visões de `visoes` ou só na indicada.
+[[esperado]]
+pergunta = 2
+contem = "mudada após embargos de declaração"
+
+[[esperado]]
+pergunta = 5
+visao = "PA"
+contem = "Apresentar contrarrazões"
+
+[[proibido]]
+pergunta = 5
+contem = "não precisa"

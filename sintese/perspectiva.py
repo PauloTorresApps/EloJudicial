@@ -79,7 +79,9 @@ def opcoes(partes):
 def nome_do_polo(perspectiva):
     """O polo como o usuário o lê: o nome dado pelo tribunal e, se ele não disser qual é o lado, o lado entre
     parênteses ("AUTOR (polo ativo)"). Nunca o código."""
-    descricao, generico = perspectiva['polo_descricao'], POLOS.get(perspectiva['polo'], '')
+    descricao, generico = perspectiva['polo_descricao'].strip(), POLOS.get(perspectiva['polo'], '')
+    if not descricao:  # o tribunal manda polos sem descrição (V7); a leitura já completa, isto é defesa
+        return generico or 'Outros participantes'
     if not generico or descricao.casefold() == generico.casefold():
         return descricao
     return f'{descricao} ({generico.lower()})'
