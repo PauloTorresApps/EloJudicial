@@ -57,6 +57,7 @@ O fluxo completo da síntese (da solicitação à revisão do dono), em diagrama
 | [0041](0041-prompt-do-mapear-reescrito.md) | Prompt padrão do sintese-mapear reescrito, campo a campo | Aceita | 2026-12-11 |
 | [0042](0042-prompt-do-vincular-reescrito.md) | Prompt padrão do sintese-vincular reescrito: hierarquia de decisão e desempate | Aceita | 2026-12-11 |
 | [0043](0043-prompt-do-narrar-reescrito.md) | Prompt padrão do sintese-narrar reescrito; fechamento e ressalvas fora da conferência de ordem | Aceita | 2026-12-11 |
+| [0044](0044-prompt-do-consolidar-reescrito.md) | Prompt padrão do sintese-consolidar reescrito; o efeito lido no texto é sempre registrado | Aceita | 2026-12-11 |
 
 ## Decisões em aberto
 
