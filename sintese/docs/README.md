@@ -52,6 +52,7 @@ O fluxo completo da síntese (da solicitação à revisão do dono), em diagrama
 | [0036](0036-mp-que-nao-e-parte-e-data-da-audiencia.md) | Intimações ao MP que não é parte em grupo próprio; data, hora e local da audiência marcada | Aceita | 2026-12-11 |
 | [0037](0037-trechos-da-fase-de-cumprimento.md) | Fase de cumprimento em trechos: marcos da execução penal e divisão por tamanho | Aceita | 2026-12-11 |
 | [0038](0038-peca-que-trata-do-contexto-do-processo.md) | Peça que trata do contexto do processo não é ligação indeterminada | Aceita | 2026-12-11 |
+| [0039](0039-peca-sobre-ato-excluido-nao-vai-ao-modelo.md) | Peça sobre ato excluído ou cancelado é contexto, resolvida sem o modelo | Aceita | 2026-12-11 |
 
 ## Decisões em aberto
 

@@ -11,6 +11,7 @@ Devolve o desfecho; quem grava e move o contador é execucao.registrar_residuo.
 """
 
 import logging
+import re
 from dataclasses import dataclass
 
 from . import esquemas, juncao, llm, mapeamento
@@ -34,6 +35,29 @@ def unidade_da_peca(documento):
     """A primeira unidade analisada pelo MAP (o começo da peça, onde ela costuma dizer a que responde)."""
     return (documento.unidades.filter(mapeamento__situacao__in=MapeamentoUnidade.COM_EXTRACAO)
             .select_related('mapeamento__extracao').order_by('ordem').first())
+
+
+CITACAO_DE_EVENTO = re.compile(r'\beventos?\s*(?:n[º°o.]*\s*)?(\d{1,5})\b', re.IGNORECASE)
+
+
+def eventos_sem_documento(execucao, documento):
+    """Os eventos anteriores que a peça cita no começo ("o despacho de evento 35 fora anexado por equívoco") quando
+    nenhum deles tem documento nos autos (excluído, cancelado): a peça trata de um ato que não existe mais e não
+    responde a uma peça que se possa apontar (sintese/docs/0039). [] se não cita evento ou se algum citado tem
+    documento (aí a escolha fica com o modelo)."""
+    unidade = unidade_da_peca(documento)
+    if unidade is None or documento.evento is None:
+        return []
+    try:
+        texto = mapeamento.texto_da_unidade(unidade)
+    except mapeamento.TextoMudou:
+        return []
+    citados = {int(n) for n in CITACAO_DE_EVENTO.findall(texto)} & set(range(1, documento.evento))
+    if not citados:
+        return []
+    com_documento = set(execucao.documentos.filter(evento__in=citados).values_list('evento', flat=True))
+    existentes = set(execucao.movimentos.filter(numero__in=citados).values_list('numero', flat=True))
+    return sorted(citados) if not com_documento and citados == existentes else []
 
 
 def _resumo(documento):

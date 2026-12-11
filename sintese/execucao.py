@@ -211,6 +211,7 @@ def iniciar_vinculacao(execucao):
         _transicionar(execucao, Estado.MAPEADA, Estado.VINCULANDO)
         pendentes = vinculos.vincular(execucao)
         pendentes = _reaproveitar_residuos(execucao, pendentes)
+        pendentes = _sem_documento_citado(execucao, pendentes)
         Execucao.objects.filter(pk=execucao.pk).update(pecas_por_vincular=len(pendentes))
         if not pendentes:
             concluir_vinculacao(execucao)
@@ -237,6 +238,23 @@ def _reaproveitar_residuos(execucao, pendentes):
                                        camada=v.camada, confianca=v.confianca, evidencia=v.evidencia, trecho=v.trecho,
                                        geracao=v.geracao)
     return {pk: c for pk, c in pendentes.items() if pk not in reaproveitados}
+
+
+def _sem_documento_citado(execucao, pendentes):
+    """Peça que cita só eventos sem documento nos autos (ato excluído ou cancelado) é contexto do processo, sem ir ao
+    modelo e sem alerta (sintese/docs/0039). Devolve as pendentes que ainda vão ao modelo."""
+    from . import residuo
+    restantes = {}
+    for documento in execucao.documentos.filter(pk__in=pendentes):
+        if eventos := residuo.eventos_sem_documento(execucao, documento):
+            lista = ', '.join(map(str, eventos))
+            ResiduoVinculo.objects.create(
+                execucao=execucao, documento=documento, situacao=ResiduoVinculo.Situacao.CONTEXTO,
+                candidatos=pendentes[documento.pk],
+                motivo=f'Cita o evento {lista}, sem documento nos autos (excluído ou cancelado); resolvida pelas regras.')
+        else:
+            restantes[documento.pk] = pendentes[documento.pk]
+    return restantes
 
 
 def registrar_residuo(documento, situacao, candidatos, vinculo=None, motivo=''):

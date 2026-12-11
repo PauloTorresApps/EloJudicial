@@ -194,6 +194,26 @@ class Residuo(BaseVinculo):
                          ResiduoVinculo.Situacao.CONTEXTO)
         self.assertFalse(e.alertas.filter(regra='vinculo_indeterminado').exists())
 
+    def test_peca_que_cita_evento_sem_documento_e_contexto_sem_ir_ao_modelo(self):
+        # sintese/docs/0039: o despacho do evento 3 foi excluído (o evento ficou, sem documento)
+        texto = 'Tendo em vista que o despacho de evento 3 fora anexado por equivoco, excluo dos autos.'
+        self.evento(3, movimento='Decisão')
+        self.evento(4, movimento='Cancelada a movimentação processual')
+        d5 = self.evento(5, 'DESPACHO', texto=texto)
+        e, simulado = self.gerar(peca('despacho', trecho=texto))  # sem resposta para a camada 4: não pode ser chamada
+        self.assertEqual(e.estado, Estado.VINCULADA)
+        r = ResiduoVinculo.objects.get(execucao=e, documento__id_documento=d5)
+        self.assertEqual(r.situacao, ResiduoVinculo.Situacao.CONTEXTO)
+        self.assertIn('evento 3', r.motivo)
+        self.assertFalse(e.alertas.filter(regra='vinculo_indeterminado').exists())
+
+    def test_evento_citado_com_documento_fica_com_o_modelo(self):
+        texto = 'Manifeste-se sobre a petição do evento 2.'
+        d3 = self.evento(3, 'DESPACHO', texto=texto)
+        e, _ = self.gerar(peca('despacho', trecho=texto), residuo('indeterminado'))
+        self.assertEqual(ResiduoVinculo.objects.get(execucao=e, documento__id_documento=d3).situacao,
+                         ResiduoVinculo.Situacao.INDETERMINADA)
+
     def test_documento_fora_dos_candidatos_ou_trecho_inventado_pede_de_novo(self):
         self.evento(3, 'PETIÇÃO', texto=TEXTO_PETICAO)
         e, simulado = self.gerar(peca(), residuo(documento='inventado'), residuo(trecho='Texto que não está lá.'),

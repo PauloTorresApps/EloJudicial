@@ -17,7 +17,7 @@ reúne o que pode ser feito sem você.
   "Abrir prazo" fica no pedido de dilação, e outros tribunais seguem adiados (`judicial/0020`).
 - **Avaliação com casos fictícios**: os 8 casos conferem (ADRs 0034 e 0035). Para rodar de novo:
   `docker compose exec -T web python manage.py avaliar_sintese` (sem custo) ou com `--gerar` (gasta).
-- **Testes**: 990, todos verdes (`docker compose exec -T web python manage.py test`).
+- **Testes**: 992, todos verdes (`docker compose exec -T web python manage.py test`).
 
 ---
 
@@ -29,7 +29,9 @@ reúne o que pode ser feito sem você.
   decisão omitida (a execução 14 omitia a do evento 1.4) e narrativas que somam o dobro do texto.
 - Os 22 avisos `vinculo_indeterminado` eram, na maioria, peças que tratam do contexto do processo: viraram a
   resposta "contexto", sem alerta (ADR 0038). Conferido na execução 38 (US$ 0,23): 15 peças em "contexto" (entre
-  elas 1.3 e 148.1), avisos de 22 para 5 e escore de 0 para 45. Sobram 37.1, 38.1, 81.1, 81.2 e 111.1 para olhar.
+  elas 1.3 e 148.1), avisos de 22 para 5 e escore de 0 para 45. A 37.1 (exclui o despacho do evento 35) passou a
+  ser resolvida pelas regras (ADR 0039). Sobram 38.1, 81.1, 81.2 e 111.1 para olhar; nelas dá para testar um modelo
+  maior no perfil `sintese-vincular`, se o responsável quiser.
 - Fica para o C2: a redação de cada trecho às vezes volta no tempo (`ordem_narrativa`, 6 avisos).
 
 ### A5. Decisões antigas de infraestrutura (ADR `judicial/docs/0004`)
