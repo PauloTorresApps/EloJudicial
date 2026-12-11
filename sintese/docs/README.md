@@ -43,6 +43,7 @@ O fluxo completo da síntese (da solicitação à revisão do dono), em diagrama
 | [0027](0027-gabarito-da-olhadinha-fora-do-git.md) | Gabarito da Olhadinha: conferência por comando, casos reais fora do git | Aceita | 2026-12-10 |
 | [0028](0028-ajustes-da-primeira-medicao-da-olhadinha.md) | Ajustes da primeira medição da Olhadinha com processos reais | Aceita | 2026-12-10 |
 | [0029](0029-audiencia-marcada-pelas-movimentacoes.md) | Audiência marcada pelas movimentações do tribunal | Aceita | 2026-12-10 |
+| [0030](0030-gabarito-com-casos-reais-e-de-exemplo.md) | Gabarito da Olhadinha: três casos reais e o resto por casos de exemplo | Aceita | 2026-12-10 |
 
 ## Decisões em aberto
 

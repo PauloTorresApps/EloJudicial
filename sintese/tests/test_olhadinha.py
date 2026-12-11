@@ -326,6 +326,7 @@ class LinguagemSimples(BaseConsolidacao):
 
 # --- E9: polos e classes da seção 11 do plano --------------------------------------------------------
 
+from judicial.models import Parte, Pessoa, Polo  # noqa: E402
 from sintese.fonte import OUTROS_PARTICIPANTES  # noqa: E402
 
 
@@ -457,3 +458,63 @@ class AudienciaMarcada(ComPolos):
         self.assertEqual(linhas[None], linhas['AT'])
         self.assertEqual(linhas[None], linhas['PA'])
         self.assertEqual(len(linhas[None]), 1)
+
+
+class CasosDeExemplo(ComPolos):
+    """Casos da seção 11 do plano sem processo real no banco (E9, sintese/docs/0030): 1, 5, 7 e 8 no quadro; os
+    casos 2 e 3 estão em test_vigencia (recurso não conhecido; liminar cassada, decisão reconsiderada, processo
+    suspenso) e o 4 em test_juncao (vale a última faixa que decide)."""
+
+    EMBARGOS_ACOLHIDOS_COM_EFEITO_MODIFICATIVO = 198
+
+    def test_caso_1_embargos_que_alteram_a_decisao(self):
+        self.evento(3, complementos=['Refer. ao Evento 2'], codigo_tpu=self.EMBARGOS_ACOLHIDOS_COM_EFEITO_MODIFICATIVO)
+        e, _ = self.uma_fase(delta([item(situacao='deferido')]), narrativa())
+        quadro = self.visao(e, None)
+        self.assertIn('**mudada após embargos de declaração**: decisão/despacho do evento 2.1',
+                      '\n'.join(secao(quadro, 2)))
+        self.assertNotIn('**vale**: decisão/despacho do evento 2.1', quadro)
+        self.assertIn('- **embargos de declaração**: ', quadro.split('### Termos usados')[1])
+
+    def test_caso_5_prazo_comum_e_prazo_so_do_mp_fiscal_da_lei(self):
+        comum = {**item('manifestar', 'pendente', categoria='determinacao', polos=('todos_os_polos',)),
+                 'descricao': 'Manifestar sobre o laudo', 'envolvido': None, 'prazo_dias': 15}
+        do_mp = {**item('parecer', 'pendente', categoria='determinacao', polos=('FL',)),
+                 'descricao': 'Emitir parecer', 'envolvido': None, 'prazo_dias': 10}
+        # O MP como fiscal da lei é parte do processo (polo FL): a consolidação só aceita polos do processo.
+        fiscal = Polo.objects.create(processo=self.processo, codigo='FL', descricao='FISCAL DA LEI', ordem=9)
+        Parte.objects.create(polo=fiscal, pessoa=Pessoa.objects.create(processo=self.processo,
+                                                                        nome='MINISTÉRIO PÚBLICO EXEMPLO'))
+        e, _ = self.uma_fase(delta([comum, do_mp]), narrativa())
+        for polo, descricao in (('AT', 'AUTOR'), ('PA', 'RÉU'), ('FL', 'FISCAL DA LEI')):
+            quinta = '\n'.join(secao(self.visao_de(e, polo, descricao), 5))
+            with self.subTest(polo=polo):
+                self.assertIn('Manifestar sobre o laudo (para todas as partes), prazo de 15 dias', quinta)
+                self.assertEqual('Emitir parecer' in quinta, polo == 'FL')
+
+    def visao_de(self, e, polo, descricao):
+        Execucao.objects.filter(pk=e.pk).update(perspectiva={'polo': polo, 'polo_descricao': descricao})
+        e.refresh_from_db()
+        return olhadinha.markdown(e)
+
+    def test_caso_7_sem_pendencias_com_decisao_nao_ingerida(self):
+        self.com_paginas(INICIAL, 'Petição inicial.')
+        e, _ = self.gerar(peca('inicial', trecho='Petição inicial.'),
+                          delta([item(situacao='deferido', documentos=(INICIAL,))]),
+                          narrativa(f'A inicial [doc:{INICIAL}].'))
+        quadro = self.visao(e, 'PA')
+        self.assertIn('**Esta resposta pode estar incompleta:**', quadro.split('### 1.')[0])
+        quinta = '\n'.join(secao(quadro, 5))
+        self.assertIn('Nenhuma providência localizada nas peças analisadas.', quinta)
+        self.assertIn('Esta resposta pode estar incompleta', quinta)
+        self.assertNotIn('não precisa', quadro.lower())
+        self.assertIn('Lacuna nas peças analisadas', '\n'.join(secao(quadro, 6)))
+
+    def test_caso_8_intimacao_com_e_sem_documento_no_evento(self):
+        self.aviso('PESSOA AUTORA EXEMPLO', '11144477735', evento=2)  # o evento 2 tem a decisão
+        self.aviso('PESSOA AUTORA EXEMPLO', '11144477735', evento=9)  # evento sem documento no retrato
+        e, _ = self.uma_fase(delta([item(situacao='deferido')]), narrativa())
+        quinta = [l for l in secao(self.visao(e, 'AT'), 5) if l.startswith('- Intimação')]
+        self.assertEqual(len(quinta), 2)
+        self.assertTrue(any('evento 2 [doc:' in l for l in quinta))
+        self.assertTrue(any('evento 9' in l and 'Não foi possível localizar' in l for l in quinta))

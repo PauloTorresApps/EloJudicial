@@ -20,7 +20,8 @@ Citar um processo só pelo número CNJ formatado (`NNNNNNN-DD.AAAA.J.TR.OOOO`, c
 execução da síntese podem aparecer quando necessários.
 
 ## Trabalho em andamento
-- Plano da Olhadinha: `planos/olhadinha.md` (a seção 9 tem as etapas; E1 a E8 prontas; a E9 está preparada e espera os casos anotados (seção 9.8)).
+- Plano da Olhadinha: `planos/olhadinha.md`, implementado (E1 a E9); pendências na seção 9.8. Gabarito:
+  `manage.py conferir_olhadinha`, casos reais em `sintese/avaliacao/real/` (fora do git).
 - Fluxo da síntese: `sintese/docs/fluxo-da-sintese.md`; decisões em `sintese/docs/README.md`.
 
 ## Ambiente
