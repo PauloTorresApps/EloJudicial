@@ -54,6 +54,7 @@ O fluxo completo da síntese (da solicitação à revisão do dono), em diagrama
 | [0038](0038-peca-que-trata-do-contexto-do-processo.md) | Peça que trata do contexto do processo não é ligação indeterminada | Aceita | 2026-12-11 |
 | [0039](0039-peca-sobre-ato-excluido-nao-vai-ao-modelo.md) | Peça sobre ato excluído ou cancelado é contexto, resolvida sem o modelo | Aceita | 2026-12-11 |
 | [0040](0040-documentos-citados-e-nao-ingeridos.md) | Documentos citados por peças lidas e não ingeridos: aviso preciso e ingestão sugerida | Aceita | 2026-12-11 |
+| [0041](0041-prompt-do-mapear-reescrito.md) | Prompt padrão do sintese-mapear reescrito, campo a campo | Aceita | 2026-12-11 |
 
 ## Decisões em aberto
 

@@ -62,7 +62,7 @@ class Perfis(BaseLLM):
     def test_criados_com_zdr_e_o_prompt_inicial(self):
         perfil = Perfil.objects.get(chave='sintese-mapear')
         self.assertEqual((perfil.modelo.identificador, perfil.somente_zdr, perfil.negar_coleta_dados), (QWEN, True, True))
-        self.assertIn('Extraia só o que está escrito', perfil.prompt_sistema)
+        self.assertIn('Fidelidade absoluta', perfil.prompt_sistema)
         self.assertEqual(perfil.parametros_extras, {'reasoning': {'max_tokens': 2000}})
         self.assertEqual(Perfil.objects.get(chave='sintese-narrar').modelo.identificador, LUNA)
 
@@ -104,7 +104,7 @@ class Chamar(BaseLLM):
         self.assertEqual(corpo['response_format'], {'type': 'json_object'})
         papeis = [m['role'] for m in corpo['messages']]
         self.assertEqual(papeis, ['system', 'system', 'user', 'user'])
-        self.assertIn('Extraia só o que está escrito', corpo['messages'][0]['content'])  # o prompt do perfil
+        self.assertIn('Fidelidade absoluta', corpo['messages'][0]['content'])  # o prompt do perfil
         self.assertIn('JSON Schema', corpo['messages'][1]['content'])
         self.assertEqual(corpo['provider'], {'data_collection': 'deny', 'zdr': True})
         self.assertEqual(corpo['reasoning'], {'max_tokens': 2000})
@@ -123,7 +123,7 @@ class Chamar(BaseLLM):
         e = self.execucao()
         Perfil.objects.filter(chave='sintese-mapear').update(prompt_sistema='Prompt novo.')
         llm.chamar(e, 'mapear', ['x'], Resumo, [0])
-        self.assertIn('Extraia só', self.corpo(simulado)['messages'][0]['content'])
+        self.assertIn('Fidelidade absoluta', self.corpo(simulado)['messages'][0]['content'])
 
     def test_minimiza_o_texto(self):
         simulado = self.simular(OK)
