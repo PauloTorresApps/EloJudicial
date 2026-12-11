@@ -206,12 +206,29 @@ class Quadro:
         return [(numero, f'Audiência {nomes.get(codigo, "").strip()}'.strip(), palavra)
                 for codigo, (numero, palavra, pendente) in sorted(ultima.items(), key=lambda par: par[1][0]) if pendente]
 
+    def quando(self, movimento):
+        """", para 05/08/2026 às 15:00, em Sala de Audiências" pelos complementos da movimentação, ou ''."""
+        regra = self.t['audiencias']
+        if movimento is None or movimento.marcado_para is None:
+            return ''
+        marcado = timezone.localtime(movimento.marcado_para)
+        texto = regra['quando'].format(data=marcado.strftime('%d/%m/%Y'), hora=marcado.strftime('%H:%M'))
+        return texto + (regra['local'].format(local=movimento.local_marcado) if movimento.local_marcado else '')
+
     def linhas_de_audiencia(self):
         regra = self.t['audiencias']
         rotulo = self.t['riscos']['audiencia_marcada']
-        return [f'**{rotulo}**: ' + regra['linha'].format(tipo=tipo, situacao=situacao, evento=numero)
-                + self.citar(*[d.id_documento for d in self.pecas.por_evento.get(numero, [])])
-                for numero, tipo, situacao in self.audiencias()]
+        linhas = []
+        for numero, tipo, situacao in self.audiencias():
+            quando = self.quando(self.pecas.movimentos.get(numero))
+            documentos = [d.id_documento for d in self.pecas.por_evento.get(numero, [])]
+            if documentos:
+                texto = regra['linha'].format(tipo=tipo, situacao=situacao, evento=numero, quando=quando)
+                texto += self.citar(*documentos)
+            else:
+                texto = regra['linha_sem_documento'].format(tipo=tipo, situacao=situacao, evento=numero, quando=quando)
+            linhas.append(f'**{rotulo}**: {texto}')
+        return linhas
 
     def pendente(self):
         regra = self.t['pendente']
@@ -333,6 +350,8 @@ class Quadro:
                   else self.t['perguntas']['fazer_neutra'])
         saida = [f'### {titulo}', '', intimacoes.consultadas(self.execucao), '',
                  *self.por_polo(self.fazer, t['nada_a_fazer']), '']
+        if do_mp := self.intimacoes_do_polo(intimacoes.MINISTERIO_PUBLICO):
+            saida += [f'**{t["ministerio_publico"]}**', '', *self.limitar([intimacoes.linha(i) for i in do_mp], mais=False), '']
         if sem_polo := self.intimacoes_do_polo(''):
             saida += [f'**{t["sem_polo"]}**', '', *self.limitar([intimacoes.linha(i) for i in sem_polo], mais=False), '']
         if self.incompleta():

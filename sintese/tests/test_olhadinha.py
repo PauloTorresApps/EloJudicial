@@ -219,10 +219,19 @@ class Perspectiva(ComPolos):
             self.assertIn('Nenhuma providência localizada nas peças analisadas.', '\n'.join(secao(quadro, 5)))
 
     def test_intimacao_sem_polo_aparece_a_parte(self):
-        self.aviso('MINISTÉRIO PÚBLICO', evento=2)
+        self.aviso('DEFENSORIA PÚBLICA', evento=2)
         e, _ = self.uma_fase(delta([item(situacao='deferido')]), narrativa())
         quinta = '\n'.join(secao(self.visao(e, 'PA'), 5))
         self.assertIn('**Intimações pendentes em seu nome, sem polo identificado**', quinta)
+
+    def test_intimacao_ao_mp_que_nao_e_parte_tem_grupo_proprio(self):
+        # docs/0036: em todas as visões, depois dos polos
+        self.aviso('MINISTÉRIO PÚBLICO', evento=2)
+        e, _ = self.uma_fase(delta([item(situacao='deferido')]), narrativa())
+        for polo in (None, 'AT', 'PA'):
+            quinta = '\n'.join(secao(self.visao(e, polo), 5))
+            self.assertIn("**Intimações pendentes ao Ministério Público, que não é parte**", quinta)
+            self.assertNotIn('sem polo identificado', quinta)
 
     def test_processo_suspenso(self):
         self.evento(3, complementos=[], codigo_tpu=SUSPENSAO_POR_DECISAO)  # evento sem documento
@@ -412,8 +421,9 @@ class AudienciaMarcada(ComPolos):
 
     INSTRUCAO_E_JULGAMENTO, CUSTODIA = 12750, 12742
 
-    def audiencia(self, numero, situacao, codigo=INSTRUCAO_E_JULGAMENTO, nome='de Instrução e Julgamento'):
-        self.evento(numero, codigo_tpu=codigo, movimento=f'Audiência - {nome} - {situacao}')
+    def audiencia(self, numero, situacao, codigo=INSTRUCAO_E_JULGAMENTO, nome='de Instrução e Julgamento',
+                  complementos=()):
+        self.evento(numero, codigo_tpu=codigo, movimento=f'Audiência - {nome} - {situacao}', complementos=complementos)
 
     def quadro(self, polo='PA'):
         e = self.gerar_com_polos()
@@ -422,8 +432,9 @@ class AudienciaMarcada(ComPolos):
     def test_designada_fica_pendente_nas_perguntas_3_5_e_6(self):
         self.audiencia(3, 'designada')
         quadro = self.quadro()
-        esperado = ('**Audiência marcada**: Audiência de Instrução e Julgamento, designada no evento 3. Não foi '
-                    'possível localizar o documento.')
+        # docs/0036: sem documento no evento, a movimentação é a fonte
+        esperado = ('**Audiência marcada**: Audiência de Instrução e Julgamento, designada, conforme a movimentação do '
+                    'evento 3.')
         for n in (3, 5, 6):
             with self.subTest(pergunta=n):
                 self.assertIn(f'- {esperado}', secao(quadro, n))
@@ -441,15 +452,35 @@ class AudienciaMarcada(ComPolos):
     def test_redesignada_vale_a_ultima(self):
         self.audiencia(3, 'designada')
         self.audiencia(4, 'redesignada')
-        self.assertIn('Audiência de Instrução e Julgamento, redesignada no evento 4', self.quadro())
+        self.assertIn('Audiência de Instrução e Julgamento, redesignada, conforme a movimentação do evento 4', self.quadro())
 
     def test_cada_tipo_pela_sua_ultima_movimentacao(self):
         self.audiencia(3, 'designada', self.CUSTODIA, 'de Custódia')
         self.audiencia(4, 'realizada', self.CUSTODIA, 'de Custódia')
         self.audiencia(5, 'designada')
         terceira = '\n'.join(secao(self.quadro(), 3))
-        self.assertIn('Audiência de Instrução e Julgamento, designada no evento 5', terceira)
+        self.assertIn('Audiência de Instrução e Julgamento, designada, conforme a movimentação do evento 5', terceira)
         self.assertNotIn('Custódia', terceira)
+
+    def test_data_hora_e_local_marcados(self):
+        # docs/0036: dos complementos da movimentação; o nome de quem movimentou não entra
+        self.audiencia(3, 'designada', complementos=[
+            'Local Sala de Audiências da 2ª Vara Criminal - 05/08/2026 15:00',
+            'Movimentado por: SERVIDOR EXEMPLO - SERVIDOR DE SECRETARIA (VARA)'])
+        self.audiencia(4, 'designada - meio eletrônico', self.CUSTODIA, 'de Custódia', complementos=['18/07/2026 13:00'])
+        quadro = self.quadro()
+        self.assertIn('Audiência de Instrução e Julgamento, designada, para 05/08/2026 às 15:00, em Sala de Audiências '
+                      'da 2ª Vara Criminal, conforme a movimentação do evento 3.', quadro)
+        self.assertIn('Audiência de Custódia, designada, para 18/07/2026 às 13:00, conforme a movimentação do evento 4.',
+                      quadro)
+        self.assertNotIn('SERVIDOR EXEMPLO', quadro)
+
+    def test_com_documento_no_evento_cita_o_documento(self):
+        self.audiencia(3, 'designada', complementos=['05/08/2026 15:00'])
+        self.processo.documentos.create(id_documento='d3', id_movimento='3', rotulo='CERT1', descricao='CERTIDÃO',
+                                        nivel_sigilo=0)
+        self.assertIn('Audiência de Instrução e Julgamento, designada no evento 3, para 05/08/2026 às 15:00 [doc:d3]',
+                      self.quadro())
 
     def test_mesma_linha_em_todas_as_visoes(self):
         self.audiencia(3, 'designada')

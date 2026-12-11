@@ -41,6 +41,10 @@ class NaoEncontrado(Exception):
 # Polo sem código (o MNI 2.2.2 o deixa opcional) e polo de código desconhecido sem descrição do tribunal.
 SEM_CODIGO = 'OUTROS'
 OUTROS_PARTICIPANTES = 'Outros participantes'
+# Intimação ao Ministério Público que não está entre as partes (fiscal da lei, inquéritos): ligada ao polo fixo
+# "ministerio_publico" pelo nome do destinatário (sintese/docs/0036). O MP que é parte liga antes, pelas partes.
+MINISTERIO_PUBLICO = 'ministerio_publico'
+NOMES_DO_MINISTERIO_PUBLICO = ('MINISTERIO PUBLICO',)
 
 
 @dataclass(frozen=True)
@@ -388,7 +392,8 @@ def _polos_por_destinatario(registro):
 
 def _ligar(aviso, por_documento, por_representante, por_nome):
     """(código, descrição, ligação) do polo do destinatário: pelo documento da parte, pelo do representante, pelo
-    nome. Destinatário que leva a mais de um polo fica sem ligação."""
+    nome. Destinatário que leva a mais de um polo fica sem ligação. O Ministério Público que não é parte vai para o
+    polo fixo "ministerio_publico" (sintese/docs/0036)."""
     tentativas = (('documento', por_documento.get(aviso.destinatario_documento) if aviso.destinatario_documento else None),
                   ('representante', por_representante.get(aviso.destinatario_documento) if aviso.destinatario_documento else None),
                   ('nome', por_nome.get(_normalizado(aviso.destinatario))))
@@ -398,6 +403,8 @@ def _ligar(aviso, por_documento, por_representante, por_nome):
                 return '', '', ''
             (codigo, descricao), = polos
             return codigo, descricao, ligacao
+    if any(nome in _normalizado(aviso.destinatario) for nome in NOMES_DO_MINISTERIO_PUBLICO):
+        return MINISTERIO_PUBLICO, 'Ministério Público', 'ministerio_publico'
     return '', '', ''
 
 

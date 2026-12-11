@@ -7,7 +7,10 @@ A estrutura fica no código, o conteúdo nos arquivos; o conteúdo foi validado 
 import functools
 import re
 import tomllib
+from datetime import datetime
 from pathlib import Path
+
+from django.utils import timezone
 
 DADOS = Path(__file__).resolve().parent / 'dados'
 
@@ -73,6 +76,20 @@ def eventos_referidos(complementos):
         for achado in trecho.finditer(complemento or ''):
             numeros.extend(int(n) for n in evento.findall(achado.group(0)) if int(n) not in numeros)
     return numeros
+
+
+_MARCACAO = re.compile(r'^\s*(?:Local\s*(?P<local>.*?)\s*-\s+)?(?P<data>\d{2}/\d{2}/\d{4})\s+(?P<hora>\d{2}:\d{2})(?:[.\s].*)?$')
+
+
+def marcacao(complementos):
+    """(data e hora, local) marcados nos complementos de uma movimentação do eproc ("Local Sala de Audiências -
+    05/08/2026 15:00" ou só "18/07/2024 13:00"), ou (None, ''). Só isso: "Movimentado por" (nome do servidor)
+    não é lido (sintese/docs/0036)."""
+    for complemento in complementos:
+        if achado := _MARCACAO.match(complemento or ''):
+            quando = datetime.strptime(f'{achado["data"]} {achado["hora"]}', '%d/%m/%Y %H:%M')
+            return timezone.make_aware(quando), (achado['local'] or '')[:255]
+    return None, ''
 
 
 def vigencia():

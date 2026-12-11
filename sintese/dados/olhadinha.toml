@@ -36,6 +36,8 @@ talvez_incompleta = "Esta resposta pode estar incompleta: veja o aviso no iníci
 nao_substitui = "A síntese não substitui a leitura das intimações no sistema do tribunal."
 nao_e_parecer = "Apoio à leitura, não é parecer jurídico."
 sem_polo = "Intimações pendentes em seu nome, sem polo identificado"
+# Ao Ministério Público que não é parte (fiscal da lei, inquéritos): grupo próprio (sintese/docs/0036).
+ministerio_publico = "Intimações pendentes ao Ministério Público, que não é parte"
 # Destaque na visão de um polo: itens do polo primeiro, com a marca.
 do_seu_polo = "do seu polo"
 ao_seu_polo = "dirigido ao seu polo"
@@ -87,7 +89,13 @@ obrigacao = ["em_aberto", "em_cumprimento"]
 raiz = 970
 pendentes = ["designada", "redesignada"]
 encerradas = ["realizada", "não-realizada", "não realizada", "cancelada"]
-linha = "{tipo}, {situacao} no evento {evento}"
+linha = "{tipo}, {situacao} no evento {evento}{quando}"
+# A movimentação de audiência costuma não ter documento: em vez de "Não foi possível localizar", ela é a fonte
+# (sintese/docs/0036).
+linha_sem_documento = "{tipo}, {situacao}{quando}, conforme a movimentação do evento {evento}."
+# Data, hora e local marcados nos complementos da movimentação (sintese/docs/0036); sem eles, nada.
+quando = ", para {data} às {hora}"
+local = ", em {local}"
 
 # Pergunta 6: pontos de atenção, só por regras (P10, sintese/docs/0015), na ordem abaixo. Rótulo de cada regra.
 # A situação do processo vem primeiro (sintese/docs/0028): arquivado ou extinto, ela muda a leitura de tudo o que

@@ -10,7 +10,7 @@ from . import fonte as _fonte
 from .fonte import formatar_numero_processo
 from .comum import numero_exibido
 from .models import Alerta, DocumentoAnalisado, MovimentoAnalisado
-from .tabelas import eventos_referidos, natureza_do_documento
+from .tabelas import eventos_referidos, marcacao, natureza_do_documento
 
 Situacao = DocumentoAnalisado.Situacao
 Nivel = Alerta.Nivel
@@ -75,8 +75,10 @@ def montar_retrato(execucao, fonte):
             descricao=mv.descricao[:500], codigo_nacional=mv.codigo_nacional,
             codigo_pai_nacional=mv.codigo_pai_nacional, codigo_local=mv.codigo_local, nivel_sigilo=mv.nivel_sigilo,
             eventos_referidos=[n for n in eventos_referidos(mv.complementos) if n < mv.numero],
+            marcado_para=marcado_para, local_marcado=local,
         )
         for mv in fonte.movimentos
+        for marcado_para, local in [marcacao(mv.complementos)]
     ]
 
     with transaction.atomic():

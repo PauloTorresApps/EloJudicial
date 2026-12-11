@@ -318,6 +318,9 @@ class MovimentoAnalisado(Imutavel):
     codigo_local = models.BigIntegerField('código local', null=True, blank=True)
     nivel_sigilo = models.PositiveSmallIntegerField('nível de sigilo', null=True, blank=True)
     eventos_referidos = models.JSONField('eventos referidos', default=list, blank=True)
+    marcado_para = models.DateTimeField('marcado para', null=True, blank=True,
+                                        help_text='Data e hora marcadas nos complementos (audiência; sintese/docs/0036).')
+    local_marcado = models.CharField('local marcado', max_length=255, blank=True)
 
     class Meta:
         verbose_name = 'movimento analisado'

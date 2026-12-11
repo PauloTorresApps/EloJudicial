@@ -12,6 +12,7 @@ from django.utils import timezone
 from .tabelas import tipo_formal
 
 NAO_LOCALIZADO = 'Não foi possível localizar'
+MINISTERIO_PUBLICO = 'ministerio_publico'  # polo do MP que não é parte (fonte.MINISTERIO_PUBLICO; sintese/docs/0036)
 
 
 def _documento_do_evento(execucao, evento):
@@ -73,7 +74,8 @@ def linha(intimacao):
 
 
 def por_polo(execucao):
-    """{código do polo: [intimações]} e, na chave '', as sem ligação ("Intimações pendentes em seu nome")."""
+    """{código do polo: [intimações]}; na chave '', as sem ligação ("Intimações pendentes em seu nome"), e em
+    MINISTERIO_PUBLICO, as do MP que não é parte."""
     grupos = {}
     for i in execucao.intimacoes or []:
         grupos.setdefault(i['polo'], []).append(i)

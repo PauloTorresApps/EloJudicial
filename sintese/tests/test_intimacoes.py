@@ -50,7 +50,13 @@ class Fonte(ComAvisos, Base):
         self.aviso('MINISTÉRIO PÚBLICO', '01786029000103')  # não é parte cadastrada
         self.assertEqual(self.ligacoes(), [
             ('Nome diferente no aviso', 'AT', 'documento'), ('ADVOGADO EXEMPLO DOIS', 'PA', 'representante'),
-            ('  pessoa   ré exemplo ', 'PA', 'nome'), ('MINISTÉRIO PÚBLICO', '', '')])
+            ('  pessoa   ré exemplo ', 'PA', 'nome'),
+            ('MINISTÉRIO PÚBLICO', 'ministerio_publico', 'ministerio_publico')])  # docs/0036
+
+    def test_outro_destinatario_fora_das_partes_fica_sem_polo(self):
+        self.aviso('DEFENSORIA PÚBLICA DO ESTADO')
+        self.aviso('Ministério Público do Estado do Tocantins')
+        self.assertEqual([p for _, p, _ in self.ligacoes()], ['', 'ministerio_publico'])
 
     def test_destinatario_em_dois_polos_fica_sem_ligacao(self):
         from judicial.models import Parte, Representacao
@@ -87,7 +93,7 @@ class NaExecucao(ComAvisos, BaseConsolidacao):
         e.refresh_from_db()
         com, sem = e.intimacoes
         self.assertEqual((com['polo'], com['ligacao'], com['documento']), ('AT', 'documento', DECISAO))
-        self.assertEqual((sem['polo'], sem['documento']), ('', None))
+        self.assertEqual((sem['polo'], sem['documento']), ('ministerio_publico', None))  # docs/0036
         self.assertNotIn(FINAL, str(e.intimacoes))
         self.assertEqual(intimacoes.consultadas(e), 'Intimações consultadas em 10/12/2026 14:00.')
         self.assertEqual(intimacoes.linha(com), 'Intimação, prazo de 10 dias, prazo já aberto no tribunal, '
@@ -95,7 +101,7 @@ class NaExecucao(ComAvisos, BaseConsolidacao):
         self.assertEqual(intimacoes.linha(sem), 'Intimação, prazo de 10 dias, prazo já aberto no tribunal, '
                                                 'disponibilizada em 08/12/2026, evento 9. Não foi possível localizar '
                                                 'o documento do evento.')
-        self.assertEqual(set(intimacoes.por_polo(e)), {'AT', ''})
+        self.assertEqual(set(intimacoes.por_polo(e)), {'AT', 'ministerio_publico'})
         self.assertNotIn('Intimação', e.versoes.get().markdown)  # fora do texto editável (P5)
 
     def test_copia_nao_muda_depois(self):
