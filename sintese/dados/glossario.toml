@@ -1,0 +1,128 @@
+# Linguagem simples e glossário da Olhadinha (planos/olhadinha.md, E7; sintese/docs/0025).
+#
+# Semente escrita pelo agente (P8): quem revisa é o usuário que gera a síntese, na revisão antes de confirmar. Se
+# um rótulo ou uma explicação estiver errado, ele rejeita a síntese com um comentário, e esta tabela é corrigida.
+# Vale só para o quadro da Olhadinha; o corpo da síntese ("Situação atual", narrativas) continua como está.
+# Só caracteres do Windows-1252 (o PDF usa as fontes padrão; o teste confere).
+provisorio = true
+
+# --- Rótulos: o valor interno → a frase simples ----------------------------------------------------
+
+# Situação dos itens do estado, por categoria (esquemas.SITUACOES_POR_CATEGORIA).
+[rotulos.item.pedido]
+pendente = "aguardando decisão"
+deferido = "aceito pelo juiz"
+indeferido = "negado pelo juiz"
+parcialmente_deferido = "aceito em parte pelo juiz"
+prejudicado = "não decidido, perdeu o objeto"
+
+[rotulos.item.determinacao]
+pendente = "ainda não cumprida"
+cumprida = "cumprida"
+descumprida = "não foi cumprida"
+sem_efeito = "deixou de valer"
+
+[rotulos.item.medida]
+vigente = "em vigor"
+revogada = "revogada, deixou de valer"
+cumprida = "cumprida"
+extinta = "encerrada"
+
+[rotulos.item.obrigacao]
+em_aberto = "ainda não cumprida"
+em_cumprimento = "sendo cumprida"
+cumprida = "cumprida"
+extinta = "encerrada"
+
+[rotulos.item.questao]
+aberta = "ainda sem solução"
+resolvida = "resolvida"
+
+# Situação das decisões (StatusDecisao.Situacao).
+[rotulos.decisao]
+vigente = "vale"
+recurso_pendente = "vale, mas há recurso pendente"
+mantida = "mantida no recurso"
+parcialmente_reformada = "mudada em parte no recurso"
+reformada = "mudada no recurso"
+revogada = "revogada, deixou de valer"
+reconsiderada = "reconsiderada, o juiz voltou atrás"
+anulada = "anulada, não produz efeito"
+cassada = "cassada pelo tribunal"
+suspensa = "suspensa, sem efeito por enquanto"
+modificada_por_embargos = "mudada após embargos de declaração"
+substituida = "substituída por decisão posterior"
+
+# Efeitos sobre decisões anteriores (esquemas.EfeitoSobreDecisao), na pergunta 4.
+[rotulos.efeito]
+revogada = "revogada, deixou de valer"
+reconsiderada = "reconsiderada, o juiz voltou atrás"
+anulada = "anulada, não produz efeito"
+cassada = "cassada pelo tribunal"
+suspensa = "suspensa, sem efeito por enquanto"
+modificada_por_embargos = "mudada após embargos de declaração"
+substituida = "substituída por decisão posterior"
+restabelecida = "voltou a valer"
+
+# Situação do processo (dados/vigencia.toml, [situacoes_do_processo]).
+[rotulos.processo]
+em_andamento = "em andamento"
+suspenso = "parado (suspenso)"
+extinto = "encerrado (extinto)"
+transitado_em_julgado = "com decisão final, sem mais recurso (trânsito em julgado)"
+arquivado = "arquivado"
+
+# Resultado das peças (esquemas.Resultado), quando aparece ao lado de uma decisão.
+[rotulos.resultado]
+deferido = "pedido aceito"
+indeferido = "pedido negado"
+parcialmente_deferido = "pedido aceito em parte"
+procedente = "ação julgada procedente"
+improcedente = "ação julgada improcedente"
+parcialmente_procedente = "ação julgada procedente em parte"
+provido = "recurso aceito"
+nao_provido = "recurso negado"
+parcialmente_provido = "recurso aceito em parte"
+nao_conhecido = "recurso não examinado"
+homologado = "acordo ou pedido homologado"
+extinto_sem_merito = "encerrado sem julgar o pedido"
+
+# Polos: os valores fixos dos itens (esquemas.POLOS_FIXOS) e os nomes genéricos do MNI (fonte.POLOS), mostrados
+# quando o item não diz quem é o envolvido.
+[rotulos.polo]
+todos_os_polos = "todas as partes"
+juizo = "o juízo"
+serventia = "o cartório (serventia)"
+ministerio_publico = "o Ministério Público"
+nao_parte = "quem não é parte"
+nao_identificado = "não identificado"
+AT = "polo ativo"
+PA = "polo passivo"
+TC = "terceiro"
+FL = "fiscal da lei"
+TJ = "testemunha do juízo"
+AD = "amicus curiae"
+VI = "vítima"
+
+# --- Termos usados: explicados ao fim do quadro, só os que aparecem nele ------------------------------
+[termos]
+"acórdão" = "decisão de um grupo de desembargadores ou ministros de um tribunal."
+"amicus curiae" = "pessoa ou entidade que, sem ser parte, entra no processo para dar informações ao juiz."
+"cassada" = "desfeita por um tribunal ao julgar um recurso."
+"citação" = "ato que avisa a pessoa de que há um processo contra ela e abre prazo para se defender."
+"despacho" = "ato do juiz que só dá andamento ao processo, sem decidir uma questão."
+"embargos de declaração" = "recurso para o próprio juiz esclarecer, completar ou corrigir uma decisão."
+"evento" = "cada registro numerado do andamento do processo no sistema do tribunal."
+"fiscal da lei" = "o Ministério Público quando atua para zelar pela lei, sem ser autor nem réu."
+"homologado" = "aprovado pelo juiz, como um acordo ou um pedido de desistência."
+"intimação" = "aviso oficial do tribunal sobre um ato do processo, que pode abrir prazo."
+"juízo" = "o juiz ou a vara responsável pelo processo."
+"medida" = "providência para proteger alguém ou garantir o processo, como uma medida protetiva ou uma prisão."
+"polo ativo" = "o lado de quem pede ao juiz (autor, requerente, Ministério Público na ação penal)."
+"polo passivo" = "o lado contra quem o pedido é feito (réu, requerido, investigado)."
+"recurso" = "pedido para que a decisão seja revista, pelo próprio juiz ou por um tribunal."
+"sentença" = "decisão do juiz que julga o pedido ou encerra o processo na primeira instância."
+"serventia" = "o cartório da vara, que cumpre as ordens do juiz."
+"terceiro" = "quem participa do processo sem ser autor nem réu."
+"trânsito em julgado" = "momento em que não cabe mais recurso e a decisão se torna definitiva."
+"vítima" = "pessoa atingida pelo fato investigado ou julgado."

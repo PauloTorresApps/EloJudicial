@@ -295,7 +295,8 @@ Depois da última fase, `concluir_consolidacao`:
    ([0022](0022-intimacoes-pendentes-na-execucao.md)); elas não vão ao modelo nem ao texto editável.
    Na tela e nos arquivos baixados, a **Olhadinha** vai acima do texto: gerada a cada exibição, sem IA, dos dados
    da execução ([0023](0023-quadro-da-olhadinha.md)), com o que o polo precisa fazer e os pontos de atenção pelo
-   polo da perspectiva ou, na visão neutra, por polo ([0024](0024-perguntas-5-e-6-e-recorte-pelo-polo.md)). **Escore** (versão 3) = 100 − 20 por erro
+   polo da perspectiva ou, na visão neutra, por polo ([0024](0024-perguntas-5-e-6-e-recorte-pelo-polo.md)), em
+   linguagem simples e com os "Termos usados" ([0025](0025-linguagem-simples-e-glossario-da-olhadinha.md)). **Escore** (versão 3) = 100 − 20 por erro
    − 5 por aviso (mínimo 0; `decisao_nao_ingerida` não pesa).
 2. **Monta** a versão 1 pelo template `templates/sintese/sintese.md`: situação atual (do estado
    final), histórico por fase (das narrativas), alertas e a linha da perspectiva. Para o usuário,

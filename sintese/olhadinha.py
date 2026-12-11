@@ -8,17 +8,21 @@ Execuções anteriores às intimações copiadas (E4) não têm Olhadinha (P4).
 Perguntas 1 a 4 (E5): os mesmos fatos em qualquer perspectiva; no ponto de vista de um polo, os itens dele vêm
 primeiro, marcados. Perguntas 5 e 6 (E6, sintese/docs/0024): o recorte pelo polo escolhido ou, na visão neutra,
 um grupo por polo, calculado pela mesma função (o grupo de um polo na neutra é igual à visão dele). Os pontos de
-atenção são só por regras (P10). A linguagem simples com o glossário é da E7. Toda linha de item termina com a citação [doc:<id>] (convertida na
+atenção são só por regras (P10). Linguagem simples (E7, sintese/docs/0025): rótulos em frase simples e, ao fim, "Termos usados" só com os termos
+que aparecem no quadro, pelo glossário (dados/glossario.toml). Toda linha de item termina com a citação [doc:<id>] (convertida na
 exibição para "[evento N.S, arquivo]") ou com "Não foi possível localizar" (P3).
 """
 
+import re
+
 from django.utils import timezone
 
-from . import intimacoes, montagem, perspectiva
+from . import intimacoes, perspectiva
 from .comum import identificador
 from .consolidacao import nome_da_fase
 from .models import EstadoFase, StatusDecisao
-from .tabelas import olhadinha as tabela, vigencia
+from .estado import CITACAO
+from .tabelas import glossario, olhadinha as tabela, vigencia
 from .vinculos import Pecas
 
 
@@ -38,6 +42,7 @@ class Quadro:
     def __init__(self, execucao):
         self.execucao = execucao
         self.t = tabela()
+        self.g = glossario()
         self.pecas = Pecas(execucao)
         self.por_id = self.pecas.por_id
         self.fases = list(execucao.fases.order_by('ordem'))
@@ -65,7 +70,23 @@ class Quadro:
 
     def resultado(self, documento):
         r = self.pecas.resultado(documento)
-        return r.replace('_', ' ') if r else ''
+        return self.g['rotulos']['resultado'].get(r, r.replace('_', ' ')) if r else ''
+
+    def rotulo(self, tipo, valor, categoria=None):
+        """A frase simples do glossário; sem ela, o valor com espaços."""
+        tabela = self.g['rotulos'][tipo]
+        if categoria is not None:
+            tabela = tabela.get(categoria, {})
+        return tabela.get(valor, str(valor).replace('_', ' '))
+
+    def para_quem(self, item):
+        """"(de/para ...)" pelos polos, quando o item não diz o envolvido."""
+        polos = [p for p in item.get('polos') or [] if p != 'nao_identificado']
+        if item.get('envolvido') or not polos:
+            return ''
+        codigos = {p.codigo for p in self.polos}
+        nomes = [self.nome_do_polo(p) if p in codigos else self.rotulo('polo', p) for p in polos]
+        return f' ({"de" if item["categoria"] == "pedido" else "para"} {", ".join(nomes)})'
 
     def nome(self, documento):
         return f'{(documento.descricao or "documento").lower()} do evento {documento.numero_exibido}'
@@ -83,8 +104,8 @@ class Quadro:
     def item(self, item, rotulo=None, marcar=True):
         """A linha do item. `marcar`: o destaque do polo da perspectiva (só nas perguntas 2 a 4; nas 5 e 6 tudo já
         é do polo, e o grupo de um polo na visão neutra tem de ser igual à visão dele)."""
-        situacao = montagem.SITUACOES.get(item['situacao'], item['situacao'])
-        envolvido = f' ({item["envolvido"]})' if item.get('envolvido') else ''
+        situacao = self.rotulo('item', item['situacao'], item['categoria'])
+        envolvido = f' ({item["envolvido"]})' if item.get('envolvido') else self.para_quem(item)
         prazo = f', prazo de {item["prazo_dias"]} dias' if item.get('prazo_dias') else ''
         marca = ''
         if marcar and self.relevante(item):
@@ -92,7 +113,7 @@ class Quadro:
         return f'**{rotulo or situacao}**: {item["descricao"]}{envolvido}{prazo}{marca}{self.citar(*item["documentos"])}'
 
     def decisao(self, status):
-        rotulo = StatusDecisao.Situacao(status.situacao).label.lower()
+        rotulo = self.rotulo('decisao', status.situacao)
         resultado = f', resultado: {r}' if (r := self.resultado(status.documento)) else ''
         return f'**{rotulo}**: {self.nome(status.documento)}{resultado}{self.citar(status.documento.id_documento)}'
 
@@ -123,10 +144,9 @@ class Quadro:
             processo = self.final.get('processo')
             citados = [d.id_documento for d in self.pecas.documentos if fase.contem(d.evento)][:1]
             if processo:
-                nomes = vigencia()['situacoes_do_processo']
-                texto += f'; processo {nomes.get(processo["situacao"], processo["situacao"])}'
+                texto += f'; processo {self.rotulo("processo", processo["situacao"])}'
                 if processo['evento'] and processo['situacao'] != 'em_andamento':
-                    texto += f' (evento {processo["evento"]})'
+                    texto += f' desde o evento {processo["evento"]}'
                     citados = [d.id_documento for d in self.pecas.por_evento.get(processo['evento'], [])][:1] or citados
                 if processo.get('transito') and processo['situacao'] != 'transitado_em_julgado':
                     texto += f'; transitado em julgado no evento {processo["transito"]}'
@@ -176,17 +196,17 @@ class Quadro:
         linhas = []
         novos = sorted(delta.get('novos', []), key=lambda n: not self.relevante(itens.get(n['chave'], n)))
         for novo in novos:
-            situacao = montagem.SITUACOES.get(novo['situacao'], novo['situacao'])
+            situacao = self.rotulo('item', novo['situacao'], novo['categoria'])
             marca = f' ({self.t["textos"]["ao_seu_polo"]})' if self.relevante(itens.get(novo['chave'], novo)) else ''
             linhas.append(f'Novo: {novo["descricao"]} (**{situacao}**){marca}{self.citar(*novo["documentos"])}')
         for m in delta.get('mudancas', []):
             descricao = itens.get(m['chave'], {}).get('descricao', m['chave'])
-            situacao = montagem.SITUACOES.get(m['situacao'], m['situacao'])
+            situacao = self.rotulo('item', m['situacao'], itens.get(m['chave'], {}).get('categoria'))
             linhas.append(f'{descricao}: passou a **{situacao}**{self.citar(*m["documentos"])}')
         for e in delta.get('efeitos', []):
             decisao = self.por_id.get(identificador(e['decisao']))
             alvo = self.nome(decisao) if decisao else 'decisão anterior'
-            linhas.append(f'{alvo[0].upper()}{alvo[1:]}: **{e["efeito"].replace("_", " ")}**{self.citar(*e["documentos"])}')
+            linhas.append(f'{alvo[0].upper()}{alvo[1:]}: **{self.rotulo("efeito", e["efeito"])}**{self.citar(*e["documentos"])}')
         cabecalho = f'Na fase {ultimo.fase.ordem} ({nome_da_fase(ultimo.fase)}):'
         if ultimo.fase.ordem < self.fases[-1].ordem:
             cabecalho += ' as fases seguintes não têm peça analisada.'
@@ -245,7 +265,7 @@ class Quadro:
             if i['categoria'] == 'pedido' and i['situacao'] == 'pendente' and outros & set(i.get('polos') or [])]
         processo = self.final.get('processo')
         if processo and processo['situacao'] != 'em_andamento':
-            nome = vigencia()['situacoes_do_processo'].get(processo['situacao'], processo['situacao'])
+            nome = self.rotulo('processo', processo['situacao'])
             documentos = [d.id_documento for d in self.pecas.por_evento.get(processo['evento'], [])]
             pontos['processo_suspenso_ou_extinto'].append(
                 f'**{rotulos["processo_suspenso_ou_extinto"].format(situacao=nome)}** desde o evento '
@@ -289,6 +309,15 @@ class Quadro:
                   else self.t['perguntas']['riscos_neutra'])
         return [f'### {titulo}', '', t['nao_e_parecer'], '', *self.por_polo(self.pontos, t['nada_de_riscos']), '']
 
+    def termos_usados(self, texto):
+        """"Termos usados": os termos do glossário que aparecem no quadro (fora das citações), em ordem alfabética."""
+        texto = CITACAO.sub('', texto).casefold()
+        achados = [(termo, explicacao) for termo, explicacao in self.g['termos'].items()
+                   if re.search(rf'(?<!\w){re.escape(termo.casefold())}(?!\w)', texto)]
+        if not achados:
+            return []
+        return ['### Termos usados', '', *[f'- **{termo}**: {explicacao}' for termo, explicacao in sorted(achados)], '']
+
     def incompleta(self):
         """A frase "Esta resposta pode estar incompleta", com os alertas de cobertura, ou ''."""
         nomes = self.t['cobertura']
@@ -315,6 +344,7 @@ class Quadro:
         saida += [*self.limitar(linhas), '']
         saida += self.pergunta_5()
         saida += self.pergunta_6()
+        saida += self.termos_usados('\n'.join(saida))
         return '\n'.join(saida).rstrip() + '\n'
 
 

@@ -129,3 +129,8 @@ def verificacao():
 def olhadinha():
     """Textos e listas do quadro da Olhadinha (sintese/dados/olhadinha.toml)."""
     return _ler('olhadinha')
+
+
+def glossario():
+    """Rótulos simples e termos explicados da Olhadinha (sintese/dados/glossario.toml)."""
+    return _ler('glossario')

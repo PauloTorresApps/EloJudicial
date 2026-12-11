@@ -3,8 +3,8 @@
 Situação: **proposta**, revista em 2026-12-10 com as decisões do responsável
 ([0014](../sintese/docs/0014-perspectiva-como-ponto-de-vista.md),
 [0015](../sintese/docs/0015-perspectiva-pelo-polo-e-riscos-por-regras.md),
-[0016](../sintese/docs/0016-decisoes-da-olhadinha.md)). Etapas E1 a E6 implementadas, a E2 medida (2026-12-10,
-seção 9.1), a E3 a E6 conferidas a seco (seções 9.2 a 9.5). A próxima é a E7.
+[0016](../sintese/docs/0016-decisoes-da-olhadinha.md)). Etapas E1 a E7 implementadas, a E2 medida (2026-12-10,
+seção 9.1), a E3 a E7 conferidas a seco (seções 9.2 a 9.6). A próxima é a E8.
 
 A Olhadinha é um quadro lido em cerca de 30 segundos, no topo da síntese, que responde a seis perguntas:
 
@@ -243,7 +243,7 @@ Cada etapa é entregue com a suíte verde e ADR quando decidir algo novo.
 | **E4** ✅ 2026-12-10 ([0022](../sintese/docs/0022-intimacoes-pendentes-na-execucao.md); ver 9.3) | **Intimações (P2):** leitura em `fonte.py`, ligação ao polo, cópia na execução | Só as do dono; ligação por documento e por nome; nunca data final; sem documento, "Não foi possível localizar" |
 | **E5** ✅ 2026-12-10 ([0023](../sintese/docs/0023-quadro-da-olhadinha.md); ver 9.4) | **Quadro, perguntas 1–4:** `olhadinha.py`, `dados/olhadinha.toml`, template, acima do texto na tela e nos arquivos | Toda linha com citação ou "Não foi possível localizar"; até 5 por pergunta; não aparece no texto editável |
 | **E6** ✅ 2026-12-10 ([0024](../sintese/docs/0024-perguntas-5-e-6-e-recorte-pelo-polo.md); ver 9.5) | **Perguntas 5 e 6 e perspectiva:** recorte pelo polo, visão neutra por polo, riscos da seção 6, caixa de incompletude | Mesma execução vista pelo polo ativo, pelo passivo e neutra com os mesmos fatos; pontos de cada polo iguais na visão dele e no grupo dele na neutra; nunca "não precisa fazer nada" |
-| **E7** | **Linguagem e glossário:** `dados/glossario.toml`, rótulos simples, "Termos usados" | Todos os rótulos de situação, efeito e polo cobertos; PDF sem caracteres trocados por "?" |
+| **E7** ✅ 2026-12-10 ([0025](../sintese/docs/0025-linguagem-simples-e-glossario-da-olhadinha.md); ver 9.6) | **Linguagem e glossário:** `dados/glossario.toml`, rótulos simples, "Termos usados" | Todos os rótulos de situação, efeito e polo cobertos; PDF sem caracteres trocados por "?" |
 | **E8** | **Verificação:** regras da seção 8 (`vigencia_conflitante` e `efeito_sem_amparo` já entraram na E3, com o escore v3), escore v4 | Um positivo e um negativo por regra; escores antigos preservados |
 | **E9** | **Gabarito:** casos da seção 11 no conjunto do C4 | Resultado medido e registrado |
 
@@ -354,6 +354,17 @@ dia, então nenhuma análise veio do cache (0006).
   nada dirigido a polo; a pergunta 6 mostra só a lacuna das 15 decisões não ingeridas, numa linha. Falta ver as
   perguntas 5 e 6 numa execução real gerada depois da E2.
 - **Continua em aberto:** ligar ao valor `ministerio_publico` as intimações ao MP que não é parte (0022).
+
+### 9.6 Entrega da E7 (2026-12-10)
+
+- `dados/glossario.toml` (provisório, para revisão): rótulos simples por categoria de item, decisão, efeito,
+  situação do processo, resultado e polo; 20 termos explicados. "Termos usados" ao fim do quadro, só com os que
+  aparecem. Testes: todos os valores com rótulo; tudo em Windows-1252 (PDF sem "?").
+- Itens sem envolvido mostram para quem se dirigem, pelos polos: "(para o juízo)".
+- **Conferência a seco** no 5000976-87.2013.8.27.2733 (execução 206): "aceito em parte pelo juiz", "ainda não
+  cumprida", "vale", "aguardando decisão"; termos usados: despacho, evento, juízo, polo ativo, polo passivo.
+- **Continua em aberto** (a observação da 9.4): as descrições dos itens vêm da consolidação, longas e às vezes
+  técnicas ("reeducando", "SEEU"); encurtá-las por código cortaria o sentido, e pelo modelo custaria uma chamada.
 
 ---
 

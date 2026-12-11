@@ -22,7 +22,7 @@ def secao(texto, numero):
 class Quadro(BaseConsolidacao):
     def test_toda_linha_cita_ou_diz_que_nao_localizou(self):
         e, _ = self.uma_fase(delta([item(situacao='deferido')]), narrativa())
-        quadro = olhadinha.markdown(e)
+        quadro = olhadinha.markdown(e).split('### Termos usados')[0]  # o glossário não cita peça
         linhas = [l for l in quadro.splitlines() if LINHA.match(l)]
         self.assertTrue(linhas)
         for linha in linhas:
@@ -37,13 +37,13 @@ class Quadro(BaseConsolidacao):
         pe = '\n'.join(secao(quadro, 1))
         self.assertIn('Fase atual:', pe)
         self.assertIn('processo em andamento', pe)
-        self.assertIn('Último ato relevante: decisão/despacho do evento 2.1, em 08/10/2025, resultado: deferido', pe)
-        self.assertIn('**deferido**: Liberdade provisória (defesa)', '\n'.join(secao(quadro, 2)))
-        self.assertIn('**vigente**: ', '\n'.join(secao(quadro, 2)))  # a decisão continua valendo
-        self.assertIn('**pendente**: Diligência (defesa)', '\n'.join(secao(quadro, 3)))
+        self.assertIn('Último ato relevante: decisão/despacho do evento 2.1, em 08/10/2025, resultado: pedido aceito', pe)
+        self.assertIn('**aceito pelo juiz**: Liberdade provisória (defesa)', '\n'.join(secao(quadro, 2)))
+        self.assertIn('**vale**: ', '\n'.join(secao(quadro, 2)))  # a decisão continua valendo
+        self.assertIn('**aguardando decisão**: Diligência (defesa)', '\n'.join(secao(quadro, 3)))
         mudou = '\n'.join(secao(quadro, 4))
         self.assertIn('Na fase 1', mudou)
-        self.assertIn('Novo: Diligência (**pendente**)', mudou)
+        self.assertIn('Novo: Diligência (**aguardando decisão**)', mudou)
 
     def test_ate_cinco_por_pergunta(self):
         itens = [item(f'pedido-{n}', 'pendente') for n in range(7)]
@@ -74,10 +74,10 @@ class Quadro(BaseConsolidacao):
         quadro = olhadinha.markdown(e)
         valendo = '\n'.join(secao(quadro, 2))
         self.assertNotIn('reconsiderada', valendo)
-        self.assertNotIn('**vigente**', valendo)  # a única decisão deixou de valer
+        self.assertNotIn('**vale**', valendo)  # a única decisão deixou de valer
         mudou = '\n'.join(secao(quadro, 4))
         self.assertIn('Na fase 2', mudou)
-        self.assertIn('**reconsiderada** [doc:d3]', mudou)
+        self.assertIn('**reconsiderada, o juiz voltou atrás** [doc:d3]', mudou)
 
     def test_ultimo_ato_nao_analisado(self):
         """A decisão do evento 2 não foi ingerida: aparece pelos metadados, com o aviso."""
@@ -222,8 +222,8 @@ class Perspectiva(ComAvisos, BaseConsolidacao):
     def test_processo_suspenso(self):
         self.evento(3, complementos=[], codigo_tpu=SUSPENSAO_POR_DECISAO)  # evento sem documento
         e, _ = self.uma_fase(delta([item(situacao='deferido')]), narrativa())
-        self.assertIn('**Processo suspenso** desde o evento 3', '\n'.join(secao(self.visao(e, 'AT'), 6)))
-        self.assertIn('processo suspenso (evento 3)', '\n'.join(secao(self.visao(e, 'AT'), 1)))
+        self.assertIn('**Processo parado (suspenso)** desde o evento 3', '\n'.join(secao(self.visao(e, 'AT'), 6)))
+        self.assertIn('processo parado (suspenso) desde o evento 3', '\n'.join(secao(self.visao(e, 'AT'), 1)))
 
     def test_lacuna_numa_linha_por_tipo(self):
         self.com_paginas(INICIAL, 'Petição inicial.')
@@ -259,3 +259,61 @@ class DecisaoFavoravel(BaseConsolidacao):
         sexta = self.gerar('provido')
         self.assertIn('**Decisão favorável ao polo desfeita**: Liberdade provisória', sexta)
         self.assertNotIn('recurso pendente', sexta)
+
+
+# --- E7: linguagem simples e glossário --------------------------------------------------------------
+
+from typing import get_args  # noqa: E402
+
+from django.test import SimpleTestCase  # noqa: E402
+
+from judicial.mni.comum import POLOS  # noqa: E402
+from sintese import documento  # noqa: E402
+from sintese.esquemas import POLOS_FIXOS, SITUACOES_POR_CATEGORIA, EfeitoSobreDecisao, Resultado  # noqa: E402
+from sintese.models import StatusDecisao  # noqa: E402
+from sintese.tabelas import glossario, vigencia  # noqa: E402
+
+
+class Glossario(SimpleTestCase):
+    def test_todos_os_rotulos_cobertos(self):
+        r = glossario()['rotulos']
+        for categoria, situacoes in SITUACOES_POR_CATEGORIA.items():
+            self.assertEqual(set(r['item'][categoria]), situacoes, categoria)
+        self.assertEqual(set(r['decisao']), set(StatusDecisao.Situacao.values))
+        self.assertEqual(set(r['efeito']), set(get_args(EfeitoSobreDecisao)))
+        self.assertEqual(set(r['processo']), set(vigencia()['situacoes_do_processo']))
+        self.assertEqual(set(r['resultado']), set(get_args(Resultado)) - {'nao_se_aplica', 'indeterminado'})
+        self.assertEqual(set(r['polo']), set(POLOS_FIXOS) | set(POLOS))
+
+    def test_so_caracteres_do_pdf(self):
+        """O PDF usa as fontes padrão (Windows-1252): nada do glossário pode virar "?"."""
+        g = glossario()
+        textos = [v for tipo in g['rotulos'].values() for v in
+                  (x for valor in tipo.values() for x in (valor.values() if isinstance(valor, dict) else [valor]))]
+        textos += [t for par in g['termos'].items() for t in par]
+        for texto in textos:
+            with self.subTest(texto=texto):
+                texto.encode('cp1252')
+
+
+class LinguagemSimples(BaseConsolidacao):
+    def test_rotulos_simples_e_termos_usados(self):
+        e, _ = self.uma_fase(delta([item(situacao='deferido'),
+                                    com(item('ordem', 'pendente', categoria='determinacao', polos=('juizo',)),
+                                        envolvido=None, descricao='Designar audiência')]), narrativa())
+        quadro = olhadinha.markdown(e)
+        self.assertIn('**aceito pelo juiz**: Liberdade provisória', quadro)
+        self.assertIn('**ainda não cumprida**: Designar audiência (para o juízo)', quadro)
+        self.assertIn('**vale**: decisão/despacho do evento 2.1, resultado: pedido aceito', quadro)
+        self.assertNotIn('**deferido**', quadro)
+        termos = quadro.split('### Termos usados')[1]
+        self.assertIn('- **evento**: cada registro numerado', termos)
+        self.assertIn('- **juízo**: ', termos)
+        self.assertNotIn('trânsito em julgado', termos)  # só os termos que aparecem no quadro
+        nomes = [l.split('**')[1] for l in termos.splitlines() if l.startswith('- **')]
+        self.assertEqual(nomes, sorted(nomes))
+
+    def test_quadro_sem_caracter_trocado_no_pdf(self):
+        e, _ = self.uma_fase(delta([item(situacao='deferido')]), narrativa())
+        quadro = olhadinha.markdown(e)
+        self.assertEqual(documento._cp1252(quadro), quadro)
