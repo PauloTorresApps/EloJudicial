@@ -25,11 +25,10 @@ Situação em 2026-12-11. Ponto de partida para retomar o trabalho em qualquer c
    ("Buscar documentos novos" → ingerir → gerar), conferindo o alerta `fases_reaproveitadas` e o custo; e o modo
    degradado por escolha (sem custo). No banco deste computador não havia par de execuções comparável (as antigas
    são de versões anteriores da consolidação, que nunca servem de base).
-3. **Avaliação com o modelo:** primeira rodada em 2026-12-11 (execuções 25 a 32, US$ 0,093): 6 de 8 conferiram;
-   as duas falhas de vigência foram corrigidas no código (ADR 0035) e o gabarito do caso 5 ajustado. Falta
-   regerar os casos 3 e 5 para confirmar (gasta pouco: pedir autorização; reiniciar o `worker-ia` antes) e
-   tratar o que a leitura do caso 5 mostrou além do gabarito: a narrativa diz que a sentença "não foi lida na
-   íntegra" e cria a pendência de "alvará de soltura" para réu que respondeu solto (prompts de consolidar/narrar).
+3. **Avaliação com o modelo:** rodada de 2026-12-11 (execuções 25 a 32, US$ 0,093): 6 de 8; as duas falhas de
+   vigência foram corrigidas no código (ADR 0035) e confirmadas ao regerar (execuções 33 e 34, US$ 0,01): 8 de 8.
+   Falta: a narrativa do caso 5 diz que a sentença "não foi lida na íntegra" (o modelo da redação vê só o resumo
+   da leitura e conta isso como lacuna); revisar os prompts de consolidar e narrar e acrescentar ao gabarito.
 4. **C4: conjunto de avaliação.** De 30 a 50 processos anotados por alguém com formação jurídica, revisão dos
    prompts dos perfis e mínimos em `limiares.yaml`. Depende do responsável.
 5. **Melhorias da S10 que ficaram de fora:** a estimativa de custo não desconta as fases e ligações que a
