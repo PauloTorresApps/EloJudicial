@@ -27,6 +27,9 @@ from .vinculos import Pecas
 
 Nivel = Alerta.Nivel
 CITACAO_OU_FALTA = re.compile(r'\[doc:[^\]]+\]')
+# Fechamento e ressalvas da narrativa (prompt padrão do sintese-narrar): resumem a fase e citam peças de qualquer ponto
+# dela, então não contam na conferência de ordem (sintese/docs/0043).
+PARAGRAFOS_DE_RESUMO = ('Ao fim da fase,', 'Ressalvas da fase:')
 
 
 def verificacao_olhadinha_nao_localizado():
@@ -302,6 +305,8 @@ class Verificador:
                 continue
             maior, fora = 0, []
             for paragrafo in n.texto.split('\n\n'):
+                if paragrafo.lstrip().startswith(PARAGRAFOS_DE_RESUMO):  # retomam a fase inteira (sintese/docs/0043)
+                    continue
                 posicoes = [self.por_id[c].chave_ordem for c in citacoes(paragrafo) if c in self.por_id]
                 if not posicoes:
                     continue

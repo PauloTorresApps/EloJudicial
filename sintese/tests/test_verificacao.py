@@ -86,6 +86,14 @@ class Regras(BaseConsolidacao):
                                                         f'Antes, a inicial [doc:{INICIAL}].'))
         self.assertEqual(e.alertas.get(regra='ordem_narrativa').documentos, [INICIAL])
 
+    def test_fechamento_e_ressalvas_podem_voltar_a_pecas_anteriores(self):
+        # sintese/docs/0043: os dois parágrafos finais resumem a fase inteira
+        e, _ = self.uma_fase(delta([item()]), narrativa(
+            f'A inicial foi proposta [doc:{INICIAL}].', f'O juízo decidiu [doc:{DECISAO}].',
+            f'Ao fim da fase, segue pendente o pedido da inicial [doc:{INICIAL}].',
+            f'Ressalvas da fase: a inicial não foi analisada [doc:{INICIAL}].'))
+        self.assertFalse(e.alertas.filter(regra='ordem_narrativa').exists())
+
     def test_pagina_sem_texto_analisada(self):
         arquivo = self.com_paginas(DECISAO, TEXTO_DECISAO)
         PaginaExtraida.objects.create(arquivo=arquivo, numero=2, situacao='ilegivel', metodo='ocr', qualidade=0.1)
