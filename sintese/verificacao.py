@@ -8,12 +8,16 @@ As regras do plano que nascem antes ficam onde nascem: decisao_nao_ingerida, blo
 sigilo_nao_informado, numeracao_mudou, ordinal_ambiguo, integridade_divergente e autos_apartados no
 retrato; bloco_nao_segmentado nas unidades; falha_extracao é o peca_nao_analisada do MAP, que também grava
 resultado_divergente_entre_trechos (sintese.juncao);
-vinculo_indeterminado na vinculação. Aqui ficam as que conferem a saída da consolidação.
+vinculo_indeterminado na vinculação. Aqui ficam as que conferem a saída da consolidação e, desde a E8 da
+Olhadinha (sintese/docs/0026), as dos polos dos itens e do quadro da Olhadinha.
 """
+
+import re
 
 from django.db import transaction
 
 from .comum import numero_exibido
+from .esquemas import POLOS_FIXOS
 from .estado import citacoes
 from .fases import fase_do_evento
 from .models import Alerta, EstadoFase, Execucao, NarrativaFase, StatusDecisao, UnidadeAnalise
@@ -22,6 +26,12 @@ from .vigencia import calcular as calcular_vigencia
 from .vinculos import Pecas
 
 Nivel = Alerta.Nivel
+CITACAO_OU_FALTA = re.compile(r'\[doc:[^\]]+\]')
+
+
+def verificacao_olhadinha_nao_localizado():
+    from .tabelas import olhadinha
+    return olhadinha()['nao_localizado']
 
 
 class Verificador:
@@ -174,6 +184,117 @@ class Verificador:
                             f'O efeito "{e["efeito"].replace("_", " ")}" sobre o {self.nome(e["decisao"])} '
                             f'(fase {e.get("fase", "?")}) não se sustenta: {motivo}.')
 
+    # --- polos dos itens e Olhadinha (planos/olhadinha.md, seção 8) --------------------------------
+
+    def itens_finais(self):
+        """[(chave, item)] do estado da última fase, na ordem do estado."""
+        return list(self.estados[-1].estado.get('itens', {}).items()) if self.estados else []
+
+    def autor(self, id_documento):
+        d = self.por_id.get(id_documento)
+        return self.pecas.extracoes.get(d.pk, {}).get('autor') if d else None
+
+    def polo_nao_identificado(self):
+        regra = self.tabela['polos']
+        for _, item in self.itens_finais():
+            if item['situacao'] in regra['pendentes'].get(item['categoria'], ()) \
+                    and 'nao_identificado' in (item.get('polos') or []):
+                self.alerta('polo_nao_identificado', Nivel.AVISO, item['documentos'],
+                            f'A consolidação não identificou a quem se dirige "{item["descricao"][:120]}" '
+                            f'({item["categoria"]}, {item["situacao"].replace("_", " ")}); a Olhadinha não o mostra '
+                            'em nenhum polo.')
+
+    def polo_incompativel(self):
+        """Pedido de uma parte que cita só peças do juízo ou da serventia (quem pede é a parte, não o juízo) e
+        ordem a uma parte que não cita nenhum ato do juízo. O polo de quem escreveu a peça não está na extração;
+        o autor dela (esquemas.Autor) é o que se tem."""
+        regra = self.tabela['polos']
+        for _, item in self.itens_finais():
+            partes = [p for p in item.get('polos') or [] if p not in POLOS_FIXOS]
+            criado = item['historico'][0]['documentos'] if item.get('historico') else item['documentos']
+            autores = {self.autor(d) for d in criado} - {None}
+            motivo = ''
+            if item['categoria'] == 'pedido' and partes and autores and autores <= set(regra['autores_do_juizo']):
+                motivo = 'é atribuído a uma parte, mas a peça que o registra é do juízo ou da serventia'
+            elif item['categoria'] in regra['ordens'] and partes and criado \
+                    and not any(map(self.do_juizo, item['documentos'])):
+                motivo = 'é uma ordem a uma parte, mas não cita nenhum ato do juízo'
+            if motivo:
+                self.alerta('polo_incompativel', Nivel.AVISO, item['documentos'],
+                            f'O item "{item["descricao"][:120]}" {motivo}: '
+                            + ', '.join(self.nome(d) for d in criado) + '.')
+
+    def prazo_sem_fonte(self):
+        """Prazo do item que não está em nenhum item extraído das peças citadas. Sem extração das peças citadas,
+        não há como conferir, e a regra cala."""
+        for _, item in self.itens_finais():
+            if not item.get('prazo_dias'):
+                continue
+            extracoes = [self.pecas.extracoes[d.pk] for d in map(self.por_id.get, item['documentos'])
+                         if d is not None and d.pk in self.pecas.extracoes]
+            prazos = {i.get('prazo_dias') for x in extracoes for i in x.get('itens', [])}
+            if extracoes and item['prazo_dias'] not in prazos:
+                self.alerta('prazo_sem_fonte', Nivel.AVISO, item['documentos'],
+                            f'O prazo de {item["prazo_dias"]} dias de "{item["descricao"][:120]}" não aparece na '
+                            'análise de ' + ', '.join(self.nome(d) for d in item['documentos']) + '.')
+
+    def pendencia_com_decisao_posterior(self):
+        """Peça com pedido ainda pendente no estado final apreciada (vínculo "aprecia") por decisão posterior que
+        tem resultado e que a consolidação não usou em nenhum pedido dessa peça. Uma decisão que aprecia a peça e
+        decide parte dela (o recebimento da denúncia não decide a condenação) não alerta; uma decisão ignorada,
+        sim. Um alerta por peça e decisão."""
+        apreciadas = {}
+        for v in self.execucao.vinculos.filter(relacao='aprecia').select_related('origem', 'destino'):
+            if v.origem.chave_ordem > v.destino.chave_ordem and self.pecas.resultado(v.origem):
+                apreciadas.setdefault(v.destino.id_documento, set()).add(v.origem.id_documento)
+        pedidos = [item for _, item in self.itens_finais() if item['categoria'] == 'pedido']
+        for peca, decisoes in sorted(apreciadas.items()):
+            da_peca = [i for i in pedidos if peca in i['documentos']]
+            pendentes = [i for i in da_peca if i['situacao'] == 'pendente']
+            usadas = {d for i in da_peca for e in i.get('historico', []) for d in e['documentos']} \
+                | {d for i in da_peca for d in i['documentos']}
+            for decisao in sorted(decisoes - usadas):
+                if pendentes:
+                    self.alerta('pendencia_com_decisao_posterior', Nivel.AVISO, [peca, decisao],
+                                f'{len(pendentes)} pedido(s) do {self.nome(peca)} continuam pendentes, mas a peça é '
+                                f'apreciada pelo {self.nome(decisao)}, que nenhum desses pedidos cita: '
+                                + '; '.join(f'"{i["descricao"][:80]}"' for i in pendentes[:3]) + '.')
+
+    def quadros(self):
+        """O quadro da Olhadinha na visão neutra e na de cada polo: {polo ou None: Quadro}. Vazio sem Olhadinha."""
+        from . import olhadinha  # olhadinha importa a vigência e as tabelas; evita o ciclo na carga
+        if not olhadinha.disponivel(self.execucao) or not self.estados:
+            return {}
+        neutra = olhadinha.Quadro(self.execucao, None)
+        return {None: neutra, **{p.codigo: olhadinha.Quadro(self.execucao, p.codigo) for p in neutra.polos}}
+
+    def riscos_diferentes_entre_polos(self, quadros):
+        """O grupo de cada polo na visão neutra tem os mesmos pontos (perguntas 5 e 6) que a visão dele."""
+        neutra = quadros.get(None)
+        for polo, quadro in quadros.items():
+            if polo is None:
+                continue
+            nome = quadro.nome_do_polo(polo)
+            for funcao in ('fazer', 'pontos'):
+                if getattr(quadro, funcao)(polo) != getattr(neutra, funcao)(polo):
+                    self.alerta('riscos_diferentes_entre_polos', Nivel.ERRO, [],
+                                f'Na Olhadinha, o grupo de {nome} na visão neutra difere da visão do polo '
+                                f'({"o que precisa fazer" if funcao == "fazer" else "pontos de atenção"}).')
+
+    def olhadinha_sem_citacao(self, quadros):
+        """Toda linha de item do quadro (fora os "Termos usados") cita uma peça ou diz que não a localizou."""
+        nao_localizado = verificacao_olhadinha_nao_localizado()
+        sem = set()
+        for quadro in quadros.values():
+            texto = quadro.markdown().split('### Termos usados')[0]
+            sem.update(linha for linha in texto.splitlines()
+                       if linha.startswith('- ') and not CITACAO_OU_FALTA.search(linha)
+                       and nao_localizado not in linha)
+        if sem:
+            self.alerta('olhadinha_sem_citacao', Nivel.ERRO, [],
+                        f'{len(sem)} linha(s) da Olhadinha sem citação nem aviso de documento não localizado: '
+                        + '; '.join(sorted(l[2:80] for l in sem)) + '.')
+
     def ordem_narrativa(self):
         for n in self.narrativas.values():
             if n.origem != NarrativaFase.Origem.LLM:
@@ -214,6 +335,13 @@ class Verificador:
         self.efeito_sem_amparo()
         self.ordem_narrativa()
         self.insumo_baixa_qualidade()
+        self.polo_nao_identificado()
+        self.polo_incompativel()
+        self.prazo_sem_fonte()
+        self.pendencia_com_decisao_posterior()
+        quadros = self.quadros()
+        self.riscos_diferentes_entre_polos(quadros)
+        self.olhadinha_sem_citacao(quadros)
         return self.alertas
 
 

@@ -39,6 +39,7 @@ O fluxo completo da síntese (da solicitação à revisão do dono), em diagrama
 | [0023](0023-quadro-da-olhadinha.md) | Quadro da Olhadinha gerado na exibição, perguntas 1 a 4 | Aceita | 2026-12-10 |
 | [0024](0024-perguntas-5-e-6-e-recorte-pelo-polo.md) | Perguntas 5 e 6 da Olhadinha e o recorte pelo polo | Aceita | 2026-12-10 |
 | [0025](0025-linguagem-simples-e-glossario-da-olhadinha.md) | Linguagem simples e glossário da Olhadinha | Aceita | 2026-12-10 |
+| [0026](0026-verificacao-da-olhadinha-e-escore-v4.md) | Verificação dos polos e da Olhadinha, escore versão 4 | Aceita | 2026-12-10 |
 
 ## Decisões em aberto
 

@@ -38,8 +38,13 @@ def _data(documento):
     return (timezone.localtime(valor) if timezone.is_aware(valor) else valor).strftime('%d/%m/%Y')
 
 
+_DA_EXECUCAO = object()
+
+
 class Quadro:
-    def __init__(self, execucao):
+    def __init__(self, execucao, polo=_DA_EXECUCAO):
+        """`polo`: o código do polo ou None (neutra); por padrão, o da perspectiva da execução. A verificação monta
+        o quadro em todas as visões (regras riscos_diferentes_entre_polos e olhadinha_sem_citacao)."""
         self.execucao = execucao
         self.t = tabela()
         self.g = glossario()
@@ -51,7 +56,9 @@ class Quadro:
         self.status = list(StatusDecisao.objects.filter(execucao=execucao)
                            .select_related('documento', 'alterada_por').order_by('documento__chave_ordem'))
         self.vinculos = list(execucao.vinculos.select_related('origem', 'destino'))
-        self.polo = perspectiva.chave(execucao.perspectiva) if execucao.perspectiva else None  # None: neutra
+        if polo is _DA_EXECUCAO:
+            polo = perspectiva.chave(execucao.perspectiva) if execucao.perspectiva else None
+        self.polo = polo  # None: neutra
         self.polos = perspectiva.polos(execucao.partes or [])
         self.status_por_id = {st.documento.id_documento: st for st in self.status}
 

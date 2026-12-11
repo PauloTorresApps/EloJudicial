@@ -6,8 +6,8 @@ from django.test import SimpleTestCase
 
 from ingestao.models import PaginaExtraida
 from judicial.models import ProcessoVinculado
-from sintese import verificacao
-from sintese.models import NarrativaFase
+from sintese import olhadinha, verificacao
+from sintese.models import Execucao, NarrativaFase
 from sintese.tests.test_consolidacao import (AUDIENCIA_INSTRUCAO, TEXTO_DECISAO, BaseConsolidacao, delta, efeito,
                                              item, mudanca, narrativa)
 from sintese.tests.test_fonte import DECISAO, INICIAL
@@ -17,14 +17,14 @@ from sintese.tests.test_vinculos import TEXTO_PETICAO, peca, residuo
 class Escore(SimpleTestCase):
     def test_pesos_por_nivel(self):
         alertas = [SimpleNamespace(nivel=n, regra='x') for n in ('erro', 'aviso', 'aviso', 'info')]
-        self.assertEqual(verificacao.escore(alertas), (70, 3))
+        self.assertEqual(verificacao.escore(alertas), (70, 4))
         self.assertEqual(verificacao.escore([SimpleNamespace(nivel='erro', regra='x')] * 9)[0], 0)
 
     def test_decisao_nao_ingerida_nao_pesa(self):
         """Mede a entrada, não a síntese: na execução 206, 15 despachos não ingeridos zeravam o escore."""
         alertas = [SimpleNamespace(nivel='aviso', regra='decisao_nao_ingerida')] * 15
         alertas.append(SimpleNamespace(nivel='aviso', regra='ordem_narrativa'))
-        self.assertEqual(verificacao.escore(alertas), (95, 3))
+        self.assertEqual(verificacao.escore(alertas), (95, 4))
 
 
 class Regras(BaseConsolidacao):
@@ -33,7 +33,7 @@ class Regras(BaseConsolidacao):
 
     def test_sintese_limpa_tem_escore_cheio(self):
         e, _ = self.uma_fase(delta([item(situacao='deferido')]), narrativa())
-        self.assertEqual((e.escore, e.versao_escore, self.regras(e)), (100, 3, []))
+        self.assertEqual((e.escore, e.versao_escore, self.regras(e)), (100, 4, []))
 
     def test_contradicao_com_o_resultado_da_decisao(self):
         self.com_paginas(DECISAO, TEXTO_DECISAO)
@@ -137,3 +137,96 @@ class Regras(BaseConsolidacao):
         alerta = e.alertas.get(regra='autos_apartados')
         self.assertEqual(alerta.nivel, 'info')
         self.assertIn('0001234-14.2024.8.27.2730 (CX)', alerta.mensagem)
+
+
+class RegrasDaOlhadinha(BaseConsolidacao):
+    """As regras da seção 8 do plano da Olhadinha (E8, sintese/docs/0026): um positivo e um negativo por regra."""
+
+    def regras(self, e):
+        return sorted(e.alertas.values_list('regra', flat=True))
+
+    def ordem(self, polos=('PA',), documentos=(DECISAO,), **campos):
+        return {**item('ordem', 'pendente', documentos, 'determinacao', polos), 'descricao': 'Apresentar defesa',
+                **campos}
+
+    def test_polo_nao_identificado(self):
+        e, _ = self.uma_fase(delta([self.ordem(polos=('nao_identificado',))]), narrativa())
+        self.assertIn('a Olhadinha não o mostra', e.alertas.get(regra='polo_nao_identificado').mensagem)
+        e, _ = self.uma_fase(delta([self.ordem()]), narrativa())
+        self.assertNotIn('polo_nao_identificado', self.regras(e))
+
+    def test_pedido_de_parte_em_peca_do_juizo(self):
+        self.com_paginas(DECISAO, TEXTO_DECISAO)
+        e, _ = self.gerar(peca('decisao', resultado='deferido', trecho=TEXTO_DECISAO, autor='juizo'),
+                          residuo('sem_vinculo'), delta([item(polos=('PA',))]), narrativa())
+        self.assertIn('a peça que o registra é do juízo', e.alertas.get(regra='polo_incompativel').mensagem)
+
+    def test_pedido_de_parte_em_peca_da_parte(self):
+        self.com_paginas(DECISAO, TEXTO_DECISAO)
+        e, _ = self.gerar(peca('decisao', resultado='deferido', trecho=TEXTO_DECISAO, autor='advocacia'),
+                          residuo('sem_vinculo'), delta([item(polos=('PA',))]), narrativa())
+        self.assertNotIn('polo_incompativel', self.regras(e))
+
+    def test_ordem_a_parte_sem_ato_do_juizo(self):
+        e, _ = self.uma_fase(delta([self.ordem(documentos=(INICIAL,))]), narrativa(f'A inicial [doc:{INICIAL}].'))
+        self.assertIn('não cita nenhum ato do juízo', e.alertas.get(regra='polo_incompativel').mensagem)
+        e, _ = self.uma_fase(delta([self.ordem()]), narrativa())
+        self.assertNotIn('polo_incompativel', self.regras(e))
+
+    def gerar_com_prazo(self, prazo):
+        self.com_paginas(DECISAO, TEXTO_DECISAO)
+        e, _ = self.gerar(peca('decisao', trecho=TEXTO_DECISAO, itens=[('determinacao', 10)]), residuo('sem_vinculo'),
+                          delta([self.ordem(prazo_dias=prazo)]), narrativa())
+        return e
+
+    def test_prazo_sem_fonte(self):
+        alerta = self.gerar_com_prazo(15).alertas.get(regra='prazo_sem_fonte')
+        self.assertIn('O prazo de 15 dias', alerta.mensagem)
+
+    def test_prazo_com_fonte(self):
+        self.assertNotIn('prazo_sem_fonte', self.regras(self.gerar_com_prazo(10)))
+
+    def test_prazo_sem_extracao_nao_se_confere(self):
+        e, _ = self.uma_fase(delta([self.ordem(prazo_dias=15, documentos=(INICIAL,))]),
+                             narrativa(f'A inicial [doc:{INICIAL}].'))  # a inicial não tem análise
+        self.assertNotIn('prazo_sem_fonte', self.regras(e))
+
+    def gerar_apreciada(self, *documentos):
+        self.com_paginas(INICIAL, TEXTO_PETICAO)
+        self.com_paginas(DECISAO, TEXTO_DECISAO)
+        e, _ = self.gerar(peca('inicial'), peca('decisao', [(INICIAL, 'aprecia')], 'deferido', trecho=TEXTO_DECISAO),
+                          residuo('sem_vinculo'), delta([item(documentos=documentos)]), narrativa())
+        return e
+
+    def test_pendencia_com_decisao_posterior(self):
+        e = self.gerar_apreciada(INICIAL)
+        alerta = e.alertas.get(regra='pendencia_com_decisao_posterior')
+        self.assertEqual(sorted(alerta.documentos), sorted([INICIAL, DECISAO]))
+
+    def test_pendencia_que_cita_a_decisao(self):
+        """A consolidação usou a decisão no pedido e o manteve pendente: ela decidiu outra coisa."""
+        self.assertNotIn('pendencia_com_decisao_posterior', self.regras(self.gerar_apreciada(INICIAL, DECISAO)))
+
+    def test_riscos_diferentes_entre_polos(self):
+        with mock.patch.object(olhadinha.Quadro, 'pontos', lambda self, polo: [str(self.polo)]):
+            e, _ = self.uma_fase(delta([item()]), narrativa())
+        self.assertIn('riscos_diferentes_entre_polos', self.regras(e))
+        self.assertEqual(e.alertas.get(regra='riscos_diferentes_entre_polos', mensagem__contains='Polo ativo').nivel,
+                         'erro')
+
+    def test_olhadinha_sem_citacao(self):
+        with mock.patch.object(olhadinha.Quadro, 'markdown', lambda self: '- Linha solta\n- Citada [doc:x]\n'):
+            e, _ = self.uma_fase(delta([item()]), narrativa())
+        self.assertIn('Linha solta', e.alertas.get(regra='olhadinha_sem_citacao').mensagem)
+
+    def test_olhadinha_limpa(self):
+        e, _ = self.uma_fase(delta([item(), self.ordem()]), narrativa())
+        self.assertFalse({'riscos_diferentes_entre_polos', 'olhadinha_sem_citacao'} & set(self.regras(e)))
+
+    def test_escore_antigo_preservado(self):
+        e, _ = self.uma_fase(delta([item()]), narrativa())
+        Execucao.objects.filter(pk=e.pk).update(escore=90, versao_escore=3)
+        e.refresh_from_db()
+        verificacao.verificar(e)
+        e.refresh_from_db()
+        self.assertEqual((e.escore, e.versao_escore), (90, 3))

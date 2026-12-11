@@ -17,11 +17,15 @@ Estado, Camada, Situacao = Execucao.Estado, Vinculo.Camada, StatusDecisao.Situac
 TEXTO_PETICAO = 'Vem a defesa se manifestar sobre a decisão anterior.'
 
 
-def peca(tipo='peticao', referencias=(), resultado='nao_se_aplica', trecho=TEXTO_PETICAO, resumo='Resumo.'):
-    """A resposta do MAP; `referencias`: [(id_documento, relação)], com o trecho = `trecho`."""
+def peca(tipo='peticao', referencias=(), resultado='nao_se_aplica', trecho=TEXTO_PETICAO, resumo='Resumo.',
+         autor='advocacia', itens=()):
+    """A resposta do MAP; `referencias`: [(id_documento, relação)], com o trecho = `trecho`; `itens`:
+    [(tipo, prazo_dias)]."""
     return resposta({
-        'tipo_de_ato': tipo, 'autor': 'advocacia', 'resumo': resumo, 'resultado': resultado, 'fatos': [],
-        'itens': [], 'incertezas': [],
+        'tipo_de_ato': tipo, 'autor': autor, 'resumo': resumo, 'resultado': resultado, 'fatos': [],
+        'itens': [{'tipo': t, 'descricao': 'Item.', 'destinatario': None, 'prazo_dias': d,
+                   'trecho': {'pagina': 1, 'texto': trecho}} for t, d in itens],
+        'incertezas': [],
         'referencias': [{'documento': f'doc:{d}', 'relacao': r, 'trecho': {'pagina': 1, 'texto': trecho}}
                         for d, r in referencias]})
 

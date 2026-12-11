@@ -3,8 +3,8 @@
 Situação: **proposta**, revista em 2026-12-10 com as decisões do responsável
 ([0014](../sintese/docs/0014-perspectiva-como-ponto-de-vista.md),
 [0015](../sintese/docs/0015-perspectiva-pelo-polo-e-riscos-por-regras.md),
-[0016](../sintese/docs/0016-decisoes-da-olhadinha.md)). Etapas E1 a E7 implementadas, a E2 medida (2026-12-10,
-seção 9.1), a E3 a E7 conferidas a seco (seções 9.2 a 9.6). A próxima é a E8.
+[0016](../sintese/docs/0016-decisoes-da-olhadinha.md)). Etapas E1 a E8 implementadas, a E2 medida (2026-12-10,
+seção 9.1), a E3 a E8 conferidas a seco (seções 9.2 a 9.7). A próxima é a E9.
 
 A Olhadinha é um quadro lido em cerca de 30 segundos, no topo da síntese, que responde a seis perguntas:
 
@@ -244,7 +244,7 @@ Cada etapa é entregue com a suíte verde e ADR quando decidir algo novo.
 | **E5** ✅ 2026-12-10 ([0023](../sintese/docs/0023-quadro-da-olhadinha.md); ver 9.4) | **Quadro, perguntas 1–4:** `olhadinha.py`, `dados/olhadinha.toml`, template, acima do texto na tela e nos arquivos | Toda linha com citação ou "Não foi possível localizar"; até 5 por pergunta; não aparece no texto editável |
 | **E6** ✅ 2026-12-10 ([0024](../sintese/docs/0024-perguntas-5-e-6-e-recorte-pelo-polo.md); ver 9.5) | **Perguntas 5 e 6 e perspectiva:** recorte pelo polo, visão neutra por polo, riscos da seção 6, caixa de incompletude | Mesma execução vista pelo polo ativo, pelo passivo e neutra com os mesmos fatos; pontos de cada polo iguais na visão dele e no grupo dele na neutra; nunca "não precisa fazer nada" |
 | **E7** ✅ 2026-12-10 ([0025](../sintese/docs/0025-linguagem-simples-e-glossario-da-olhadinha.md); ver 9.6) | **Linguagem e glossário:** `dados/glossario.toml`, rótulos simples, "Termos usados" | Todos os rótulos de situação, efeito e polo cobertos; PDF sem caracteres trocados por "?" |
-| **E8** | **Verificação:** regras da seção 8 (`vigencia_conflitante` e `efeito_sem_amparo` já entraram na E3, com o escore v3), escore v4 | Um positivo e um negativo por regra; escores antigos preservados |
+| **E8** ✅ 2026-12-10 ([0026](../sintese/docs/0026-verificacao-da-olhadinha-e-escore-v4.md); ver 9.7) | **Verificação:** regras da seção 8 (`vigencia_conflitante` e `efeito_sem_amparo` já entraram na E3, com o escore v3), escore v4 | Um positivo e um negativo por regra; escores antigos preservados |
 | **E9** | **Gabarito:** casos da seção 11 no conjunto do C4 | Resultado medido e registrado |
 
 E1 a E4 já melhoram a síntese atual (vigência e "Situação atual") antes de o quadro existir.
@@ -365,6 +365,16 @@ dia, então nenhuma análise veio do cache (0006).
   cumprida", "vale", "aguardando decisão"; termos usados: despacho, evento, juízo, polo ativo, polo passivo.
 - **Continua em aberto** (a observação da 9.4): as descrições dos itens vêm da consolidação, longas e às vezes
   técnicas ("reeducando", "SEEU"); encurtá-las por código cortaria o sentido, e pelo modelo custaria uma chamada.
+
+### 9.7 Entrega da E8 (2026-12-10)
+
+- Seis regras e o escore versão 4; um positivo e um negativo por regra; escores antigos preservados.
+- **Divergências do texto da seção 8**, registradas na 0026: `polo_incompativel` confere o autor da peça (o polo de
+  quem a escreveu não está na extração); `pendencia_com_decisao_posterior` só alerta quando a decisão posterior tem
+  resultado e nenhum pedido da peça a cita (como escrita, dava 2 a 8 avisos falsos por execução).
+- As intimações passam a ser copiadas antes da verificação.
+- **Conferência a seco** nas execuções 202 a 209: nenhum alerta novo (estados sem polos; pendências já explicadas
+  pela consolidação).
 
 ---
 

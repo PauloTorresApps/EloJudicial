@@ -17,11 +17,23 @@ situacoes_decididas = ["deferido", "indeferido", "parcialmente_deferido", "preju
 deferido = ["indeferido", "improcedente", "nao_provido", "nao_conhecido"]
 indeferido = ["deferido", "procedente", "provido", "homologado"]
 
+# Polos dos itens (planos/olhadinha.md, seção 8; sintese/docs/0026).
+[polos]
+# Situações em que o item ainda depende de alguém: sem polo identificado, vira polo_nao_identificado.
+pendentes = { determinacao = ["pendente"], obrigacao = ["em_aberto", "em_cumprimento"] }
+# Autores (esquemas.Autor) de quem não pede nada no processo: pedido de parte citando só peças deles é incompatível.
+autores_do_juizo = ["juizo", "tribunal", "serventia"]
+# Categorias que são ordem do juízo: dirigidas a uma parte, precisam citar um ato do juízo.
+ordens = ["determinacao", "medida", "obrigacao"]
+
 # Escore da execução: 100 menos o peso de cada alerta pelo nível, nunca abaixo de 0.
 [escore]
 # Versão 2 (2026-12-07): regras cuja falta o usuário já vê na estimativa, antes de aprovar, não pesam (medem a
 # entrada, e não a qualidade da síntese). Na execução 205/206, 15 despachos não ingeridos zeravam o escore.
 # Versão 3 (2026-12-10, planos/olhadinha.md E3): entram vigencia_conflitante (aviso) e efeito_sem_amparo (erro).
-versao = 3
+# Versão 4 (2026-12-10, planos/olhadinha.md E8): entram polo_nao_identificado, polo_incompativel, prazo_sem_fonte,
+# pendencia_com_decisao_posterior (avisos), riscos_diferentes_entre_polos e olhadinha_sem_citacao (erros). Escores
+# já gravados ficam com a versão deles: a verificação não roda de novo numa execução que já tem escore.
+versao = 4
 pesos = { erro = 20, aviso = 5, info = 0 }
 regras_sem_peso = ["decisao_nao_ingerida"]

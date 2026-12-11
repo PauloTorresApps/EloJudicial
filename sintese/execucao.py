@@ -306,11 +306,12 @@ def registrar_fase(fase, resultado):
 def concluir_consolidacao(execucao):
     """Grava a vigência final das decisões (sintese.vigencia, com os efeitos do estado da última fase), verifica
     (alertas da S8 e escore), monta a versão 1 da síntese por template e passa a CONSOLIDADA (a execução já
-    travada). A verificação vem antes, para os alertas dela entrarem no texto."""
+    travada). A verificação vem antes, para os alertas dela entrarem no texto; as intimações são copiadas antes
+    dela, porque a verificação confere o quadro da Olhadinha (planos/olhadinha.md, E8)."""
     vigencia.aplicar(execucao)
-    verificacao.verificar(execucao)
     usuario, processo_id = execucao.sintese.usuario, execucao.sintese.processo_id
     intimacoes.copiar(execucao, fonte.intimacoes(usuario, processo_id))  # planos/olhadinha.md, E4
+    verificacao.verificar(execucao)
     dados = fonte.ler(usuario, processo_id).dados
     montagem.gerar_versao(execucao, dados)
     _transicionar(execucao, Estado.CONSOLIDANDO, Estado.CONSOLIDADA)
