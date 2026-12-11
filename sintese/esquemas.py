@@ -194,9 +194,9 @@ class ExtracaoPeca:
 
 # --- Vinculação: resíduo por LLM (S5, camada 4) ---------------------------------------------------
 
-VERSAO_VINCULO_RESIDUAL = 1
+VERSAO_VINCULO_RESIDUAL = 2  # 2: situação contexto (sintese/docs/0038)
 
-SituacaoDoVinculo = Literal['vinculado', 'sem_vinculo', 'indeterminado']
+SituacaoDoVinculo = Literal['vinculado', 'sem_vinculo', 'contexto', 'indeterminado']
 
 
 @dataclass
@@ -204,8 +204,11 @@ class VinculoResidual:
     """A que documento anterior a peça em análise se refere, escolhido só entre os candidatos. situacao:
     vinculado quando o texto mostra a ligação (documento, relacao e trecho preenchidos); sem_vinculo quando a
     peça não se refere a nenhum documento anterior (por exemplo, a petição inicial ou um documento de prova
-    avulso); indeterminado quando o texto não permite decidir com segurança. Nos dois últimos casos, documento,
-    relacao e trecho são nulos. relacao: impugna, recorre, aprecia (decide sobre), cumpre, responde,
+    avulso); contexto quando a peça trata da situação geral do processo ou de um fato já registrado nos autos
+    (por exemplo, a decisão que recebe a denúncia, o despacho que impulsiona o processo, a comunicação de que o
+    mandado de prisão foi cumprido), sem responder a uma peça específica entre os candidatos; indeterminado só
+    quando a peça responde a uma peça específica, mas o texto não permite dizer com segurança qual. Fora de
+    vinculado, documento, relacao e trecho são nulos. relacao: impugna, recorre, aprecia (decide sobre), cumpre, responde,
     complementa ou menciona."""
     situacao: SituacaoDoVinculo
     documento: str | None

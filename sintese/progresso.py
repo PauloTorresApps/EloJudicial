@@ -214,7 +214,8 @@ def _pecas_da_analise(execucao, em_curso):
 RESIDUO = {
     ResiduoVinculo.Situacao.VINCULADA: (OK, ''),
     ResiduoVinculo.Situacao.SEM_VINCULO: (OK, 'Não se refere a uma peça anterior.'),
-    ResiduoVinculo.Situacao.INDETERMINADA: (ALERTA, 'O modelo não conseguiu dizer a que peça ela se refere.'),
+    ResiduoVinculo.Situacao.CONTEXTO: (OK, 'Trata da situação do processo, sem responder a uma peça específica.'),
+    ResiduoVinculo.Situacao.INDETERMINADA: (ALERTA, 'Responde a uma peça anterior, mas o modelo não conseguiu dizer qual.'),
     ResiduoVinculo.Situacao.BLOQUEADA: (ALERTA, 'Bloqueada pelo teto de sigilo.'),
     ResiduoVinculo.Situacao.FALHOU: (ERRO, ''),
 }

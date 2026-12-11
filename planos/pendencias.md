@@ -17,7 +17,7 @@ reúne o que pode ser feito sem você.
   "Abrir prazo" fica no pedido de dilação, e outros tribunais seguem adiados (`judicial/0020`).
 - **Avaliação com casos fictícios**: os 8 casos conferem (ADRs 0034 e 0035). Para rodar de novo:
   `docker compose exec -T web python manage.py avaliar_sintese` (sem custo) ou com `--gerar` (gasta).
-- **Testes**: 989, todos verdes (`docker compose exec -T web python manage.py test`).
+- **Testes**: 990, todos verdes (`docker compose exec -T web python manage.py test`).
 
 ---
 
@@ -27,9 +27,9 @@ reúne o que pode ser feito sem você.
 - A fase de cumprimento passou a ser dividida em trechos pelos marcos aprovados e, quando passa de 40 eventos com
   peça, por tamanho. Conferido no 5000976-87.2013.8.27.2733 (execução 37, US$ 0,24): 8 fases em vez de 4, nenhuma
   decisão omitida (a execução 14 omitia a do evento 1.4) e narrativas que somam o dobro do texto.
-- Achados que ficam para o C4 / prompts (ver C2): o escore saiu 0 nas três execuções do processo porque cada aviso
-  `vinculo_indeterminado` (22 nela) tira 5 pontos; e a redação de cada trecho às vezes volta no tempo
-  (`ordem_narrativa`, 6 avisos).
+- Os 22 avisos `vinculo_indeterminado` eram, na maioria, peças que tratam do contexto do processo: viraram a
+  resposta "contexto", sem alerta (ADR 0038). Falta conferir numa geração nova (gasta: pedir autorização).
+- Fica para o C2: a redação de cada trecho às vezes volta no tempo (`ordem_narrativa`, 6 avisos).
 
 ### A5. Decisões antigas de infraestrutura (ADR `judicial/docs/0004`)
 Ficaram em aberto desde o começo, e nenhuma bloqueia o uso atual:

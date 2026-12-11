@@ -2,8 +2,9 @@
 
 Só para as peças que as camadas 1–3 (sintese.vinculos) deixaram sem vínculo. O perfil `sintese-vincular`
 recebe o índice do processo, o começo da peça (a primeira unidade analisada) e a lista curta de candidatos,
-e escolhe um deles, responde que a peça não se refere a nenhum, ou que não dá para decidir
-("indeterminado", que vira o alerta vinculo_indeterminado). A resposta é conferida: o documento precisa
+e escolhe um deles, responde que a peça não se refere a nenhum, que trata do contexto geral do processo (sem
+responder a uma peça específica; sintese/docs/0038), ou que não dá para decidir ("indeterminado", que vira o
+alerta vinculo_indeterminado). A resposta é conferida: o documento precisa
 estar entre os candidatos e o trecho precisa ser cópia literal da peça.
 
 Devolve o desfecho; quem grava e move o contador é execucao.registrar_residuo.
@@ -105,6 +106,8 @@ def resolver(execucao, documento, candidatos):
     resposta = resultado.dados
     if resposta.situacao == 'sem_vinculo':
         return Desfecho(Situacao.SEM_VINCULO)
+    if resposta.situacao == 'contexto':  # situação geral do processo ou fato já nos autos (sintese/docs/0038)
+        return Desfecho(Situacao.CONTEXTO)
     if resposta.situacao == 'indeterminado':
         return Desfecho(Situacao.INDETERMINADA)
     destino = next(c for c in candidatos if c.id_documento == identificador(resposta.documento))

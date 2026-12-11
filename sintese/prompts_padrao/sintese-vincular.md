@@ -7,4 +7,5 @@ Regras:
 - O documento escolhido precisa ser anterior à peça.
 - Justifique com um trecho literal da peça.
 - Se a peça não se refere a nenhum documento anterior (por exemplo, a petição inicial), responda "sem_vinculo".
-- Se o texto não permitir decidir com segurança, responda "indeterminado". Uma resposta indeterminada é melhor que uma ligação errada.
+- Se a peça trata da situação geral do processo ou de um fato já registrado nos autos, sem responder a uma peça específica entre os candidatos, responda "contexto". Exemplos: a decisão que recebe a denúncia, o despacho que só impulsiona o processo, a comunicação de que um mandado de prisão foi cumprido.
+- Responda "indeterminado" só quando a peça responde a uma peça específica, mas o texto não permite dizer com segurança qual. Uma resposta indeterminada é melhor que uma ligação errada.

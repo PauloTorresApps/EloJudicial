@@ -390,6 +390,7 @@ class ResiduoVinculo(Imutavel):
     class Situacao(models.TextChoices):
         VINCULADA = 'vinculada', 'Vinculada'
         SEM_VINCULO = 'sem_vinculo', 'Não se refere a peça anterior'
+        CONTEXTO = 'contexto', 'Refere-se ao contexto do processo'
         INDETERMINADA = 'indeterminada', 'Indeterminada'
         BLOQUEADA = 'bloqueada', 'Bloqueada por sigilo'
         FALHOU = 'falhou', 'Falhou'

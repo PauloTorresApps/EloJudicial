@@ -267,10 +267,11 @@ def concluir_vinculacao(execucao):
     Residuo = ResiduoVinculo.Situacao
     alertas = []
     for r in ResiduoVinculo.objects.filter(execucao=execucao).exclude(
-            situacao__in=(Residuo.VINCULADA, Residuo.SEM_VINCULO)).select_related('documento').order_by('documento__chave_ordem'):
+            situacao__in=(Residuo.VINCULADA, Residuo.SEM_VINCULO, Residuo.CONTEXTO)).select_related('documento').order_by('documento__chave_ordem'):
         d = r.documento
         if r.situacao == Residuo.INDETERMINADA:
-            nivel, texto = Alerta.Nivel.AVISO, 'o modelo de IA não conseguiu dizer a que peça anterior ela se refere'
+            nivel, texto = Alerta.Nivel.AVISO, ('ela responde a uma peça anterior, mas o modelo de IA não conseguiu dizer '
+                                                'qual entre as mais próximas; confira a que ela se refere')
         else:
             nivel, texto = Alerta.Nivel.INFO, f'não foi possível procurar a peça a que ela se refere. {r.motivo}'.strip()
         alertas.append(Alerta(execucao=execucao, regra='vinculo_indeterminado', nivel=nivel,

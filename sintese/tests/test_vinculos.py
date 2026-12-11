@@ -185,6 +185,15 @@ class Residuo(BaseVinculo):
         self.assertEqual(e.estado, Estado.VINCULADA)  # a vinculação rodou até o fim
         self.assertFalse(e.alertas.filter(regra='vinculo_indeterminado').exists())
 
+    def test_contexto_do_processo_nao_gera_alerta(self):
+        # sintese/docs/0038: a peça trata da situação do processo (ex.: comunica que o mandado foi cumprido)
+        d3 = self.evento(3, 'PETIÇÃO', texto=TEXTO_PETICAO)
+        e, _ = self.gerar(peca(), residuo('contexto'))
+        self.assertEqual((e.estado, self.vinculos(e)), (Estado.VINCULADA, []))
+        self.assertEqual(ResiduoVinculo.objects.get(execucao=e, documento__id_documento=d3).situacao,
+                         ResiduoVinculo.Situacao.CONTEXTO)
+        self.assertFalse(e.alertas.filter(regra='vinculo_indeterminado').exists())
+
     def test_documento_fora_dos_candidatos_ou_trecho_inventado_pede_de_novo(self):
         self.evento(3, 'PETIÇÃO', texto=TEXTO_PETICAO)
         e, simulado = self.gerar(peca(), residuo(documento='inventado'), residuo(trecho='Texto que não está lá.'),
