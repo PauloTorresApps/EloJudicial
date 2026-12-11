@@ -374,7 +374,7 @@ class Telas(BaseConsolidacao):
         self.assertEqual(e.estado, Estado.MAPEADA)
         self.client.post(reverse('sintese:gerar', args=[self.ambiente.pk, NUMERO]), NEUTRA)
         self.assertEqual(Execucao.objects.count(), 1)  # ainda dentro do prazo: é a mesma
-        depois = timezone.now() + fluxo.SEM_ANDAMENTO + timedelta(minutes=1)
+        depois = timezone.now() + fluxo.sem_andamento() + timedelta(minutes=1)
         with mock.patch('django.utils.timezone.now', return_value=depois), self.captureOnCommitCallbacks(execute=True):
             self.client.post(reverse('sintese:gerar', args=[self.ambiente.pk, NUMERO]), NEUTRA)
         e.refresh_from_db()

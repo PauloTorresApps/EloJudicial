@@ -20,6 +20,12 @@ logger = logging.getLogger(__name__)
 Situacao = MapeamentoUnidade.Situacao
 
 
+def limites(tarefa):
+    """soft_time_limit e time_limit da tarefa, de SINTESE['LIMITES'] (S10.5)."""
+    configuracao = settings.SINTESE['LIMITES']
+    return {'soft_time_limit': configuracao[tarefa], 'time_limit': configuracao[tarefa] + configuracao['MARGEM_S']}
+
+
 def gerar(usuario, processo_id, perspectiva=None):
     """(execução, criada). Nova execução: fixa os perfis (llm.ConfiguracaoInvalida se faltar algum) e enfileira
     a preparação; a geração só segue depois que o dono aprovar a estimativa de custo (aprovar)."""
@@ -31,7 +37,7 @@ def gerar(usuario, processo_id, perspectiva=None):
     return execucao, criada
 
 
-@shared_task(name='sintese.preparar_execucao', soft_time_limit=10 * 60, time_limit=11 * 60)
+@shared_task(name='sintese.preparar_execucao', **limites('preparar_execucao'))
 def preparar_execucao(execucao_id):
     """Retrato, fases, índice e unidades (sem LLM); a execução fica PREPARADA, esperando a aprovação do custo."""
     execucao = Execucao.objects.select_related('sintese').filter(pk=execucao_id, estado=Execucao.Estado.PREPARANDO).first()
@@ -67,10 +73,7 @@ def _seguir_se_mapeada(execucao_id):
         transaction.on_commit(lambda: vincular_execucao.delay(execucao_id))
 
 
-# Pior caso: OPENROUTER_TIMEOUT (180 s) × 3 tentativas de esquema × 2 perfis (principal e reforço). Bem abaixo
-# do visibility_timeout de 2 h do broker.
-@shared_task(bind=True, name='sintese.mapear_unidade', soft_time_limit=20 * 60, time_limit=22 * 60,
-             max_retries=None)
+@shared_task(bind=True, name='sintese.mapear_unidade', max_retries=None, **limites('mapear_unidade'))
 def mapear_unidade(self, unidade_id):
     unidade = (UnidadeAnalise.objects.select_related('execucao__sintese', 'documento')
                .filter(pk=unidade_id).first())
@@ -97,7 +100,7 @@ def mapear_unidade(self, unidade_id):
 
 # --- vinculação (S5) ------------------------------------------------------------------------------
 
-@shared_task(name='sintese.vincular_execucao', soft_time_limit=5 * 60, time_limit=6 * 60)
+@shared_task(name='sintese.vincular_execucao', **limites('vincular_execucao'))
 def vincular_execucao(execucao_id):
     """Camadas 1–3 e, depois do commit, uma tarefa por peça que vai à camada 4. Só age em execução MAPEADA."""
     execucao = Execucao.objects.filter(pk=execucao_id, estado=Execucao.Estado.MAPEADA).first()
@@ -112,8 +115,7 @@ def vincular_execucao(execucao_id):
         return
 
 
-# Pior caso como no MAP: OPENROUTER_TIMEOUT (180 s) × 3 tentativas de esquema, uma chamada só.
-@shared_task(bind=True, name='sintese.vincular_peca', soft_time_limit=12 * 60, time_limit=14 * 60, max_retries=None)
+@shared_task(bind=True, name='sintese.vincular_peca', max_retries=None, **limites('vincular_peca'))
 def vincular_peca(self, documento_id, candidatos):
     """Camada 4 para uma peça; `candidatos`: os id_documento escolhidos pelas camadas 1–3."""
     documento = DocumentoAnalisado.objects.select_related('execucao__sintese').filter(pk=documento_id).first()
@@ -148,7 +150,7 @@ def _seguir_se_vinculada(execucao_id):
         transaction.on_commit(lambda: consolidar_execucao.delay(execucao_id))
 
 
-@shared_task(name='sintese.consolidar_execucao', soft_time_limit=5 * 60, time_limit=6 * 60)
+@shared_task(name='sintese.consolidar_execucao', **limites('consolidar_execucao'))
 def consolidar_execucao(execucao_id):
     """VINCULADA → CONSOLIDANDO e, depois do commit, a primeira fase. As fases vão uma de cada vez: o estado
     de cada uma é a base da seguinte."""
@@ -164,8 +166,7 @@ def consolidar_execucao(execucao_id):
         return
 
 
-# Pior caso: duas chamadas (consolidar e narrar), cada uma OPENROUTER_TIMEOUT (180 s) × 3 tentativas de esquema.
-@shared_task(bind=True, name='sintese.consolidar_fase', soft_time_limit=25 * 60, time_limit=27 * 60, max_retries=None)
+@shared_task(bind=True, name='sintese.consolidar_fase', max_retries=None, **limites('consolidar_fase'))
 def consolidar_fase(self, execucao_id, ordem):
     fase = Fase.objects.select_related('execucao__sintese').filter(execucao_id=execucao_id, ordem=ordem).first()
     if (fase is None or fase.execucao.estado != Execucao.Estado.CONSOLIDANDO

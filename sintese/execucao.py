@@ -339,9 +339,10 @@ class DecisaoInvalida(Exception):
     """A decisão não cabe no estado da execução ou falta um dado; a mensagem vai ao usuário."""
 
 
-# Cada passo do pipeline grava algo bem antes disso (o MAP de uma unidade tem limite de minutos): sem nenhum
-# registro novo nesse tempo, a execução parou (worker reiniciado, tarefa perdida, versão antiga do pipeline).
-SEM_ANDAMENTO = timedelta(minutes=30)
+def sem_andamento():
+    """Cada passo do pipeline grava algo antes disso (é maior que a tarefa mais longa, SINTESE['LIMITES']): sem
+    nenhum registro novo nesse tempo, a execução parou (worker reiniciado, tarefa perdida, versão antiga)."""
+    return timedelta(seconds=settings.SINTESE['LIMITES']['SEM_ANDAMENTO_S'])
 
 
 def ultimo_andamento(execucao):
@@ -354,18 +355,19 @@ def ultimo_andamento(execucao):
 
 
 def interromper_se_parada(execucao, agora=None):
-    """Execução em andamento sem nenhum registro novo há SEM_ANDAMENTO vira FALHOU. PREPARADA não: espera o dono.
-    Devolve True se interrompeu."""
+    """Execução em andamento sem nenhum registro novo há sem_andamento() vira FALHOU. PREPARADA não: espera o
+    dono. Devolve True se interrompeu."""
     if execucao.estado not in EM_ANDAMENTO or execucao.estado == Estado.PREPARADA:
         return False
-    if (agora or timezone.now()) - ultimo_andamento(execucao) < SEM_ANDAMENTO:
+    limite = sem_andamento()
+    if (agora or timezone.now()) - ultimo_andamento(execucao) < limite:
         return False
     with transaction.atomic():
         e = _travar(execucao.pk)
         if e.estado not in EM_ANDAMENTO or e.estado == Estado.PREPARADA:
             return False
         _transicionar(e, e.estado, Estado.FALHOU,
-                      motivo=f'Interrompida: nenhum andamento por mais de {SEM_ANDAMENTO.seconds // 60} minutos.')
+                      motivo=f'Interrompida: nenhum andamento por mais de {int(limite.total_seconds()) // 60} minutos.')
     execucao.estado = Estado.FALHOU
     return True
 

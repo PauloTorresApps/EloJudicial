@@ -311,6 +311,23 @@ SINTESE = {
         'NOVAS_TENTATIVAS_TRANSITORIAS': 3,
         'ESPERA_TRANSITORIA_S': 30,
     },
+    # Tempo de cada tarefa (S10.5), em segundos: o limite "suave" encerra a tarefa com um desfecho gravado; o
+    # duro vem MARGEM_S depois. Todos abaixo do visibility_timeout de 2 h do broker e acima do
+    # OPENROUTER_TIMEOUT (sintese.tests.test_limites). Execução sem registro novo por SEM_ANDAMENTO_S vira
+    # FALHOU (maior que a tarefa mais longa).
+    'LIMITES': {
+        'preparar_execucao': 10 * 60,
+        # OPENROUTER_TIMEOUT (180 s) × 3 tentativas de esquema × 2 perfis (principal e reforço).
+        'mapear_unidade': 20 * 60,
+        'vincular_execucao': 5 * 60,
+        # OPENROUTER_TIMEOUT × 3 tentativas de esquema, uma chamada só.
+        'vincular_peca': 12 * 60,
+        'consolidar_execucao': 5 * 60,
+        # Duas chamadas (consolidar e narrar), cada uma OPENROUTER_TIMEOUT × 3 tentativas de esquema.
+        'consolidar_fase': 25 * 60,
+        'MARGEM_S': 2 * 60,
+        'SEM_ANDAMENTO_S': 30 * 60,
+    },
 }
 
 # Logs: mensagens da integração (judicial) no console do container. Segurança (core/docs/0002): logins
