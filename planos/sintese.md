@@ -306,6 +306,7 @@ Porta única para usos futuros: `sintese_confirmada(usuario, processo)`.
 ### S10 — Atualização, métricas, replay, degradação
 
 Atualização sempre iniciada pelo usuário: os documentos novos são baixados **pelo `LoteIngestao` existente** (senha do usuário, ADR `0005`, e limitador do MNI, ADR `0016`; nunca download próprio do módulo), recompondo a partir da fase mais antiga afetada; `estatisticas_sintese` (só contagens); `replay_sintese` (reexecuta com o retrato gravado, não com o perfil atual); modo degradado com a linha do tempo determinística; timeouts em `SINTESE['LIMITES']`, abaixo de 2 h.
+*Feito (2026-12-11):* S10.1 atualização ("Buscar documentos novos" → tela do processo com a seleção sugerida, `judicial/0019`; documento já baixado com o mesmo hash não vai ao tribunal, `ingestao/0025`; recomposição pela assinatura das fases, ADR 0033); S10.2 `estatisticas_sintese`; S10.3 `replay_sintese` (ADR 0032); S10.4 modo degradado, por escolha e como reserva (ADR 0031); S10.5 `SINTESE['LIMITES']`.
 
 ### 🛑 C4 — Conjunto de avaliação
 

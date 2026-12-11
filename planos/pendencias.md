@@ -1,28 +1,36 @@
 # O que falta concluir
 
-Situação em 2026-12-10, ao fim do dia. Ponto de partida para retomar o trabalho em qualquer computador.
+Situação em 2026-12-11. Ponto de partida para retomar o trabalho em qualquer computador.
 
 ## Onde paramos
 
 - O plano da Olhadinha ([olhadinha.md](olhadinha.md)) está **implementado** (E1 a E9). As decisões estão nas
   ADRs 0021 a 0030 de [sintese/docs](../sintese/docs/README.md).
-- O plano da síntese ([sintese.md](sintese.md)) tem **S0 a S9 prontas**; faltam a S10, o C4 e a S11.
-- Suíte: 926 testes, 4 pulados, todos verdes (`docker compose exec -T web python manage.py test`).
-- Execuções de teste no banco de desenvolvimento: 210, 211 e 212 (a primeira medição real da Olhadinha).
+- O plano da síntese ([sintese.md](sintese.md)) tem **S0 a S10 prontas**; faltam a S11 e o C4. A S10 (2026-12-11):
+  atualização com recomposição (ADR 0033, `judicial/0019`, `ingestao/0025`), `estatisticas_sintese`,
+  `replay_sintese` (0032), modo degradado com a linha do tempo sem IA (0031) e `SINTESE['LIMITES']`.
+- Suíte: 960 testes, 4 pulados, todos verdes (`docker compose exec -T web python manage.py test`).
+- Migrações novas da síntese: 0014 (modo degradado) e 0015 (replay). Depois de puxar, `migrate` e
+  `docker compose restart worker worker-ia`.
 
 ## 1. Plano da síntese, na ordem sugerida
 
 1. **Fases da execução penal.** No 5000976-87.2013.8.27.2733, a primeira fase ia do evento 1 ao 146 e a
    narrativa omitia decisões. A proposta é dividir as fases de cumprimento por marcos (progressão, regressão,
    unificação de penas...). **Falta o responsável definir os marcos**; depois, implementar e regerar esse
-   processo para comparar com as execuções 206 e 212 (gasto com o modelo: pedir autorização).
-2. **S10: atualização, métricas, reexecução e modo degradado.** Atualizar a síntese quando chegam documentos
-   novos (pelo `LoteIngestao` existente, recompondo a partir da fase afetada); `estatisticas_sintese`;
-   `replay_sintese`; modo degradado com a linha do tempo sem IA; limites de tempo das tarefas.
+   processo para comparar com as execuções 206 e 212 (gasto com o modelo: pedir autorização). O `replay_sintese`
+   serve para essa comparação (mesmos perfis; a recomposição não vale no replay).
+2. **Validar a S10 com um processo real** (gasta com o modelo: pedir autorização): uma atualização de ponta a ponta
+   ("Buscar documentos novos" → ingerir → gerar), conferindo o alerta `fases_reaproveitadas` e o custo; e o modo
+   degradado por escolha (sem custo). No banco deste computador não havia par de execuções comparável (as antigas
+   são de versões anteriores da consolidação, que nunca servem de base).
 3. **S11 com casos de exemplo:** formato de anotação, pelo menos 8 casos de exemplo (inclusive "lote sem a
    sentença"), `avaliar_sintese` com código de saída. Pode andar antes do C4.
 4. **C4: conjunto de avaliação.** De 30 a 50 processos anotados por alguém com formação jurídica, revisão dos
    prompts dos perfis e mínimos em `limiares.yaml`. Depende do responsável.
+5. **Melhorias da S10 que ficaram de fora:** a estimativa de custo não desconta as fases e ligações que a
+   recomposição vai copiar (continua para mais); sem a leitura das peças, a linha do tempo trata como decisão tudo
+   o que a tabela de tipos chama de decisório (despachos e termos de audiência aparecem como "vigente").
 
 ## 2. Pendências da Olhadinha ([olhadinha.md](olhadinha.md), seção 9.8)
 
