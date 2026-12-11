@@ -17,7 +17,7 @@ reúne o que pode ser feito sem você.
   "Abrir prazo" fica no pedido de dilação, e outros tribunais seguem adiados (`judicial/0020`).
 - **Avaliação com casos fictícios**: os 8 casos conferem (ADRs 0034 e 0035). Para rodar de novo:
   `docker compose exec -T web python manage.py avaliar_sintese` (sem custo) ou com `--gerar` (gasta).
-- **Testes**: 992, todos verdes (`docker compose exec -T web python manage.py test`).
+- **Testes**: 1000, todos verdes (`docker compose exec -T web python manage.py test`).
 
 ---
 

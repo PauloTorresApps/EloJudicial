@@ -184,6 +184,13 @@
                     <span>{% if sugestao.novos %}Para atualizar a síntese: {{ sugestao.novos }} documento{{ sugestao.novos|pluralize }} novo{{ sugestao.novos|pluralize }} (eventos depois do {{ sugestao.desde_evento }}) e os {{ sugestao.mantidos }} que ela já considera. Os já baixados não são pedidos de novo ao tribunal.{% else %}Nenhum documento depois do evento {{ sugestao.desde_evento }}, o último que a síntese considera. Se o processo mudou há pouco, clique em Atualizar.{% endif %}</span>
                 </p>
             {% endif %}
+            {% if baixado %}
+                {# Processo baixado (judicial/docs/0021): começo e fim marcados; o usuário marca o que mais quiser. #}
+                <p class="elo-selecao-texto">
+                    <span class="material-symbols-outlined" aria-hidden="true">inventory_2</span>
+                    <span>{% if baixado.normal %}Processo baixado, mas {{ baixado.normal }}: a seleção é a de sempre, pelo tipo.{% else %}Processo baixado (baixa definitiva no evento {{ baixado.baixa_evento }}): vêm marcados {{ baixado.inicio }} documento{{ baixado.inicio|pluralize }} do começo (evento {{ baixado.inicio_evento }}) e {{ baixado.fim }} do fim, do julgamento no evento {{ baixado.desde_evento }} em diante. Marque outros, se precisar.{% endif %}</span>
+                </p>
+            {% endif %}
             <div class="elo-selecao-acoes">
                 <button type="button" class="elo-botao-texto" x-on:click="limparSelecao()" x-bind:disabled="!arquivosSelecionados">Limpar seleção</button>
                 {# Envia o formulário que envolve a tabela (#form-ingestao): os toggles marcados de todas as páginas. #}

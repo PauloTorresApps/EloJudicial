@@ -18,7 +18,8 @@ from .arquivos import nome_de_arquivo
 from .models import AvisoPendente, Parte as ParteGravada, Processo as ProcessoGravado, ProcessoAssunto
 from .preferencias import ambiente_padrao, avisos_todos_prazos, definir_avisos_todos_prazos
 from . import chaves_processo
-from .selecao_documentos import (documentos_da_tabela, lembrar_documentos, selecao_inicial, selecao_sugerida,
+from .selecao_documentos import (documentos_da_tabela, lembrar_documentos, selecao_do_baixado, selecao_inicial,
+                                 selecao_sugerida,
                                  sugestao)
 from .avisos import (
     agrupar_urgentes, avisos_guardados, chave_do_processo, filtrar_por_prazo, resumir_audiencias, resumir_prazos,
@@ -140,7 +141,9 @@ def processo_dados(request, sistema_pk, pk, numero):
             if contexto['marcar'] and (sugerida := sugestao(request.user, ambiente, numero)) is not None:
                 contexto.update(selecao_sugerida(documentos, sugerida))
             else:
-                contexto.update(selecao_inicial(documentos, sistema.codigos_marcados()))
+                marcados = sistema.codigos_marcados()
+                contexto.update(selecao_inicial(documentos, marcados))
+                contexto.update(selecao_do_baixado(resultado.processo, documentos, marcados) or {})
             lembrar_documentos(request.user, ambiente, numero, documentos)
         if mni.falha_de_autenticacao(resultado):
             senhas.esquecer(request, sistema)
