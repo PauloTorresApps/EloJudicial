@@ -22,6 +22,8 @@ MODULOS_COM_LLM = {
     'sintese.management.commands.criar_perfis_sintese',
     # Também não chama o modelo: só soma o uso registrado nas gerações (llm.uso_por_etapa).
     'sintese.management.commands.estatisticas_sintese',
+    # Também não chama o modelo: mostra a estimativa (llm.estimar_execucao) e enfileira pelas tarefas.
+    'sintese.management.commands.replay_sintese',
     # As telas não chamam o modelo: só leem a estimativa e o gasto (llm.estimar_execucao, llm.gasto_da_execucao)
     # e enfileiram pelas tarefas.
     'sintese.views',

@@ -59,9 +59,15 @@ def aprovar(execucao, usuario):
         return iniciar_mapeamento(execucao, autor=usuario)
 
 
-def iniciar_mapeamento(execucao, autor=None):
+def aprovar_replay(execucao):
+    """O replay (replay_sintese) teve a estimativa aprovada no terminal: PREPARADA → MAPEANDO, sem autor."""
+    with transaction.atomic():
+        return iniciar_mapeamento(execucao, motivo=f'replay da execução #{execucao.replay_de_id}: estimativa aprovada no terminal')
+
+
+def iniciar_mapeamento(execucao, autor=None, **opcoes):
     """Põe a execução preparada em MAPEANDO e enfileira uma tarefa por unidade, depois do commit."""
-    ids = fluxo.iniciar_mapeamento(execucao, autor=autor)
+    ids = fluxo.iniciar_mapeamento(execucao, autor=autor, **opcoes)
     transaction.on_commit(lambda: [mapear_unidade.delay(i) for i in ids])
     _seguir_se_mapeada(execucao.pk)
     return ids

@@ -84,6 +84,10 @@ class Execucao(models.Model):
         'peças por vincular', default=0,
         help_text='Contador do fan-in do resíduo da vinculação (camada 4, pela LLM; sintese/docs/0002).',
     )
+    replay_de = models.ForeignKey(
+        'self', on_delete=models.SET_NULL, null=True, blank=True, related_name='replays', verbose_name='replay de',
+        help_text='A execução refeita por esta com o mesmo retrato dos perfis (replay_sintese, S10.3; sintese/docs/0032).',
+    )
     sem_ia_desde_fase = models.PositiveIntegerField(
         'sem IA desde a fase', null=True, blank=True,
         help_text='Modo degradado (S10.4, sintese/docs/0031): desta fase em diante, a síntese traz só a linha do tempo, '

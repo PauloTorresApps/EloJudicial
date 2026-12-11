@@ -112,16 +112,16 @@ def _travar(execucao_id):
 
 # --- MAP: fan-in por contador ---------------------------------------------------------------------
 
-def iniciar_mapeamento(execucao, autor=None):
+def iniciar_mapeamento(execucao, autor=None, motivo='estimativa de custo aprovada'):
     """PREPARADA → MAPEANDO, com o contador = número de unidades. Devolve os ids das unidades a enfileirar.
 
     Sem unidades, conclui na hora. Chame dentro de uma transação e enfileire em on_commit. `autor`: quem
-    aprovou a estimativa de custo (D5: sempre confirmação do dono).
+    aprovou a estimativa de custo (D5: sempre confirmação do dono; vazio no replay, aprovado no terminal).
     """
     with transaction.atomic():
         execucao = _travar(execucao.pk)
         ids = list(UnidadeAnalise.objects.filter(execucao=execucao).order_by('pk').values_list('pk', flat=True))
-        _transicionar(execucao, Estado.PREPARADA, Estado.MAPEANDO, motivo='estimativa de custo aprovada', autor=autor)
+        _transicionar(execucao, Estado.PREPARADA, Estado.MAPEANDO, motivo=motivo, autor=autor)
         Execucao.objects.filter(pk=execucao.pk).update(unidades_restantes=len(ids))
         if not ids:
             concluir_mapeamento(execucao)
@@ -464,6 +464,29 @@ def nova_execucao(usuario, processo_id, perspectiva=None):
             if not interromper_se_parada(atual):
                 return atual, False
         return Execucao.objects.create(sintese=sintese, perspectiva=perspectiva), True
+
+
+def nova_reexecucao(original):
+    """Nova execução da mesma síntese e perspectiva, com o retrato dos perfis e o teto de sigilo gravados na
+    `original`, não os perfis de hoje (replay, S10.3; sintese/docs/0032). Fica em PREPARANDO; quem chama prepara.
+    ExecucaoRecusada se a original não tem o retrato ou se há outra execução da síntese em andamento."""
+    verificar_execucao_permitida()
+    if not original.perfis:
+        raise ExecucaoRecusada(f'A execução #{original.pk} não tem o retrato dos perfis.')
+    with transaction.atomic():
+        Sintese.objects.select_for_update().get(pk=original.sintese_id)
+        for atual in original.sintese.execucoes.filter(estado__in=EM_ANDAMENTO).order_by('-pk'):
+            if not interromper_se_parada(atual):
+                raise ExecucaoRecusada(f'A execução #{atual.pk} desta síntese está em andamento ({atual.get_estado_display()}): '
+                                       'conclua-a ou descarte-a antes do replay.')
+        return Execucao.objects.create(sintese=original.sintese, perspectiva=original.perspectiva,
+                                       perfis=original.perfis, teto_sigilo=original.teto_sigilo, replay_de=original)
+
+
+def descartar_preparada(execucao, motivo):
+    """PREPARADA → DESCARTADA pelo sistema (ex.: replay cuja estimativa não foi aprovada)."""
+    with transaction.atomic():
+        _transicionar(_travar(execucao.pk), Estado.PREPARADA, Estado.DESCARTADA, motivo=motivo)
 
 
 def versao_atual(execucao):
