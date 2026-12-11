@@ -13,7 +13,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from django.conf import settings
-from django.db.models import Sum
+from django.db.models import Count, Q, Sum
 from django.utils import timezone
 
 from openrouter import cliente, servico
@@ -184,6 +184,23 @@ def origem(execucao, etapa):
 def gasto_da_execucao(execucao):
     return Geracao.objects.filter(origem__startswith=f'sintese:{execucao.pk}:').aggregate(
         total=Sum('custo'))['total'] or Decimal(0)
+
+
+def uso_por_etapa(execucoes):
+    """{etapa: resumo das gerações (n, falhas, custo, entrada, saída)} das execuções dadas (ids), pela origem
+    "sintese:<execução>:<etapa>". Só contagens e somas, para sintese.estatisticas."""
+    ids = {str(pk) for pk in execucoes}
+    por_etapa = {}
+    for linha in (Geracao.objects.filter(origem__startswith='sintese:').values('origem')
+                  .annotate(n=Count('id'), falhas=Count('id', filter=Q(sucesso=False)), custo=Sum('custo'),
+                            entrada=Sum('tokens_entrada'), saida=Sum('tokens_saida'))):
+        _, execucao, etapa = (linha['origem'].split(':', 2) + [''])[:3]
+        if execucao not in ids:
+            continue
+        soma = por_etapa.setdefault(etapa or '?', dict.fromkeys(('n', 'falhas', 'custo', 'entrada', 'saida'), 0))
+        for chave in soma:
+            soma[chave] += linha[chave] or 0
+    return por_etapa
 
 
 def gasto_do_mes(usuario, agora=None):
