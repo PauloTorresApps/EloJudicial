@@ -238,7 +238,7 @@ def _pecas_da_ligacao(execucao, em_curso):
 def _fases(execucao, situacao_da_etapa):
     """As fases em ordem. Vão ao modelo uma de cada vez: a primeira sem estado é a da vez (o motivo de uma
     falha aparece abaixo do andamento, na página)."""
-    from .consolidacao import nome_da_fase
+    from .fases import nome_da_fase
 
     automaticas = set(NarrativaFase.objects.filter(execucao=execucao, origem=NarrativaFase.Origem.AUTOMATICA)
                       .values_list('fase_id', flat=True))

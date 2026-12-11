@@ -83,7 +83,7 @@ class Retrato:
                       if fase.contem(n)]
         vinculos = sorted([v.origem.id_documento, v.destino.id_documento, v.relacao, v.camada]
                           for v in self.vinculos if v.origem_id in ids)
-        return _hash([fase.tipo, fase.ciclo, fase.evento_inicial, fase.evento_final, fase.origem, fase.codigo_tpu,
+        return _hash([fase.tipo, fase.ciclo, fase.trecho, fase.evento_inicial, fase.evento_final, fase.origem, fase.codigo_tpu,
                       movimentos, [self.documento(d) for d in documentos], vinculos])
 
 

@@ -17,42 +17,17 @@ reúne o que pode ser feito sem você.
   "Abrir prazo" fica no pedido de dilação, e outros tribunais seguem adiados (`judicial/0020`).
 - **Avaliação com casos fictícios**: os 8 casos conferem (ADRs 0034 e 0035). Para rodar de novo:
   `docker compose exec -T web python manage.py avaliar_sintese` (sem custo) ou com `--gerar` (gasta).
-- **Testes**: 981, todos verdes (`docker compose exec -T web python manage.py test`).
+- **Testes**: 989, todos verdes (`docker compose exec -T web python manage.py test`).
 
 ---
 
 ## A. Precisa de uma decisão sua
 
-### A1. Marcos que dividem as fases da execução penal (proposta aguardando aprovação)
-- **O que é:** hoje, um processo de execução penal fica quase inteiro numa fase só, "Cumprimento e execução". No
-  5000976-87.2013.8.27.2733, essa fase foi do evento 1 ao 146, e a narrativa deixou decisões de fora porque o
-  trecho era grande demais.
-- **Proposta:** dentro da fase de cumprimento, cada decisão abaixo abre um trecho novo, com a sua própria
-  redação. Os códigos são da tabela do CNJ, e o trecho leva o nome do marco, por exemplo "Cumprimento e execução
-  (desde a progressão de regime, evento 89)".
-
-  | # | Marco | Código TPU | No 5000976 |
-  |---|---|---|---|
-  | 1 | Progressão de regime concedida | 1002 | evento 89 |
-  | 2 | Regressão de regime | 1014 | eventos 111 e 127 |
-  | 3 | Unificação e soma de penas; unificação de execuções | 12144, 12736 | — |
-  | 4 | Livramento condicional concedido / revogado | 819 / 1004 | — |
-  | 5 | Suspensão condicional da pena (sursis) concedida / revogada | 1017 / 1016 | — |
-  | 6 | Prisão domiciliar concedida | 12148 | — |
-  | 7 | Conversão da pena (ex.: restritiva em privativa) | 821 | — |
-  | 8 | Indulto / comutação concedidos | 11554 / 11415 | — |
-  | 9 | Extinção da pena ou da punibilidade (cumprimento, indulto, prescrição) | 973 e filhos | — |
-
-  Ficam **dentro** do trecho, sem abrir outro: homologação de cálculo, remição e detração, saídas temporárias,
-  trabalho externo, transferências, audiência de justificação e decretação de prisão.
-- **Duas perguntas que acompanham a lista:**
-  1. **Extinção (item 9):** hoje ela abre um novo ciclo de "Julgamento" dentro da execução, porque o código fica
-     sob "Julgamento" na tabela do CNJ. A proposta é que ela abra um trecho do próprio cumprimento.
-  2. **Trecho longo sem marco:** no 5000976, o trecho do evento 1 ao 88 continuaria grande. Proposta: quando um
-     trecho passar de um limite (por exemplo, 40 eventos com peças), ele é dividido por tamanho, com o nome
-     "(continuação)".
-- **Depois da aprovação:** implemento, sem custo, e, com a sua autorização (gasta pouco), gero de novo o 5000976
-  para comparar com as execuções 206 e 212.
+### A1. Marcos da execução penal: implementado (ADR 0037)
+- A fase de cumprimento passou a ser dividida em trechos pelos marcos aprovados e, quando passa de 40 eventos com
+  peça, por tamanho. No 5000976-87.2013.8.27.2733, o que era uma fase do evento 1 ao 146 vira cinco trechos.
+- **Falta:** gerar de novo esse processo para comparar com as execuções 206 e 212 (gasta com o modelo: pedir
+  autorização). As execuções 206 e 212 estão no outro computador.
 
 ### A5. Decisões antigas de infraestrutura (ADR `judicial/docs/0004`)
 Ficaram em aberto desde o começo, e nenhuma bloqueia o uso atual:

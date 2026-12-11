@@ -99,6 +99,29 @@ reabertura = [
     893,    # Desarquivamento
 ]
 
+# Trechos de uma fase longa (sintese/docs/0037). Na fase indicada, cada movimento abaixo (o código ou um
+# descendente dele) abre um trecho novo da mesma fase, com redação própria, em vez de abrir outra fase; e um trecho
+# com mais de `max_eventos_com_pecas` eventos com peça (documento não formal) é dividido por tamanho
+# ("continuação"). Lista aprovada pelo responsável em 2026-12-11 para a execução penal; a extinção da pena (973,
+# que na TPU fica sob Julgamento) abre trecho do cumprimento, não um ciclo de julgamento.
+[trechos.cumprimento]
+max_eventos_com_pecas = 40
+marcos = [
+    { codigo = 1002, nome = "progressão de regime" },
+    { codigo = 1014, nome = "regressão de regime" },
+    { codigo = 12144, nome = "unificação e soma de penas" },
+    { codigo = 12736, nome = "unificação de execuções" },
+    { codigo = 819, nome = "livramento condicional" },
+    { codigo = 1004, nome = "revogação do livramento condicional" },
+    { codigo = 1017, nome = "suspensão condicional da pena" },
+    { codigo = 1016, nome = "revogação da suspensão condicional da pena" },
+    { codigo = 12148, nome = "prisão domiciliar" },
+    { codigo = 821, nome = "conversão da pena" },
+    { codigo = 11554, nome = "indulto" },
+    { codigo = 11415, nome = "comutação da pena" },
+    { codigo = 973, nome = "extinção da pena ou da punibilidade" },
+]
+
 # Sem código TPU no movimento (outros tribunais): a fase sai do tipo do documento juntado no evento.
 [fallback_documento]
 julgamento = ["SENTENÇA"]

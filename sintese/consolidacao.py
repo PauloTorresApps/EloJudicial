@@ -21,7 +21,7 @@ from .montagem import sem_ids
 from .comum import identificador
 from .esquemas import DeltaFase, NarrativaDaFase
 from .models import EstadoFase, NarrativaFase
-from .tabelas import tpu_fases
+from .fases import nome_da_fase  # noqa: F401  (também usado por quem importava daqui)
 from .vinculos import Pecas
 
 logger = logging.getLogger(__name__)
@@ -41,14 +41,6 @@ class ResultadoFase:
     geracao_estado: object = None
     geracao_narrativa: object = None
     alerta: str = ''  # motivo da narrativa automática, quando houver
-
-
-def nome_da_fase(fase):
-    nome = tpu_fases()['fases'].get(fase.tipo, fase.tipo)
-    ciclo = f' ({fase.ciclo}º ciclo)' if fase.ciclo > 1 else ''
-    if fase.evento_inicial is None:
-        return f'{nome}{ciclo}'
-    return f'{nome}{ciclo}, eventos {fase.evento_inicial} a {fase.evento_final}'
 
 
 # --- contexto -------------------------------------------------------------------------------------

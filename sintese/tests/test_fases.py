@@ -44,6 +44,11 @@ class Tabela(SimpleTestCase):
             for c in codigos:
                 self.assertTrue(tabelas.ancestrais('movimentos', c), f'movimento {c} ({fase}) fora da TPU')
 
+    def test_marcos_de_trecho_estao_na_arvore_da_tpu(self):
+        for fase, regra in tabelas.tpu_fases()['trechos'].items():
+            for m in regra['marcos']:
+                self.assertTrue(tabelas.ancestrais('movimentos', m['codigo']), f'{m} ({fase}) fora da TPU')
+
     def test_ancestrais(self):
         self.assertEqual(tabelas.ancestrais('movimentos', RECURSO_SEM_EFEITO_SUSPENSIVO)[:2], [1059, 1060])
         self.assertEqual(tabelas.ancestrais('movimentos', 999_999_999), [])
@@ -121,3 +126,60 @@ class GerarTPU(SimpleTestCase):
             linhas = (pasta / 'movimentos.tsv').read_text().splitlines()
             self.assertIn('Versão 2025-09-11', linhas[0])
             self.assertEqual(linhas[2:], ['1\t\tI\tRaiz', '2\t1\tA\tFilho'])
+
+
+PROGRESSAO, REGRESSAO, EXTINCAO_POR_CUMPRIMENTO, MERO_EXPEDIENTE = 1002, 1014, 1050, 11010
+
+
+class Trechos(SimpleTestCase):
+    """Fase longa em trechos (sintese/docs/0037)."""
+
+    def calcular(self, classe, *movimentos, documentos=()):
+        return [(f['tipo'], f['ciclo'], f['evento_inicial'], f['evento_final'], f['origem'], f['trecho'])
+                for f in fases.calcular(classe, [Mov(*m) if isinstance(m, tuple) else Mov(m) for m in movimentos],
+                                        documentos)]
+
+    def test_marcos_abrem_trechos_do_cumprimento(self):
+        self.assertEqual(
+            self.calcular(EXECUCAO_DA_PENA, 1, (2, MERO_EXPEDIENTE), (3, PROGRESSAO), 4, (5, REGRESSAO), 6),
+            [('cumprimento', 1, 1, 2, 'classe', ''),
+             ('cumprimento', 1, 3, 4, 'trecho', 'desde a progressão de regime, evento 3'),
+             ('cumprimento', 1, 5, 6, 'trecho', 'desde a regressão de regime, evento 5')])
+
+    def test_extincao_abre_trecho_e_nao_ciclo_de_julgamento(self):
+        # 1050 (Cumprimento da Pena) é filho de 973 (Extinção), que fica sob 193 (Julgamento) na TPU
+        self.assertIn(JULGAMENTO, tabelas.ancestrais('movimentos', EXTINCAO_POR_CUMPRIMENTO))
+        r = self.calcular(EXECUCAO_DA_PENA, 1, (2, EXTINCAO_POR_CUMPRIMENTO), (3, BAIXA))
+        self.assertEqual([(t, o, tr) for t, _, _, _, o, tr in r], [
+            ('cumprimento', 'classe', ''), ('cumprimento', 'trecho', 'desde a extinção da pena ou da punibilidade, evento 2'),
+            ('encerramento', 'movimento', '')])
+
+    def test_fora_do_cumprimento_o_marco_de_trecho_nao_vale(self):
+        r = self.calcular(ACAO_PENAL, 1, (2, PROGRESSAO))
+        self.assertEqual([(t, tr) for t, *_, tr in r], [('postulacao', '')])
+
+    def test_marco_no_primeiro_evento_nao_abre_trecho_vazio(self):
+        self.assertEqual(len(self.calcular(EXECUCAO_DA_PENA, (1, PROGRESSAO), 2)), 1)
+
+    def test_ciclo_conta_a_volta_a_fase_e_nao_os_trechos(self):
+        r = self.calcular(EXECUCAO_DA_PENA, 1, (2, PROGRESSAO), (3, BAIXA), (4, REATIVACAO))
+        self.assertEqual([(t, c) for t, c, *_ in r], [('cumprimento', 1), ('cumprimento', 1), ('encerramento', 1),
+                                                      ('cumprimento', 2)])
+
+    @mock.patch.dict(tabelas.tpu_fases()['trechos']['cumprimento'], {'max_eventos_com_pecas': 2})
+    def test_trecho_longo_dividido_por_tamanho(self):
+        documentos = [Doc(e, 'DECISÃO') for e in (1, 2, 4, 5, 6)] + [Doc(3, 'CIÊNCIA')]  # ciência é formal
+        r = self.calcular(EXECUCAO_DA_PENA, 1, 2, 3, 4, 5, 6, documentos=documentos)
+        # 5 eventos com peça, limite 2: três partes iguais (2, 2, 1), não 2 + 2 + 1 por acaso
+        self.assertEqual([(i, f, o, tr) for _, _, i, f, o, tr in r], [
+            (1, 3, 'classe', ''), (4, 5, 'tamanho', 'continuação'), (6, 6, 'tamanho', 'continuação')])
+        r = self.calcular(EXECUCAO_DA_PENA, 1, 2, 3, documentos=[Doc(e, 'DECISÃO') for e in (1, 2, 3)])
+        self.assertEqual([i for _, _, i, *_ in r], [1, 3])  # 3 com limite 2: partes de 2 e 1
+        r = self.calcular(EXECUCAO_DA_PENA, *range(1, 6), documentos=[Doc(e, 'DECISÃO') for e in (1, 2)])
+        self.assertEqual(len(r), 1)  # dentro do limite: não divide
+
+    def test_nome_da_fase_traz_o_trecho(self):
+        f = Fase(tipo='cumprimento', ciclo=1, evento_inicial=89, evento_final=110,
+                 trecho='desde a progressão de regime, evento 89')
+        self.assertEqual(fases.nome_da_fase(f),
+                         'Cumprimento e execução (desde a progressão de regime, evento 89), eventos 89 a 110')

@@ -468,6 +468,8 @@ class Fase(Imutavel):
         MOVIMENTO = 'movimento', 'Movimento da TPU'
         DOCUMENTO = 'documento', 'Tipo do documento'
         REABERTURA = 'reabertura', 'Reabertura'
+        TRECHO = 'trecho', 'Marco de trecho da fase'
+        TAMANHO = 'tamanho', 'Divisão por tamanho'
 
     execucao = models.ForeignKey(Execucao, on_delete=models.CASCADE, related_name='fases', verbose_name='execução')
     ordem = models.PositiveIntegerField('ordem', help_text='1 = a primeira fase do processo.')
@@ -477,6 +479,9 @@ class Fase(Imutavel):
     evento_final = models.PositiveIntegerField('último evento', null=True, blank=True)
     origem = models.CharField('aberta por', max_length=20, choices=Origem)
     codigo_tpu = models.IntegerField('código da TPU que a abriu', null=True, blank=True)
+    trecho = models.CharField('trecho', max_length=120, blank=True,
+                              help_text='Trecho de uma fase longa: "desde a progressão de regime, evento 89" ou '
+                                        '"continuação" (sintese/docs/0037).')
 
     class Meta:
         verbose_name = 'fase'

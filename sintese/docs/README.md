@@ -50,6 +50,7 @@ O fluxo completo da síntese (da solicitação à revisão do dono), em diagrama
 | [0034](0034-avaliacao-com-casos-sinteticos.md) | Avaliação da síntese com casos sintéticos, gerados com o modelo de verdade só sob pedido | Aceita | 2026-12-11 |
 | [0035](0035-vigencia-do-termo-que-decide-e-situacao-precisa.md) | Termo de audiência que decide tem vigência, a situação genérica cede à precisa, e regra nova não reaproveita fase | Aceita | 2026-12-11 |
 | [0036](0036-mp-que-nao-e-parte-e-data-da-audiencia.md) | Intimações ao MP que não é parte em grupo próprio; data, hora e local da audiência marcada | Aceita | 2026-12-11 |
+| [0037](0037-trechos-da-fase-de-cumprimento.md) | Fase de cumprimento em trechos: marcos da execução penal e divisão por tamanho | Aceita | 2026-12-11 |
 
 ## Decisões em aberto
 

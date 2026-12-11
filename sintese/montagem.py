@@ -9,6 +9,7 @@ O texto para o usuário nunca traz o id_documento (pedido do responsável em 202
 from django.template.loader import render_to_string
 
 from . import perspectiva
+from .fases import nome_da_fase
 from .estado import CITACAO
 from .models import DocumentoAnalisado, EstadoFase, NarrativaFase, StatusDecisao, VersaoSintese
 from .tabelas import tpu_fases, vigencia
@@ -110,15 +111,13 @@ def markdown(execucao, dados_basicos):
         narrativas[n.fase_id] = n.texto  # a versão mais nova fica
     documentos = list(execucao.documentos.all())
     com_texto = [d for d in documentos if d.situacao in DocumentoAnalisado.COM_TEXTO]
-    nomes = tpu_fases()['fases']
     contexto = {
         'processo': dados_basicos, 'perspectiva': perspectiva.rotulo(execucao.perspectiva),
         'ultimo_evento': max((d.evento for d in documentos if d.evento), default='—'),
         'analisados': len(com_texto), 'total': len(documentos),
         'situacao': _situacao(final), 'decisoes': _decisoes(execucao, final), 'situacao_processo': _processo(final),
         'fases': [{'ordem': f.ordem, 'narrativa': narrativas.get(f.pk, ''),
-                   'nome': nomes.get(f.tipo, f.tipo) + (f' ({f.ciclo}º ciclo)' if f.ciclo > 1 else '')
-                   + (f', eventos {f.evento_inicial} a {f.evento_final}' if f.evento_inicial else '')} for f in fases],
+                   'nome': nome_da_fase(f)} for f in fases],
         'alertas': list(execucao.alertas.exclude(nivel='info')),
         # Modo degradado (S10.4): 1 = só a linha do tempo; maior = a partir daquela fase. Sem a leitura das peças até
         # o fim, os itens do estado (pedidos, determinações...) ficariam velhos: a situação atual não os lista.

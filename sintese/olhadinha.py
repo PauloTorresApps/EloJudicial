@@ -19,7 +19,7 @@ from django.utils import timezone
 
 from . import intimacoes, perspectiva
 from .comum import identificador
-from .consolidacao import nome_da_fase
+from .fases import nome_da_fase
 from .models import EstadoFase, StatusDecisao
 from .estado import CITACAO
 from .tabelas import ancestrais, glossario, nomes_tpu, olhadinha as tabela, vigencia
