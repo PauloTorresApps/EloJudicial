@@ -403,15 +403,15 @@ dia, então nenhuma análise veio do cache (0006).
   | Caso | Processo (execução) | Resultado |
   |---|---|---|
   | 3. Suspenso | 0016392-33.2024.8.27.2722 (210) | confere (13 conferências) |
-  | 6. Dois réus | 0013563-11.2026.8.27.2722 (211) | falha: a audiência de instrução designada não aparece como pendente |
+  | 6. Dois réus | 0013563-11.2026.8.27.2722 (211) | confere depois da 0029 (antes, a audiência designada não aparecia como pendente) |
   | 9. Três visões | 5000976-87.2013.8.27.2733 (212) | confere depois do ajuste 1 da 0028 |
 
   Ajustes na 0028: a situação do processo passou a ser o primeiro ponto de atenção (no arquivado, o limite de 5
   linhas a cortava) e o termo de audiência deixou de dar `polo_incompativel` para pedido oral.
-- **Em aberto (caso 6):** o modelo registra "incluir em pauta" como cumprido, e a audiência marcada, que é o que
-  importa, não vira item pendente. Proposta: derivar das movimentações (designada sem realizada, cancelada ou
-  redesignada depois) uma linha "audiência marcada" na pergunta 3, por código, citando o evento.
-- **Falta, com o usuário:** a proposta acima; processos para os casos 1, 2, 3 (cassada e reconsiderada), 4, 5, 7 e 8;
+- **Caso 6 resolvido pela 0029:** a ordem de marcar a audiência está cumprida, mas a audiência está pendente até
+  ser realizada; a linha "Audiência marcada" sai das movimentações, por código, nas perguntas 3, 5 e 6.
+  Resultado: 3 de 3 casos conferem.
+- **Falta, com o usuário:** processos para os casos 1, 2, 3 (cassada e reconsiderada), 4, 5, 7 e 8;
   revisar as anotações iniciais em `sintese/avaliacao/real/`.
 
 ---

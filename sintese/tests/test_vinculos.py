@@ -61,10 +61,10 @@ class Referencias(SimpleTestCase):
 class BaseVinculo(BaseMap):
     encadear = True
 
-    def evento(self, numero, descricao=None, complementos=(), codigo_tpu=None, texto=None):
+    def evento(self, numero, descricao=None, complementos=(), codigo_tpu=None, texto=None, movimento=None):
         """Acrescenta o evento `numero` (depois dos dois do processo de exemplo), com um documento opcional."""
         inicio = self.processo.movimentos.get(id_movimento='2').data_hora
-        Movimento.objects.create(processo=self.processo, id_movimento=str(numero), descricao=f'Evento {numero}',
+        Movimento.objects.create(processo=self.processo, id_movimento=str(numero), descricao=movimento or f'Evento {numero}',
                                  complementos=list(complementos), codigo_pai_nacional=codigo_tpu,
                                  data_hora=inicio + timedelta(days=numero))
         if descricao is None:

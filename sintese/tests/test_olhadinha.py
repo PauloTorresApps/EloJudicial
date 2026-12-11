@@ -404,3 +404,56 @@ class OrdemDosPontos(ComPolos):
         e = self.gerar_com_polos()
         sexta = [l for l in secao(self.visao(e, 'PA'), 6) if LINHA.match(l)]
         self.assertTrue(sexta[0].startswith('- **Processo parado (suspenso)**'), sexta[0])
+
+
+class AudienciaMarcada(ComPolos):
+    """A ordem de marcar a audiência cumprida não é a audiência realizada (sintese/docs/0029)."""
+
+    INSTRUCAO_E_JULGAMENTO, CUSTODIA = 12750, 12742
+
+    def audiencia(self, numero, situacao, codigo=INSTRUCAO_E_JULGAMENTO, nome='de Instrução e Julgamento'):
+        self.evento(numero, codigo_tpu=codigo, movimento=f'Audiência - {nome} - {situacao}')
+
+    def quadro(self, polo='PA'):
+        e = self.gerar_com_polos()
+        return self.visao(e, polo)
+
+    def test_designada_fica_pendente_nas_perguntas_3_5_e_6(self):
+        self.audiencia(3, 'designada')
+        quadro = self.quadro()
+        esperado = ('**Audiência marcada**: Audiência de Instrução e Julgamento, designada no evento 3. Não foi '
+                    'possível localizar o documento.')
+        for n in (3, 5, 6):
+            with self.subTest(pergunta=n):
+                self.assertIn(f'- {esperado}', secao(quadro, n))
+
+    def test_realizada_cancelada_ou_nao_realizada_encerra(self):
+        for situacao in ('realizada', 'cancelada', 'não-realizada - meio eletrônico'):
+            with self.subTest(situacao=situacao):
+                Movimento = type(self.processo.movimentos.first())
+                Movimento.objects.filter(processo=self.processo, id_movimento__in=['3', '4']).delete()
+                self.audiencia(3, 'designada')
+                self.audiencia(4, situacao)
+                e = self.gerar_com_polos()
+                self.assertNotIn('Audiência marcada', self.visao(e, None))
+
+    def test_redesignada_vale_a_ultima(self):
+        self.audiencia(3, 'designada')
+        self.audiencia(4, 'redesignada')
+        self.assertIn('Audiência de Instrução e Julgamento, redesignada no evento 4', self.quadro())
+
+    def test_cada_tipo_pela_sua_ultima_movimentacao(self):
+        self.audiencia(3, 'designada', self.CUSTODIA, 'de Custódia')
+        self.audiencia(4, 'realizada', self.CUSTODIA, 'de Custódia')
+        self.audiencia(5, 'designada')
+        terceira = '\n'.join(secao(self.quadro(), 3))
+        self.assertIn('Audiência de Instrução e Julgamento, designada no evento 5', terceira)
+        self.assertNotIn('Custódia', terceira)
+
+    def test_mesma_linha_em_todas_as_visoes(self):
+        self.audiencia(3, 'designada')
+        e = self.gerar_com_polos()
+        linhas = {polo: [l for l in secao(self.visao(e, polo), 3) if 'Audiência marcada' in l] for polo in (None, 'AT', 'PA')}
+        self.assertEqual(linhas[None], linhas['AT'])
+        self.assertEqual(linhas[None], linhas['PA'])
+        self.assertEqual(len(linhas[None]), 1)

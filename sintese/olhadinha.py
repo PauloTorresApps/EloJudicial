@@ -22,7 +22,7 @@ from .comum import identificador
 from .consolidacao import nome_da_fase
 from .models import EstadoFase, StatusDecisao
 from .estado import CITACAO
-from .tabelas import glossario, olhadinha as tabela, vigencia
+from .tabelas import ancestrais, glossario, nomes_tpu, olhadinha as tabela, vigencia
 from .vinculos import Pecas
 
 
@@ -185,11 +185,39 @@ class Quadro:
                    if s.situacao not in regra['decisoes_fora']]
         return [texto for *_, texto in sorted(linhas, key=lambda x: x[:2])]
 
+    def audiencias(self):
+        """[(evento, tipo, situação)] das audiências marcadas e ainda não realizadas, canceladas nem dadas como não
+        realizadas, pelas movimentações (sintese/docs/0029); uma por tipo de audiência, pela última movimentação
+        dele. Até o último evento da execução."""
+        regra = self.t['audiencias']
+        palavras = [(p, True) for p in regra['pendentes']] + [(p, False) for p in regra['encerradas']]
+        ultima = {}
+        for numero in sorted(self.pecas.movimentos):
+            mv = self.pecas.movimentos[numero]
+            codigo = mv.codigo_tpu
+            if not codigo or regra['raiz'] not in ancestrais('movimentos', codigo)[1:]:
+                continue
+            texto = mv.descricao.casefold()
+            achadas = [(texto.rfind(p.casefold()) + len(p), len(p), p, pendente) for p, pendente in palavras if p.casefold() in texto]
+            if achadas:
+                _, _, palavra, pendente = max(achadas)
+                ultima[codigo] = (numero, palavra, pendente)
+        nomes = nomes_tpu('movimentos')
+        return [(numero, f'Audiência {nomes.get(codigo, "").strip()}'.strip(), palavra)
+                for codigo, (numero, palavra, pendente) in sorted(ultima.items(), key=lambda par: par[1][0]) if pendente]
+
+    def linhas_de_audiencia(self):
+        regra = self.t['audiencias']
+        rotulo = self.t['riscos']['audiencia_marcada']
+        return [f'**{rotulo}**: ' + regra['linha'].format(tipo=tipo, situacao=situacao, evento=numero)
+                + self.citar(*[d.id_documento for d in self.pecas.por_evento.get(numero, [])])
+                for numero, tipo, situacao in self.audiencias()]
+
     def pendente(self):
         regra = self.t['pendente']
         itens = sorted(self.itens(regra), key=lambda par: (not self.relevante(par[1]), not par[1].get('prazo_dias'),
                                                             -par[0]))
-        linhas = [self.item(i) for _, i in itens]
+        linhas = self.linhas_de_audiencia() + [self.item(i) for _, i in itens]
         linhas += [self.decisao(s) for s in reversed(self.status) if s.situacao in regra['decisoes']]
         return linhas
 
@@ -234,7 +262,7 @@ class Quadro:
         """O que se dirige ao polo (ou a todos) e depende dele: intimações ligadas a ele e determinações e
         obrigações pendentes; primeiro as intimações, depois o que tem prazo, depois o mais recente."""
         regra = self.t['fazer']
-        linhas = [intimacoes.linha(i) for i in self.intimacoes_do_polo(polo)]
+        linhas = [intimacoes.linha(i) for i in self.intimacoes_do_polo(polo)] + self.linhas_de_audiencia()
         itens = [(p, i) for p, i in self.itens(regra) if self.dirigido(i, polo)]
         itens.sort(key=lambda par: (not par[1].get('prazo_dias'), -par[0]))
         return linhas + [self.item(i, marcar=False) for _, i in itens]
@@ -248,6 +276,7 @@ class Quadro:
         itens = sorted(self.final.get('itens', {}).values(), key=lambda i: -self.posicao(i['documentos']))
         do_polo = [i for i in itens if self.dirigido(i, polo)]
         pontos = {r: [] for r in rotulos}
+        pontos['audiencia_marcada'] += self.linhas_de_audiencia()
         pontos['prazo_pendente'] += [f'**{rotulos["prazo_pendente"]}**: {intimacoes.linha(i)}'
                                      for i in self.intimacoes_do_polo(polo)]
         for i in do_polo:

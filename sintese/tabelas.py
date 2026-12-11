@@ -106,6 +106,19 @@ def _arvore(tabela):
     return pais
 
 
+@functools.cache
+def nomes_tpu(tabela):
+    """{código: nome} da TPU (a quarta coluna de sintese/dados/tpu/<tabela>.tsv)."""
+    nomes = {}
+    with open(TPU / f'{tabela}.tsv', encoding='utf-8') as f:
+        for linha in f:
+            if linha.startswith('#') or not linha.strip():
+                continue
+            codigo, _, _, nome, *_ = linha.rstrip('\n').split('\t') + ['']
+            nomes[int(codigo)] = nome
+    return nomes
+
+
 def ancestrais(tabela, codigo):
     """O código e os seus ancestrais na TPU, do próprio à raiz; [] se o código não existir."""
     pais = _arvore(tabela)

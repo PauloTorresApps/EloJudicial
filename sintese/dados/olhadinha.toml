@@ -74,11 +74,23 @@ polo_nao_identificado = "item(ns) sem polo identificado"
 determinacao = ["pendente"]
 obrigacao = ["em_aberto", "em_cumprimento"]
 
+# Audiências marcadas (sintese/docs/0029), pelas movimentações do tribunal, sem IA. A ordem de marcar a audiência
+# cumprida não é a audiência realizada: ela fica pendente até o tribunal registrar que foi realizada, cancelada
+# ou não realizada. O tipo é o código TPU (filho de `raiz`); a situação vem da descrição padronizada do movimento
+# ("Audiência - de Instrução e Julgamento - designada"); vale a palavra que termina por último nela e, no empate,
+# a mais longa ("redesignada" contém "designada"; "não-realizada" contém "realizada").
+[audiencias]
+raiz = 970
+pendentes = ["designada", "redesignada"]
+encerradas = ["realizada", "não-realizada", "não realizada", "cancelada"]
+linha = "{tipo}, {situacao} no evento {evento}"
+
 # Pergunta 6: pontos de atenção, só por regras (P10, sintese/docs/0015), na ordem abaixo. Rótulo de cada regra.
 # A situação do processo vem primeiro (sintese/docs/0028): arquivado ou extinto, ela muda a leitura de tudo o que
 # está "em aberto", e no fim da lista o limite de linhas a cortava.
 [riscos]
 processo_suspenso_ou_extinto = "Processo {situacao}"
+audiencia_marcada = "Audiência marcada"
 prazo_pendente = "Prazo ou providência pendente"
 obrigacao_contra = "Obrigação em aberto"
 medida_contra = "Medida em vigor"
