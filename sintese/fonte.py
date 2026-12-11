@@ -166,12 +166,12 @@ def processo_do_usuario(usuario, processo_id):
         raise NaoEncontrado from None
 
 
-def sugerir_atualizacao(usuario, processo_id, ids, desde_evento):
+def sugerir_atualizacao(usuario, processo_id, ids, desde_evento, citados=()):
     """Sugere, para a próxima abertura da tela do processo, a seleção da atualização da síntese (S10.1,
-    sintese/docs/0033; judicial/docs/0019): os documentos `ids`, que continuam, e os dos eventos depois do
-    `desde_evento`."""
+    sintese/docs/0033; judicial/docs/0019): os documentos `ids`, que continuam, os `citados` por peças lidas e
+    ainda não ingeridos (sintese/docs/0040) e os dos eventos depois do `desde_evento`."""
     processo = processo_do_usuario(usuario, processo_id)
-    selecao_documentos.sugerir_selecao(usuario, processo.ambiente, processo.numero, ids, desde_evento)
+    selecao_documentos.sugerir_selecao(usuario, processo.ambiente, processo.numero, ids, desde_evento, citados)
 
 
 @dataclass(frozen=True)

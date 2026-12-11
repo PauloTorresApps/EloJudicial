@@ -65,6 +65,9 @@
                     <a href="{{ url_processo }}" class="text-primary-600 hover:text-primary-700 dark:text-primary-500">Ingerir no processo</a>
                 </div>
             {% endif %}
+            {% if citados and not ingestao_mudou %}
+                {% include "sintese/_citados.html" %}
+            {% endif %}
             <div class="flex flex-wrap gap-2 items-center">
                 <form method="post" action="{% url 'sintese:aprovar' execucao.pk %}">
                     {% csrf_token %}
@@ -88,6 +91,13 @@
                     <li class="flex gap-2"><span class="shrink-0">{% include "unfold/helpers/label.html" with text=a.get_nivel_display variant=a.variante %}</span><span>{{ a.mensagem }}</span></li>
                 {% endfor %}
             </ul>
+            {% if citados and atualizavel %}
+                {# Síntese pronta: ingerir os documentos citados e gerar de novo, reaproveitando o que não muda (sintese/docs/0040). #}
+                <form method="post" action="{% url 'sintese:ingerir_citados' execucao.pk %}" class="mt-3">
+                    {% csrf_token %}
+                    {% component "unfold/components/button.html" with submit=1 variant="default" icon="move_to_inbox" %}Ingerir os documentos citados e atualizar{% endcomponent %}
+                </form>
+            {% endif %}
         </section>
     {% endif %}
 

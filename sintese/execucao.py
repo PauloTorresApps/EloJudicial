@@ -12,7 +12,7 @@ from django.db import transaction
 from django.db.models import F, Max
 from django.utils import timezone
 
-from . import (estado, fases, fonte, indice, intimacoes, juncao, linha_do_tempo, montagem, ordem, recomposicao, unidades,
+from . import (citados, estado, fases, fonte, indice, intimacoes, juncao, linha_do_tempo, montagem, ordem, recomposicao, unidades,
                verificacao, vigencia, vinculos)
 from . import perspectiva as ponto_de_vista
 from .models import (Alerta, DecisaoGate, DocumentoAnalisado, EstadoFase, Execucao, MapeamentoUnidade, NarrativaFase,
@@ -70,6 +70,8 @@ def preparar(execucao):
                               motivo=f'{len(faltando)} peça(s) decisória(s) essencial(is) indisponível(is): '
                                      + '; '.join(_motivo_indisponivel(d) for d in faltando))
             else:
+                if not execucao.alertas.filter(regra=citados.REGRA).exists():  # sintese/docs/0040
+                    Alerta.objects.bulk_create(citados.alertas(execucao))
                 _transicionar(execucao, Estado.PREPARANDO, Estado.PREPARADA)
     execucao.refresh_from_db()
     return execucao
@@ -284,9 +286,12 @@ def concluir_vinculacao(execucao):
     nas peças (concluir_consolidacao)."""
     Residuo = ResiduoVinculo.Situacao
     alertas = []
+    com_citacao = citados.citantes(execucao)  # já têm o aviso preciso da preparação (sintese/docs/0040)
     for r in ResiduoVinculo.objects.filter(execucao=execucao).exclude(
             situacao__in=(Residuo.VINCULADA, Residuo.SEM_VINCULO, Residuo.CONTEXTO)).select_related('documento').order_by('documento__chave_ordem'):
         d = r.documento
+        if r.situacao == Residuo.INDETERMINADA and d.id_documento in com_citacao:
+            continue
         if r.situacao == Residuo.INDETERMINADA:
             nivel, texto = Alerta.Nivel.AVISO, ('ela responde a uma peça anterior, mas o modelo de IA não conseguiu dizer '
                                                 'qual entre as mais próximas; confira a que ela se refere')

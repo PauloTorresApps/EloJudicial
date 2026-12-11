@@ -41,13 +41,14 @@ def selecao_sugerida(documentos, sugestao) -> dict:
     e os dos eventos posteriores a `desde_evento` (os novos), qualquer que seja o tipo (judicial/docs/0019)."""
     ids, desde = set(sugestao['ids']), sugestao['desde_evento']
     novos = {d.id for d in documentos if d.evento is not None and d.evento > desde}
-    mantidos = {d.id for d in documentos if d.id in ids} - novos
-    marcados = novos | mantidos
+    citados = {d.id for d in documentos if d.id in set(sugestao.get('citados', ()))} - novos
+    mantidos = {d.id for d in documentos if d.id in ids} - novos - citados
+    marcados = novos | mantidos | citados
     return {
         'documentos_marcados': marcados,
         'arquivos_selecionados': sum(1 for d in documentos if d.id in marcados),
         'total_arquivos': len(documentos),
-        'sugestao': {'desde_evento': desde, 'novos': len(novos), 'mantidos': len(mantidos)},
+        'sugestao': {'desde_evento': desde, 'novos': len(novos), 'mantidos': len(mantidos), 'citados': len(citados)},
     }
 
 
@@ -111,9 +112,13 @@ def _chave_sugestao(usuario, ambiente, numero):
     return f'processo:sugestao:v1:{usuario.pk}:{ambiente.pk}:{numero}'
 
 
-def sugerir_selecao(usuario, ambiente, numero, ids, desde_evento):
-    cache.set(_chave_sugestao(usuario, ambiente, numero), {'ids': sorted(ids), 'desde_evento': int(desde_evento)},
-              settings.MNI_SENHA_TTL)
+def sugerir_selecao(usuario, ambiente, numero, ids, desde_evento, citados=()):
+    """`citados`: documentos ainda não ingeridos que peças lidas citam (judicial/docs/0022); vêm marcados e são
+    contados à parte."""
+    valor = {'ids': sorted(ids), 'desde_evento': int(desde_evento)}
+    if citados:
+        valor['citados'] = sorted(citados)
+    cache.set(_chave_sugestao(usuario, ambiente, numero), valor, settings.MNI_SENHA_TTL)
 
 
 def sugestao(usuario, ambiente, numero):

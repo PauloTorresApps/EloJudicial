@@ -11,16 +11,18 @@ reúne o que pode ser feito sem você.
 ## Onde paramos
 
 - **Síntese** ([sintese.md](sintese.md)): etapas S0 a S11 prontas. Falta o C4 (item B1). As decisões estão em
-  [sintese/docs](../sintese/docs/README.md), até a ADR 0039.
+  [sintese/docs](../sintese/docs/README.md), até a ADR 0040.
 - **Olhadinha** ([olhadinha.md](olhadinha.md)): implementada (E1 a E9). Em 2026-12-11 entraram o grupo do MP que
   não é parte, a data e o local da audiência marcada e o "conforme a movimentação do evento N" (ADR 0036).
   "Abrir prazo" fica no pedido de dilação, e outros tribunais seguem adiados (`judicial/0020`).
 - **Execução penal** (2026-12-11): fase de cumprimento em trechos pelos marcos (ADR 0037); peça que trata do
   contexto do processo, ou de ato excluído, não vira aviso (ADRs 0038 e 0039).
 - **Processo baixado** (2026-12-11): a tela de ingestão marca só o começo e o fim (`judicial/0021`).
+- **Documentos citados** (2026-12-11): peça lida que cita "evento N" com documentos não ingeridos gera um aviso
+  preciso e o botão para ingeri-los, antes de gerar ou na síntese pronta (ADR 0040, `judicial/0022`).
 - **Avaliação com casos fictícios**: os 8 casos conferem (ADRs 0034 e 0035). Para rodar de novo:
   `docker compose exec -T web python manage.py avaliar_sintese` (sem custo) ou com `--gerar` (gasta).
-- **Testes**: 1000, todos verdes (`docker compose exec -T web python manage.py test`).
+- **Testes**: 1007, todos verdes (`docker compose exec -T web python manage.py test`).
 
 ---
 
@@ -38,7 +40,8 @@ Ficaram em aberto desde o começo, e nenhuma bloqueia o uso atual:
 ---
 
 ### A6. Modelo do perfil de ligação (`sintese-vincular`)
-- **O que é:** sobram 4 peças "indeterminadas" no 5000976-87.2013.8.27.2733 (38.1, 81.1, 81.2 e 111.1). Pode ser
+- **O que é:** sobram 3 peças "indeterminadas" no 5000976-87.2013.8.27.2733 (38.1, 81.1 e 81.2; a 111.1 cita
+  a certidão 109.1, não ingerida, e agora vira o aviso preciso da ADR 0040). Pode ser
   limite do modelo (Claude Haiku 5.5) ou do que o sistema oferece a ele (só os 8 documentos mais próximos).
 - **O que preciso de você:** dizer se quer que eu leia essas peças e diga qual das duas é a causa (sem custo), ou
   se prefere testar um modelo maior no admin. A ligação já custa cerca de 40% da síntese.

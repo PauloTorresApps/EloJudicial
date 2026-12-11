@@ -29,3 +29,4 @@ nem reescrita. Se mudar, uma nova decisão a substitui.
 | [0019](0019-selecao-sugerida-para-atualizar-a-sintese.md) | Seleção de documentos sugerida para atualizar a síntese | Aceita | 2026-12-11 |
 | [0020](0020-abrir-prazo-mantido-no-pedido-de-dilacao.md) | "Abrir prazo" continua no aviso de pedido de dilação; outros tribunais seguem adiados | Aceita | 2026-12-11 |
 | [0021](0021-selecao-do-processo-baixado.md) | Processo baixado: vêm marcados os documentos do começo e do fim | Aceita | 2026-12-11 |
+| [0022](0022-citados-na-selecao-sugerida.md) | Seleção sugerida com os documentos citados por peças lidas | Aceita | 2026-12-11 |

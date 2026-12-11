@@ -80,3 +80,15 @@ class Tabela(SimpleTestCase):
         self.assertEqual(tabela_do_baixado()['julgamentos'], descendentes)
         self.assertIn(EXTINCAO_DA_PENA, descendentes)
         self.assertIn(PROCEDENCIA, descendentes)
+
+
+class SugestaoComCitados(SimpleTestCase):
+    """Documentos citados por peças lidas, ainda não ingeridos (judicial/docs/0022)."""
+
+    def test_citados_vem_marcados_e_contados_a_parte(self):
+        from judicial.selecao_documentos import selecao_sugerida
+        p = processo((1, 26, 'Distribuído', ['INIC']), (2, 118, 'Certidão', ['CERT']), (3, 1014, 'Regressão', ['DEC']),
+                     (4, 118, 'Petição', ['PET']))
+        r = selecao_sugerida(documentos_da_tabela(p), {'ids': ['d1.1', 'd3.1'], 'desde_evento': 3, 'citados': ['d2.1']})
+        self.assertEqual(r['documentos_marcados'], {'d1.1', 'd2.1', 'd3.1', 'd4.1'})
+        self.assertEqual(r['sugestao'], {'desde_evento': 3, 'novos': 1, 'mantidos': 2, 'citados': 1})

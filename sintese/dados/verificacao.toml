@@ -39,4 +39,4 @@ ordens = ["determinacao", "medida", "obrigacao"]
 # já gravados ficam com a versão deles: a verificação não roda de novo numa execução que já tem escore.
 versao = 4
 pesos = { erro = 20, aviso = 5, info = 0 }
-regras_sem_peso = ["decisao_nao_ingerida"]
+regras_sem_peso = ["decisao_nao_ingerida", "citacao_nao_ingerida"]  # falta de documento na entrada, não erro da síntese

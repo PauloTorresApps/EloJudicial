@@ -1,0 +1,11 @@
+{# Peças lidas que citam documentos não ingeridos (sintese/docs/0040): antes de gastar, oferece ingeri-los. #}
+{% load unfold %}
+<div class="bg-orange-50 border border-orange-200 mb-4 px-3 py-2 rounded-default text-sm dark:bg-orange-500/10 dark:border-orange-500/30">
+    <p class="font-medium text-important mb-1">Peças citam documentos que não foram ingeridos.</p>
+    <ul class="list-disc mb-2 pl-6">{% for a in citados %}<li>{{ a.mensagem }}</li>{% endfor %}</ul>
+    <p class="mb-2">Ingerindo-os antes de gerar, a síntese já sai com o que as peças citam, sem pagar duas vezes.</p>
+    <form method="post" action="{% url 'sintese:ingerir_citados' execucao.pk %}">
+        {% csrf_token %}
+        {% component "unfold/components/button.html" with submit=1 variant="default" icon="move_to_inbox" %}Ingerir os documentos citados{% endcomponent %}
+    </form>
+</div>

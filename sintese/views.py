@@ -13,7 +13,7 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.views.decorators.http import require_POST
 
-from . import apresentacao, documento, fonte, llm, olhadinha, progresso, tasks
+from . import apresentacao, citados, documento, fonte, llm, olhadinha, progresso, tasks
 from . import perspectiva as ponto_de_vista
 from . import execucao as fluxo
 from .models import DecisaoGate, Execucao, Sintese
@@ -114,6 +114,7 @@ def _contexto_da_execucao(request, e):
                 'perspectiva': ponto_de_vista.rotulo(e.perspectiva), 'perspectiva_chave': ponto_de_vista.chave(e.perspectiva),
                 'alertas': alertas, 'em_andamento': e.estado in fluxo.EM_ANDAMENTO and e.estado != Estado.PREPARADA,
                 'decisoes': e.decisoes.select_related('usuario').order_by('em')}
+    contexto['citados'] = [a for a in alertas if a.regra == citados.REGRA]  # sintese/docs/0040
     if e.estado == Estado.PREPARADA:
         contexto['estimativa'] = llm.estimar_execucao(e)
         contexto['nao_ingeridas'] = [a for a in alertas if a.regra == 'decisao_nao_ingerida']
@@ -186,6 +187,28 @@ def atualizar(request, pk):
     fonte.sugerir_atualizacao(request.user, e.sintese.processo_id, ids, ultimo)
     messages.info(request, 'Confira os documentos marcados, ingira e, ao fim da ingestão, gere a síntese de novo: as '
                            'fases que não mudaram são reaproveitadas, sem custo.')
+    url = reverse('sistemas:processo', args=[processo.sistema_id, processo.ambiente_id, processo.numero])
+    return redirect(f'{url}?{urlencode({"marcar": "sugestao"})}')
+
+
+@exige_habilitado
+@require_POST
+def ingerir_citados(request, pk):
+    """Abre a tela do processo com os documentos que peças lidas citam e que não foram ingeridos marcados, além dos que a
+    síntese já considera (sintese/docs/0040). Depois da ingestão: preparar de novo ou, numa síntese pronta, gerar de
+    novo, reaproveitando as fases que não mudaram (0033)."""
+    e = _execucao_do_usuario(request, pk)
+    faltantes = citados.ids_faltantes(e)
+    ultimo = e.movimentos.aggregate(n=Max('numero'))['n']
+    processo = _resumo(request, e.sintese)
+    if e.estado not in (Estado.PREPARADA, *ATUALIZAVEIS) or not faltantes or ultimo is None or processo is None:
+        messages.warning(request, 'Não há documentos citados a ingerir nesta execução.')
+        return redirect('sintese:execucao', e.pk)
+    ids = list(e.documentos.exclude(arquivo=None).values_list('id_documento', flat=True))
+    fonte.sugerir_atualizacao(request.user, e.sintese.processo_id, ids, ultimo, citados=faltantes)
+    depois = ('prepare a síntese de novo' if e.estado == Estado.PREPARADA
+              else 'gere a síntese de novo: as fases que não mudaram são reaproveitadas, sem custo')
+    messages.info(request, f'Confira os documentos marcados, ingira e, ao fim da ingestão, {depois}.')
     url = reverse('sistemas:processo', args=[processo.sistema_id, processo.ambiente_id, processo.numero])
     return redirect(f'{url}?{urlencode({"marcar": "sugestao"})}')
 

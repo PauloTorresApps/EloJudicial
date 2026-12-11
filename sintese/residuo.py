@@ -11,9 +11,9 @@ Devolve o desfecho; quem grava e move o contador é execucao.registrar_residuo.
 """
 
 import logging
-import re
 from dataclasses import dataclass
 
+from . import citados as citados_
 from . import esquemas, juncao, llm, mapeamento
 from .comum import identificador
 from .esquemas import VinculoResidual
@@ -37,9 +37,6 @@ def unidade_da_peca(documento):
             .select_related('mapeamento__extracao').order_by('ordem').first())
 
 
-CITACAO_DE_EVENTO = re.compile(r'\beventos?\s*(?:n[º°o.]*\s*)?(\d{1,5})\b', re.IGNORECASE)
-
-
 def eventos_sem_documento(execucao, documento):
     """Os eventos anteriores que a peça cita no começo ("o despacho de evento 35 fora anexado por equívoco") quando
     nenhum deles tem documento nos autos (excluído, cancelado): a peça trata de um ato que não existe mais e não
@@ -52,7 +49,7 @@ def eventos_sem_documento(execucao, documento):
         texto = mapeamento.texto_da_unidade(unidade)
     except mapeamento.TextoMudou:
         return []
-    citados = {int(n) for n in CITACAO_DE_EVENTO.findall(texto)} & set(range(1, documento.evento))
+    citados = citados_.eventos_citados(texto) & set(range(1, documento.evento))
     if not citados:
         return []
     com_documento = set(execucao.documentos.filter(evento__in=citados).values_list('evento', flat=True))
