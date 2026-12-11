@@ -14,11 +14,20 @@ provisorio = false
 
 # Atos que têm vigência.
 decisorios = ["decisao", "sentenca", "acordao"]
+# Atos que também têm vigência quando decidem: a leitura achou um resultado e o tipo do documento no tribunal é
+# decisório (tipos_decisorios.toml; o termo de audiência traz a liberdade provisória da custódia e a sentença penal
+# oral). Proposta técnica de 2026-12-11 (sintese/docs/0035), achada na avaliação com casos sintéticos.
+decisorios_quando_decidem = ["termo_ou_ata"]
 
 # Situações que dizem a mesma coisa por caminhos diferentes: fontes que discordam só dentro de um grupo não
 # geram vigencia_conflitante. O primeiro grupo é o do recurso provido: a fonte "recurso" só sabe "reformada",
 # e o tribunal ou a leitura das peças dizem como (embargos acolhidos, liminar cassada em agravo, sentença
 # anulada na apelação).
+# Situação genérica que cede a uma equivalente mais precisa de outra fonte, no mesmo evento: o acórdão que absolve
+# "substitui" a sentença (consolidação), mas o julgamento do recurso diz que a reformou. Proposta técnica de
+# 2026-12-11 (sintese/docs/0035).
+genericas = ["substituida"]
+
 equivalentes = [
   ["reformada", "parcialmente_reformada", "modificada_por_embargos", "substituida", "cassada", "anulada"],
   ["revogada", "reconsiderada"],

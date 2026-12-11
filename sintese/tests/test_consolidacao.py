@@ -211,6 +211,10 @@ class Aplicacao(SimpleTestCase):
         self.assertIn('doc:a não é peça desta fase', erro(Efeito('doc:a', 'anulada', ['doc:a'], None)))
         self.assertIn('doc:p não é ato do juízo', erro(Efeito('doc:a', 'anulada', ['doc:p'], None)))
         self.assertIn('precisa ser anterior a doc:b', erro(Efeito('doc:b', 'anulada', ['doc:b'], None)))
+        # docs/0035: com os decisórios dados (vinculos.Pecas.decisorio), vale o conjunto, não o tipo
+        termo = Efeito('doc:p', 'revogada', ['doc:b'], None)
+        self.assertNotIn('não é decisão', erro(termo, decisorios={'a', 'b', 'p'}))
+        self.assertIn('doc:a não é decisão', erro(Efeito('doc:a', 'revogada', ['doc:b'], None), decisorios={'b'}))
 
     def test_estado_vazio_e_da_versao_atual(self):
         self.assertEqual(estado.vazio(), {'versao': VERSAO_CONSOLIDACAO, 'itens': {}, 'efeitos': [], 'decisoes': {}})

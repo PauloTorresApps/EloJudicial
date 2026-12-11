@@ -15,7 +15,7 @@ que dizem outra coisa (fora dos grupos de `equivalentes`) viram um Conflito, que
 vigencia_conflitante. Depois, as escolhidas são aplicadas em ordem, do evento mais antigo ao mais recente.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from django.db import transaction
 
@@ -122,7 +122,7 @@ def calcular(pecas, vinculos, efeitos=(), ate=None, ate_evento=None):
         ate_evento = max((d.evento for d in documentos if d.evento), default=0)
     movimentos = sorted((m for m in pecas.movimentos.values() if ate_evento is None or m.numero <= ate_evento),
                         key=lambda m: m.numero)
-    decisorios = {d.pk: d for d in documentos if pecas.tipo(d) in regra['decisorios']}
+    decisorios = {d.pk: d for d in documentos if pecas.decisorio(d)}
     incluidos = {d.pk for d in documentos}
     por_origem = {}
     for v in vinculos:
@@ -201,6 +201,11 @@ def _escolher(propostas, decisorios):
         if not validas:
             continue
         melhor = max(validas, key=lambda p: (CONFIANCA[p.origem], p.posicao))
+        genericas = vigencia().get('genericas', ())
+        if melhor.situacao in genericas and (precisas := [p for p in validas if p.situacao not in genericas
+                                                          and _equivalentes(p.situacao, melhor.situacao)]):
+            # sintese/docs/0035: fica a fonte mais confiável, com a situação mais precisa
+            melhor = replace(melhor, situacao=max(precisas, key=lambda p: (CONFIANCA[p.origem], p.posicao)).situacao)
         if divergentes := [p for p in validas if not _equivalentes(p.situacao, melhor.situacao)]:
             conflitos.append(Conflito(decisorios[decisao], melhor.evento, melhor, divergentes))
         escolhidas.append(melhor)

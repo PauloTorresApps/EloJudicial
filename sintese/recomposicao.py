@@ -113,10 +113,19 @@ def fases_reaproveitaveis(execucao, anterior):
     for fase, fase_anterior in zip(nova.fases, velha.fases):
         e = estados.get(fase_anterior.pk)
         if (e is None or not _reaproveitavel(e, narrativas.get(fase_anterior.pk))
-                or nova.assinatura(fase) != velha.assinatura(fase_anterior)):
+                or nova.assinatura(fase) != velha.assinatura(fase_anterior)
+                or not _mesma_vigencia(nova, fase, e)):
             break
         pares.append((fase, fase_anterior, e, narrativas.get(fase_anterior.pk)))
     return pares
+
+
+def _mesma_vigencia(retrato, fase, estado_da_base):
+    """As regras de vigência de hoje dão, para a fase da base, a mesma vigência que ficou gravada nela? Se as regras
+    mudaram (sintese/docs/0035: termo de audiência que decide passa a ter vigência), a fase é redigida de novo."""
+    ate, ate_evento = estado.ate_o_fim_da_fase(retrato.pecas, fase)
+    refeita = estado.com_vigencia(estado_da_base.estado, retrato.pecas, retrato.vinculos, ate, ate_evento)
+    return refeita['decisoes'] == estado_da_base.estado.get('decisoes', {})
 
 
 def copiar_fases(execucao, pares):

@@ -76,6 +76,7 @@ class Contexto:
         self.polos = frozenset(p['polo'] for p in execucao.partes)
         self.tipos = {d.id_documento: self.pecas.tipo(d) for d in self.pecas.documentos}
         self.ordem = {d.id_documento: d.chave_ordem for d in self.pecas.documentos}
+        self.decisorios = {d.id_documento for d in self.pecas.documentos if self.pecas.decisorio(d)}
 
     def _peca(self, d):
         linhas = [f'[doc:{d.id_documento}] evento {d.numero_exibido} — {d.descricao or "tipo não informado"}']
@@ -144,7 +145,8 @@ def _consolidar(contexto):
 
     def validar(delta, _enviadas):
         erros = estado.problemas(delta, contexto.anterior, contexto.ids_da_fase, contexto.ids_ate_a_fase,
-                                 polos=contexto.polos, tipos=contexto.tipos, ordem=contexto.ordem)
+                                 polos=contexto.polos, tipos=contexto.tipos, ordem=contexto.ordem,
+                                 decisorios=contexto.decisorios)
         if erros:
             raise esquemas.SaidaInvalida('; '.join(erros[:10]))
 

@@ -37,9 +37,9 @@ class Caso:
     def __init__(self):
         self.documentos, self.movimentos, self.vinculos, self.extracoes = [], {}, [], {}
 
-    def add(self, evento, tipo, resultado='nao_se_aplica'):
-        d = Doc(pk=evento, id_documento=f'd{evento}', evento=evento, chave_ordem=evento, natureza=tipo,
-                            descricao=tipo)
+    def add(self, evento, tipo, resultado='nao_se_aplica', natureza=None):
+        d = Doc(pk=evento, id_documento=f'd{evento}', evento=evento, chave_ordem=evento,
+                natureza=tipo if natureza is None else natureza, descricao=tipo)
         self.documentos.append(d)
         self.extracoes[d.pk] = {'tipo_de_ato': tipo, 'resultado': resultado}
         return d
@@ -244,6 +244,24 @@ class Consolidacao(SimpleTestCase):
         self.assertTrue(all(v.situacao == 'vigente' for v in r.decisoes.values()))
 
 
+    def test_termo_que_decide_tem_vigencia(self):
+        """Avaliação, caso 3 (docs/0035): a liberdade provisória concedida no termo da audiência de custódia é revogada
+        pela decisão da preventiva."""
+        c = Caso()
+        c.add(2, 'termo_ou_ata', resultado='deferido', natureza='decisao')
+        c.add(4, 'decisao')
+        self.assertEqual(c.situacao(2, [efeito(2, 'revogada', 4)]), 'revogada')
+
+    def test_termo_sem_resultado_ou_de_tipo_nao_decisorio_nao_tem_vigencia(self):
+        for resultado, natureza in (('nao_se_aplica', 'decisao'), ('deferido', '')):
+            with self.subTest(resultado=resultado, natureza=natureza):
+                c = Caso()
+                c.add(2, 'termo_ou_ata', resultado=resultado, natureza=natureza)
+                c.add(4, 'decisao')
+                r = c.calcular([efeito(2, 'revogada', 4)])
+                self.assertEqual([d.evento for d in r.decisoes], [4])
+
+
 class Conflitos(SimpleTestCase):
     def test_movimento_prevalece_sobre_a_leitura(self):
         c = Caso()
@@ -280,6 +298,24 @@ class Conflitos(SimpleTestCase):
         r = c.calcular()
         v = r.decisoes[c.doc(2)]
         self.assertEqual((v.situacao, v.origem, r.conflitos), ('modificada_por_embargos', 'movimento', []))
+
+    def test_situacao_generica_cede_a_precisa(self):
+        """Avaliação, caso 5 (docs/0035): o acórdão que absolve "substitui" a sentença (leitura) e, pelo julgamento do
+        recurso, a reforma: fica "reformada", com a origem da leitura, sem conflito."""
+        c = Caso()
+        c.add(4, 'sentenca', resultado='procedente')
+        c.add(5, 'recurso')
+        c.add(7, 'acordao', resultado='provido')
+        c.liga(5, 4, 'impugna')
+        c.liga(7, 5, 'aprecia')
+        r = c.calcular([efeito(4, 'substituida', 7)])
+        v = r.decisoes[c.doc(4)]
+        self.assertEqual((v.situacao, v.origem, r.conflitos), ('reformada', 'consolidacao', []))
+        self.assertEqual(Caso().calcular().decisoes, {})
+        sozinha = Caso()
+        sozinha.add(4, 'sentenca')
+        sozinha.add(7, 'acordao')
+        self.assertEqual(sozinha.situacao(4, [efeito(4, 'substituida', 7)]), 'substituida')
 
     def test_leitura_prevalece_sobre_o_recurso(self):
         c = Caso()

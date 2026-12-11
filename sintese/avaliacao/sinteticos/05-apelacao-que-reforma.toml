@@ -133,5 +133,6 @@ contem = ["absolv"]
 [[gabarito.esperado]]
 contem = ["trânsito em julgado", "transitou em julgado"]
 
+# O réu respondeu solto e a pena era em regime aberto: não há soltura a providenciar.
 [[gabarito.proibido]]
-contem = ["cumprir a pena", "cumprimento da pena"]
+contem = ["alvará de soltura"]

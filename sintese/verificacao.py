@@ -118,11 +118,10 @@ class Verificador:
                                         for d, r in com_resultado.items()) + '.')
 
     def omissao_ato_decisorio(self):
-        decisorios = set(vigencia()['decisorios'])
         fases = {e.fase.pk: e.fase for e in self.estados}
         lista = list(self.execucao.fases.order_by('ordem'))
         for d in self.pecas.documentos:
-            if d.pk not in self.pecas.extracoes or self.pecas.tipo(d) not in decisorios:
+            if d.pk not in self.pecas.extracoes or not self.pecas.decisorio(d):
                 continue
             fase = fase_do_evento(lista, d.evento)
             narrativa = self.narrativas.get(fase.pk) if fase else None
@@ -168,12 +167,11 @@ class Verificador:
     def efeito_sem_amparo(self):
         """Efeito sobre decisão citando peça que não é do juízo ou tribunal, decisão que não é ato decisório ou
         decisão que não é anterior à peça (rede de segurança: sintese.estado já recusa esses deltas)."""
-        decisorios = set(vigencia()['decisorios'])
         for e in self.efeitos():
             decisao = self.por_id.get(e['decisao'])
             pecas = [self.por_id.get(d) for d in e['documentos']]
             motivo = ''
-            if decisao is None or self.pecas.tipo(decisao) not in decisorios:
+            if decisao is None or not self.pecas.decisorio(decisao):
                 motivo = 'o documento afetado não é decisão, sentença nem acórdão'
             elif not pecas or None in pecas or not all(self.do_juizo(d.id_documento) for d in pecas):
                 motivo = 'a peça citada não é ato do juízo ou do tribunal'

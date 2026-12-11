@@ -48,6 +48,7 @@ O fluxo completo da síntese (da solicitação à revisão do dono), em diagrama
 | [0032](0032-replay-com-o-retrato-gravado.md) | Replay de uma execução com o retrato gravado dos perfis | Aceita | 2026-12-11 |
 | [0033](0033-atualizacao-recompondo-da-fase-afetada.md) | Atualização da síntese: documentos novos pela tela do processo e recomposição a partir da fase afetada | Aceita | 2026-12-11 |
 | [0034](0034-avaliacao-com-casos-sinteticos.md) | Avaliação da síntese com casos sintéticos, gerados com o modelo de verdade só sob pedido | Aceita | 2026-12-11 |
+| [0035](0035-vigencia-do-termo-que-decide-e-situacao-precisa.md) | Termo de audiência que decide tem vigência, a situação genérica cede à precisa, e regra nova não reaproveita fase | Aceita | 2026-12-11 |
 
 ## Decisões em aberto
 

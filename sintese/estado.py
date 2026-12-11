@@ -56,10 +56,11 @@ def com_vigencia(dados, pecas, vinculos, ate, ate_evento):
     return {**dados, 'decisoes': resultado.situacoes(), 'processo': resultado.processo}
 
 
-def problemas(delta, anterior, da_fase, ate_a_fase, polos=frozenset(), tipos=None, ordem=None):
+def problemas(delta, anterior, da_fase, ate_a_fase, polos=frozenset(), tipos=None, ordem=None, decisorios=None):
     """Os problemas do delta. `da_fase`: ids dos documentos da fase; `ate_a_fase`: ids até o fim dela; `polos`: os
     códigos de polo do processo (Execucao.partes); `tipos` e `ordem`: {id_documento: tipo de ato} e
-    {id_documento: posição no processo}, para os efeitos sobre decisões."""
+    {id_documento: posição no processo}, para os efeitos sobre decisões; `decisorios`: os ids que têm vigência
+    (vinculos.Pecas.decisorio; sem ele, pelo tipo)."""
     erros = []
     itens = anterior['itens']
     novas = {}
@@ -92,7 +93,8 @@ def problemas(delta, anterior, da_fase, ate_a_fase, polos=frozenset(), tipos=Non
         erros.extend(f'{caminho}.documentos: {d} não é peça desta fase'
                      for d in mudanca.documentos if identificador(d) not in da_fase)
     for i, efeito in enumerate(delta.efeitos):
-        erros.extend(_problemas_do_efeito(f'efeitos[{i}]', efeito, da_fase, ate_a_fase, tipos or {}, ordem or {}))
+        erros.extend(_problemas_do_efeito(f'efeitos[{i}]', efeito, da_fase, ate_a_fase, tipos or {}, ordem or {},
+                                           decisorios))
     return erros
 
 
@@ -108,12 +110,12 @@ def _problemas_dos_polos(caminho, valores, polos):
     return erros
 
 
-def _problemas_do_efeito(caminho, efeito, da_fase, ate_a_fase, tipos, ordem):
+def _problemas_do_efeito(caminho, efeito, da_fase, ate_a_fase, tipos, ordem, decisorios=None):
     erros = []
     decisao = identificador(efeito.decisao)
     if decisao not in ate_a_fase:
         erros.append(f'{caminho}.decisao: {efeito.decisao} não existe no índice ou é posterior à fase')
-    elif tipos.get(decisao) not in vigencia()['decisorios']:
+    elif (decisao not in decisorios) if decisorios is not None else (tipos.get(decisao) not in vigencia()['decisorios']):
         erros.append(f'{caminho}.decisao: {efeito.decisao} não é decisão, sentença nem acórdão')
     if not efeito.documentos:
         erros.append(f'{caminho}.documentos: cite a peça desta fase que produziu o efeito')

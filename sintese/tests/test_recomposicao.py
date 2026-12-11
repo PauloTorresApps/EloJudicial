@@ -1,4 +1,6 @@
 """Atualização da síntese: recompor a partir da fase afetada (planos/sintese.md, S10.1; sintese/docs/0033)."""
+from unittest import mock
+
 from django.core.cache import cache
 from django.urls import reverse
 
@@ -6,6 +8,7 @@ from judicial import selecao_documentos
 from openrouter.models import Perfil
 from sintese import execucao as fluxo
 from sintese import llm, recomposicao
+from sintese.tabelas import vigencia as tabela_de_vigencia
 from sintese.models import EstadoFase, Execucao, NarrativaFase, ResiduoVinculo, VersaoSintese
 from sintese.tests.test_consolidacao import (AUDIENCIA_INSTRUCAO, TEXTO_AUDIENCIA, BaseConsolidacao, delta, item,
                                              mudanca, narrativa)
@@ -61,6 +64,14 @@ class Atualizacao(BaseConsolidacao):
     def test_perfil_da_redacao_mudou_redige_de_novo(self):
         Perfil.objects.filter(chave='sintese-narrar').update(prompt_sistema='Outro prompt.')
         e, simulado = self.gerar_de_novo(delta([item()]), narrativa())  # a ligação da decisão vem da primeira
+        self.assertEqual(simulado.call_count, 2)
+        self.assertFalse(e.alertas.filter(regra='fases_reaproveitadas').exists())
+
+    def test_regra_de_vigencia_mudou_redige_de_novo(self):
+        # docs/0035: a fase da base, refeita com as regras de hoje, daria outra vigência (aqui, a decisão deixa de ter)
+        regra = {**tabela_de_vigencia(), 'decisorios': ['sentenca', 'acordao']}
+        with mock.patch('sintese.vinculos.vigencia', return_value=regra):
+            e, simulado = self.gerar_de_novo(delta([item()]), narrativa())
         self.assertEqual(simulado.call_count, 2)
         self.assertFalse(e.alertas.filter(regra='fases_reaproveitadas').exists())
 

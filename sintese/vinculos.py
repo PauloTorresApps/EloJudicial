@@ -19,7 +19,7 @@ from django.db import transaction
 from . import juncao
 from .comum import identificador
 from .models import DocumentoAnalisado, MapeamentoUnidade, Vinculo
-from .tabelas import regras_vinculo, tipo_formal
+from .tabelas import regras_vinculo, tipo_formal, vigencia
 
 Camada, Confianca = Vinculo.Camada, Vinculo.Confianca
 RESULTADOS_SEM_DECISAO = ('nao_se_aplica', 'indeterminado')
@@ -66,6 +66,16 @@ class Pecas:
         if extracao := self.extracoes.get(documento.pk):
             return extracao['tipo_de_ato']
         return documento.natureza
+
+    def decisorio(self, documento):
+        """O documento tem vigência (sintese/docs/0035): decisão, sentença ou acórdão pela leitura, ou um ato que
+        decide (termo de audiência com resultado) de tipo decisório no tribunal."""
+        regra = vigencia()
+        tipo = self.tipo(documento)
+        if tipo in regra['decisorios']:
+            return True
+        return (tipo in regra.get('decisorios_quando_decidem', ()) and bool(documento.natureza)
+                and bool(self.resultado(documento)))
 
     def resultado(self, documento):
         """O resultado decidido na peça ('' se ela não decide); nas peças em faixas, o da junção (sintese.juncao)."""
