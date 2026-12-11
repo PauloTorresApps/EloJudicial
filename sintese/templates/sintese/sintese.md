@@ -5,8 +5,11 @@
 {% endif %}- Perspectiva: {{ perspectiva }}
 - Considera os documentos até o evento {{ ultimo_evento }}; {{ analisados }} de {{ total }} documento(s) analisado(s).
 
-Texto gerado com o auxílio de um modelo de IA, a partir das peças ingeridas. Confira nas peças citadas antes de usar.
-
+{% if sem_ia_desde == 1 %}Linha do tempo montada sem IA, a partir dos eventos e documentos do processo: as peças não foram lidas, e a situação atual traz só o que os movimentos do tribunal mostram. Confira nas peças citadas antes de usar.
+{% else %}Texto gerado com o auxílio de um modelo de IA, a partir das peças ingeridas. Confira nas peças citadas antes de usar.
+{% if sem_ia_desde %}
+A redação pela IA falhou na fase {{ sem_ia_desde }}: dali em diante, só a linha do tempo, montada sem IA, e a situação atual traz só o que os movimentos do tribunal mostram.
+{% endif %}{% endif %}
 ## Situação atual
 {% if situacao_processo %}
 Situação do processo, pelos movimentos do tribunal: **{{ situacao_processo }}**.
@@ -14,9 +17,11 @@ Situação do processo, pelos movimentos do tribunal: **{{ situacao_processo }}*
 ### {{ grupo.titulo }}
 
 {% for item in grupo.itens %}- **{{ item.situacao }}**: {{ item.descricao }}{% if item.envolvido %} ({{ item.envolvido }}){% endif %}{% if item.prazo_dias %}, prazo de {{ item.prazo_dias }} dias{% endif %} {{ item.citacoes }}
-{% endfor %}{% empty %}
+{% endfor %}{% empty %}{% if sem_ia_desde %}
+Sem a leitura das peças pela IA, os pedidos, determinações, medidas, obrigações e questões não são listados.
+{% else %}
 Nenhum pedido, determinação, medida, obrigação ou questão registrado.
-{% endfor %}{% if decisoes %}
+{% endif %}{% endfor %}{% if decisoes %}
 ### Decisões
 
 {% for d in decisoes %}- Evento {{ d.numero }} ({{ d.descricao }}): **{{ d.situacao }}**{{ d.por }} [doc:{{ d.id }}]

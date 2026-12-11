@@ -325,6 +325,8 @@ SINTESE = {
         'consolidar_execucao': 5 * 60,
         # Duas chamadas (consolidar e narrar), cada uma OPENROUTER_TIMEOUT × 3 tentativas de esquema.
         'consolidar_fase': 25 * 60,
+        # Modo degradado (S10.4): só banco e regras, sem chamada ao modelo.
+        'montar_linha_do_tempo': 5 * 60,
         'MARGEM_S': 2 * 60,
         'SEM_ANDAMENTO_S': 30 * 60,
     },

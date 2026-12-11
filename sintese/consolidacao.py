@@ -66,9 +66,7 @@ class Contexto:
         # Até o fim da fase: os documentos até o último evento dela (o último da fase, ou o último antes dela, se
         # ela não tem documento) e os movimentos até o último evento (a situação do processo e a vigência pelos
         # movimentos mudam mesmo em fase sem peça).
-        self.ate_evento = fase.evento_final
-        self.ate = max((d.chave_ordem for d in self.pecas.documentos
-                        if self.ate_evento is None or (d.evento or 0) <= self.ate_evento), default=0)
+        self.ate, self.ate_evento = estado.ate_o_fim_da_fase(self.pecas, fase)
         self.ids_da_fase = {d.id_documento for d in self.documentos}
         self.ids_ate_a_fase = {d.id_documento for d in self.pecas.documentos if d.chave_ordem <= self.ate}
         self.decisoes = estado.com_vigencia(anterior, self.pecas, self.vinculos, self.ate, self.ate_evento)['decisoes']

@@ -178,17 +178,17 @@ def consolidar_fase(self, execucao_id, ordem):
     except llm.ErroTransitorio as exc:
         if self.request.retries < configuracao['NOVAS_TENTATIVAS_TRANSITORIAS']:
             raise self.retry(countdown=configuracao['ESPERA_TRANSITORIA_S'] * 2 ** self.request.retries) from None
-        fluxo.falhar_consolidacao(execucao_id, f'Fase {ordem}: serviço de IA indisponível ({exc}).')
+        _degradar(execucao_id, ordem, f'Fase {ordem}: serviço de IA indisponível ({exc}).')
         return
     except consolidacao.ConsolidacaoFalhou as exc:
-        fluxo.falhar_consolidacao(execucao_id, str(exc))
+        _degradar(execucao_id, ordem, str(exc))
         return
     except SoftTimeLimitExceeded:
-        fluxo.falhar_consolidacao(execucao_id, f'Fase {ordem}: passou do tempo limite.')
+        _degradar(execucao_id, ordem, f'Fase {ordem}: passou do tempo limite.')
         return
     except Exception:
         logger.exception('execucao=%s fase=%s: erro na consolidação', execucao_id, ordem)
-        fluxo.falhar_consolidacao(execucao_id, f'Fase {ordem}: erro interno na consolidação.')
+        _degradar(execucao_id, ordem, f'Fase {ordem}: erro interno na consolidação.')
         return
     logger.info('execucao=%s fase=%s: %s, narrativa %s', execucao_id, ordem, resultado.situacao,
                 resultado.origem_narrativa)
@@ -196,3 +196,29 @@ def consolidar_fase(self, execucao_id, ordem):
         seguinte = fluxo.registrar_fase(fase, resultado)
         if seguinte is not None:
             transaction.on_commit(lambda: consolidar_fase.delay(execucao_id, seguinte))
+
+
+# --- modo degradado: linha do tempo sem IA (S10.4, sintese/docs/0031) ------------------------------
+
+def _degradar(execucao_id, ordem, motivo):
+    """A redação da fase falhou: em vez de FALHOU, a linha do tempo dali em diante."""
+    with transaction.atomic():
+        if fluxo.degradar(execucao_id, ordem, motivo):
+            transaction.on_commit(lambda: montar_linha_do_tempo.delay(execucao_id))
+
+
+def so_linha_do_tempo(execucao, usuario):
+    """O dono escolheu, na execução PREPARADA, só a linha do tempo: nada vai ao modelo de IA, sem custo."""
+    with transaction.atomic():
+        fluxo.iniciar_linha_do_tempo(execucao, autor=usuario)
+        transaction.on_commit(lambda: montar_linha_do_tempo.delay(execucao.pk))
+
+
+@shared_task(name='sintese.montar_linha_do_tempo', **limites('montar_linha_do_tempo'))
+def montar_linha_do_tempo(execucao_id):
+    """As fases que faltam como linha do tempo, a verificação e a montagem (sem LLM)."""
+    try:
+        fluxo.concluir_sem_ia(execucao_id)
+    except Exception:
+        logger.exception('execucao=%s: erro na linha do tempo', execucao_id)
+        fluxo.falhar_consolidacao(execucao_id, 'Erro interno ao montar a linha do tempo.')

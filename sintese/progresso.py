@@ -250,6 +250,11 @@ def _fases(execucao, situacao_da_etapa):
             if estado.situacao == EstadoFase.Situacao.SEM_PECAS:
                 item.situacao = IGNORADO
                 item.observacoes = ['Sem peças analisadas nesta fase.']
+            elif estado.situacao == EstadoFase.Situacao.SEM_IA:  # modo degradado (S10.4)
+                escolhida = execucao.sem_ia_desde_fase == 1
+                item.situacao = IGNORADO if escolhida else ALERTA
+                item.observacoes = ['Só a linha do tempo, sem IA.' if escolhida
+                                    else 'A redação pela IA falhou: só a linha do tempo, sem IA.']
             elif fase.pk in automaticas:
                 item.situacao = ALERTA
                 item.observacoes = ['Texto automático: o modelo não devolveu a narrativa.']
@@ -267,13 +272,17 @@ def etapas(execucao):
     lista = [Etapa(chave, nome, situacao) for (chave, nome), situacao in zip(ETAPAS, _situacoes_das_etapas(execucao))]
     _, mapear, vincular, consolidar, _ = lista
 
-    if mapear.situacao not in (PENDENTE, AGUARDANDO):
+    if execucao.sem_ia_desde_fase == 1:  # o dono escolheu só a linha do tempo (S10.4): nada foi ao modelo
+        for etapa in (mapear, vincular):
+            if etapa.situacao == CONCLUIDA:
+                etapa.situacao, etapa.resumo = IGNORADO, 'não feita: só a linha do tempo, sem IA'
+    elif mapear.situacao not in (PENDENTE, AGUARDANDO):
         mapear.itens = _pecas_da_analise(execucao, mapear.situacao == EM_CURSO)
         prontas = sum(1 for i in mapear.itens if i.situacao not in (FILA, PROCESSANDO))
         total = len(mapear.itens)
         mapear.resumo = f'{prontas} de {total} peça{pluralize(total)}'
 
-    if vincular.situacao != PENDENTE:
+    if vincular.situacao not in (PENDENTE, IGNORADO):
         vincular.itens, na_fila = _pecas_da_ligacao(execucao, vincular.situacao == EM_CURSO)
         if na_fila and vincular.situacao == EM_CURSO:
             vincular.resumo = f'{na_fila} peça{pluralize(na_fila)} na fila'

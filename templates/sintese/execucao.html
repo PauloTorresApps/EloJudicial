@@ -58,10 +58,18 @@
                     <a href="{{ url_processo }}" class="text-primary-600 hover:text-primary-700 dark:text-primary-500">Ingerir no processo</a>
                 </div>
             {% endif %}
-            <form method="post" action="{% url 'sintese:aprovar' execucao.pk %}">
-                {% csrf_token %}
-                {% component "unfold/components/button.html" with submit=1 variant="primary" icon="play_arrow" %}Aprovar e gerar{% endcomponent %}
-            </form>
+            <div class="flex flex-wrap gap-2 items-center">
+                <form method="post" action="{% url 'sintese:aprovar' execucao.pk %}">
+                    {% csrf_token %}
+                    {% component "unfold/components/button.html" with submit=1 variant="primary" icon="play_arrow" %}Aprovar e gerar{% endcomponent %}
+                </form>
+                {# Modo degradado (S10.4): a linha do tempo dos eventos, sem IA e sem custo. #}
+                <form method="post" action="{% url 'sintese:linha_do_tempo' execucao.pk %}">
+                    {% csrf_token %}
+                    {% component "unfold/components/button.html" with submit=1 variant="default" icon="timeline" %}Só a linha do tempo, sem IA{% endcomponent %}
+                </form>
+            </div>
+            <p class="mt-2 text-sm">A linha do tempo não custa nada: lista os eventos e documentos de cada fase e a vigência das decisões pelos movimentos do tribunal, sem ler as peças.</p>
         {% endcomponent %}
     {% endif %}
 

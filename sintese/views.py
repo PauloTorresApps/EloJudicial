@@ -167,6 +167,18 @@ def aprovar(request, pk):
 
 @exige_habilitado
 @require_POST
+def linha_do_tempo(request, pk):
+    """Na execução preparada: só a linha do tempo, sem IA e sem custo (modo degradado, S10.4)."""
+    e = _execucao_do_usuario(request, pk)
+    try:
+        tasks.so_linha_do_tempo(e, request.user)
+    except fluxo.TransicaoInvalida:
+        messages.warning(request, 'A execução já mudou de estado.')
+    return redirect('sintese:execucao', e.pk)
+
+
+@exige_habilitado
+@require_POST
 def decidir(request, pk):
     e = _execucao_do_usuario(request, pk)
     decisao = request.POST.get('decisao', '')

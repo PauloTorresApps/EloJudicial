@@ -5,7 +5,7 @@ citações, pronta para a revisão do dono: do clique em "Gerar síntese" até a
 editar, rejeitar ou descartar. As decisões por trás de cada etapa estão nos ADRs deste diretório (ver
 o [índice](README.md)); o plano, com as regras R1–R15, está em [planos/sintese.md](../../planos/sintese.md).
 
-Situação em 2026-12-10 (conferida contra o código; junção das faixas incluída). Os diagramas usam [Mermaid](https://mermaid.js.org/),
+Situação em 2026-12-11 (conferida contra o código; junção das faixas e modo degradado incluídos). Os diagramas usam [Mermaid](https://mermaid.js.org/),
 que o GitHub e o VS Code exibem direto no Markdown.
 
 > **Duas paradas para o usuário, não uma.** O fluxo não corre direto da solicitação até a revisão
@@ -33,6 +33,8 @@ flowchart TD
     BLQ -->|"não"| GATE1{{"PREPARADA<br/>usuário vê estimativa de custo<br/>e decisões não ingeridas"}}
     GATE1 -->|"aprova"| MAP
     GATE1 -->|"descarta"| DESC(["DESCARTADA"])
+    GATE1 -->|"só a linha do tempo"| LT["Linha do tempo sem IA<br/>todas as fases"]
+    LT --> VER
 
     subgraph IA1["Análise das peças · MAP · LLM"]
         MAP["1 tarefa por unidade<br/>mapear_unidade · em paralelo"] --> FANIN1["Fan-in: contador no banco"]
@@ -56,7 +58,8 @@ flowchart TD
         NAR -->|"próxima fase"| CONS
     end
 
-    DELTA -->|"delta inválido"| FALHOU
+    DELTA -->|"delta inválido ou IA indisponível"| LT2["Linha do tempo sem IA<br/>desta fase em diante"]
+    LT2 --> VER
     NAR -->|"última fase"| VER["Verificação · regras + escore<br/>sem LLM"]
     VER --> MON["Montagem por template<br/>versão 1 em Markdown"]
     MON --> GATE2{{"CONSOLIDADA<br/>aguardando a revisão do dono"}}
@@ -85,6 +88,7 @@ stateDiagram-v2
     PREPARANDO --> FALHOU: peça essencial indisponível ou erro
     PREPARADA --> MAPEANDO: dono aprova a estimativa de custo
     PREPARADA --> DESCARTADA: dono descarta, nova ingestão ou outra perspectiva
+    PREPARADA --> CONSOLIDANDO: dono escolhe só a linha do tempo, sem IA
     MAPEANDO --> MAPEADA: última unidade registrada
     MAPEANDO --> FALHOU: peça essencial sem análise ou nenhuma analisada
     MAPEADA --> VINCULANDO: camadas 1 a 3 gravadas
@@ -92,7 +96,8 @@ stateDiagram-v2
     VINCULADA --> CONSOLIDANDO
     CONSOLIDANDO --> CONSOLIDANDO: próxima fase
     CONSOLIDANDO --> CONSOLIDADA: verificação e montagem da versão 1
-    CONSOLIDANDO --> FALHOU: delta inválido ou IA indisponível
+    CONSOLIDANDO --> CONSOLIDADA: fase falhou, linha do tempo dali em diante
+    CONSOLIDANDO --> FALHOU: erro ao montar a linha do tempo
     CONSOLIDADA --> CONSOLIDADA: editar cria nova versão
     CONSOLIDADA --> CONFIRMADA: confirmar
     CONSOLIDADA --> REJEITADA: rejeitar com comentário
@@ -283,6 +288,17 @@ flowchart LR
   só o destaque (o que a parte precisa saber), nunca os fatos, a ordem ou as citações.
 - Fase sem peça analisada não chama a LLM: repete o estado e lista as peças.
 
+### 3.6.1 Modo degradado: a linha do tempo sem IA — `linha_do_tempo.py`, `execucao.concluir_sem_ia` ([0031](0031-modo-degradado-linha-do-tempo.md))
+
+Entra de dois jeitos: **por escolha** do dono na execução PREPARADA ("Só a linha do tempo, sem IA", sem custo;
+PREPARADA → CONSOLIDANDO sem análise nem ligação pela IA) ou **como reserva**, quando a redação de uma fase falha
+(delta inválido, IA indisponível, orçamento, tempo): em vez de FALHOU, daquela fase em diante. A tarefa
+`montar_linha_do_tempo` grava, para cada fase que falta, o estado só com a vigência pelos movimentos e recursos
+(`EstadoFase` `sem_ia`) e a linha do tempo (cada evento com a data, a descrição e os documentos citados;
+`NarrativaFase` `linha_do_tempo`), e segue para a verificação e a montagem como a consolidação. O texto e a
+Olhadinha avisam que as peças não foram lidas, e a "Situação atual" não lista os itens do estado
+(`Execucao.sem_ia_desde_fase`). Alerta `modo_degradado`: informação na escolha, erro na reserva.
+
 ### 3.7 Verificação, montagem e segunda parada — `verificacao.py`, `montagem.py`, `execucao.decidir`
 
 Depois da última fase, `concluir_consolidacao`:
@@ -328,6 +344,7 @@ A confirmação automática nunca é ligada (R10).
 | **Ancoragem por citação literal** (grounding) | validadores do MAP e do resíduo | Trecho tem de existir no texto (pelas letras e números), na página indicada; referência tem de existir e ser anterior ou anexo do mesmo evento |
 | **Delta de estado aplicado pelo código** | `consolidacao` + `estado` | A LLM propõe, o código confere e aplica: o estado nunca é reescrito livremente |
 | **Fallback sem LLM** | `narrativa_automatica` | Narrativa inválida não derruba a síntese: vira lista das peças com alerta |
+| **Modo degradado** | `linha_do_tempo.py`, `montar_linha_do_tempo` ([0031](0031-modo-degradado-linha-do-tempo.md)) | Sem IA (por escolha, sem custo, ou quando a redação falha), a síntese vira a linha do tempo dos eventos, em vez de falhar |
 | **Vinculação em camadas** | `vinculos.py` → `residuo.py` | Regras primeiro; a LLM só decide entre poucos candidatos, e pode dizer "indeterminado" |
 | **Fases pela TPU do CNJ** | `fases.py`, `dados/tpu/` | Divisão do processo por tabela oficial, não por interpretação do modelo |
 | **Verificação por regras + escore** | `verificacao.py` | Confere citações, situações, vigência e ordem da saída da IA |

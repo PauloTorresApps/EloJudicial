@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from sintese import estatisticas
 from sintese.models import Execucao
-from sintese.tests.test_consolidacao import BaseConsolidacao, delta, item, narrativa
+from sintese.tests.test_consolidacao import TEXTO_DECISAO, BaseConsolidacao, delta, item, narrativa
 from sintese.tests.test_fonte import DECISAO
 from sintese.tests.test_llm import resposta
 
@@ -41,10 +41,11 @@ class Estatisticas(BaseConsolidacao):
         self.assertNotIn(DECISAO, texto)
 
     def test_falha_contada_pela_etapa_em_que_parou(self):
-        self.uma_fase(*[resposta('não é JSON')] * 3)  # a consolidação não acerta o esquema
+        self.com_paginas(DECISAO, TEXTO_DECISAO)
+        self.gerar(*[resposta('não é JSON')] * 3)  # a análise da decisão não acerta o esquema
         r = estatisticas.calcular()
         self.assertEqual(r['por_estado'], {Estado.FALHOU: 1})
-        self.assertEqual(r['falhas_por_etapa'], {Estado.CONSOLIDANDO: 1})
+        self.assertEqual(r['falhas_por_etapa'], {Estado.MAPEANDO: 1})
 
     def test_periodo(self):
         self.uma_fase(delta([item(situacao='deferido')]), narrativa())

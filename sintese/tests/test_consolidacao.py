@@ -97,14 +97,17 @@ class Fluxo(BaseConsolidacao):
         self.assertEqual(final['itens']['pedido-liberdade']['polos'], ['AT'])
         self.assertEqual((final['versao'], final['efeitos']), (VERSAO_CONSOLIDACAO, []))
 
-    def test_consolidacao_sem_resposta_valida_derruba_a_execucao(self):
+    def test_consolidacao_sem_resposta_valida_vira_linha_do_tempo(self):
+        # Modo degradado (S10.4, sintese/docs/0031): em vez de FALHOU, a linha do tempo dali em diante.
         e, _ = self.uma_fase(*[resposta('não é JSON')] * 3)
-        self.assertEqual(e.estado, Estado.FALHOU)
-        self.assertIn('Fase 1', e.transicoes.get(para=Estado.FALHOU).motivo)
+        self.assertEqual((e.estado, e.sem_ia_desde_fase), (Estado.CONSOLIDADA, 1))
+        alerta = e.alertas.get(regra='modo_degradado')
+        self.assertEqual(alerta.nivel, 'erro')
+        self.assertIn('Fase 1', alerta.mensagem)
 
     def test_motivo_da_falha_sem_id_de_documento(self):
         e, _ = self.uma_fase(*[delta([item(documentos=('d99',)), item(chave='outro', documentos=(INICIAL, DECISAO))])] * 3)
-        motivo = e.transicoes.get(para=Estado.FALHOU).motivo
+        motivo = e.alertas.get(regra='modo_degradado').mensagem
         self.assertNotIn(DECISAO, motivo)
         self.assertNotIn(INICIAL, motivo)
 

@@ -6,7 +6,7 @@ from sintese import execucao as fluxo
 from sintese import tasks
 
 TAREFAS = [tasks.preparar_execucao, tasks.mapear_unidade, tasks.vincular_execucao, tasks.vincular_peca,
-           tasks.consolidar_execucao, tasks.consolidar_fase]
+           tasks.consolidar_execucao, tasks.consolidar_fase, tasks.montar_linha_do_tempo]
 
 
 class Limites(SimpleTestCase):

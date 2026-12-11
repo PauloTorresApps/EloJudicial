@@ -84,6 +84,12 @@ class Execucao(models.Model):
         'peças por vincular', default=0,
         help_text='Contador do fan-in do resíduo da vinculação (camada 4, pela LLM; sintese/docs/0002).',
     )
+    sem_ia_desde_fase = models.PositiveIntegerField(
+        'sem IA desde a fase', null=True, blank=True,
+        help_text='Modo degradado (S10.4, sintese/docs/0031): desta fase em diante, a síntese traz só a linha do tempo, '
+                  'montada sem IA. 1: o dono escolheu só a linha do tempo; maior: a redação daquela fase falhou. '
+                  'Vazio: a síntese inteira pela IA.',
+    )
     escore = models.PositiveSmallIntegerField('escore de confiança', null=True, blank=True,
                                               help_text='0 a 100, pelos alertas (sintese/dados/verificacao.toml).')
     versao_escore = models.PositiveSmallIntegerField('versão da fórmula do escore', null=True, blank=True)
@@ -490,6 +496,7 @@ class EstadoFase(Imutavel):
     class Situacao(models.TextChoices):
         CONSOLIDADA = 'consolidada', 'Consolidada pelo modelo de IA'
         SEM_PECAS = 'sem_pecas', 'Sem peças analisadas (estado repetido)'
+        SEM_IA = 'sem_ia', 'Sem IA: só a vigência pelos movimentos (linha do tempo)'
 
     execucao = models.ForeignKey(Execucao, on_delete=models.CASCADE, related_name='estados', verbose_name='execução')
     fase = models.OneToOneField('Fase', on_delete=models.CASCADE, related_name='estado', verbose_name='fase')
@@ -514,6 +521,7 @@ class NarrativaFase(Imutavel):
     class Origem(models.TextChoices):
         LLM = 'llm', 'Modelo de IA'
         AUTOMATICA = 'automatica', 'Texto automático (sem peças ou sem resposta do modelo)'
+        LINHA_DO_TEMPO = 'linha_do_tempo', 'Linha do tempo dos eventos, sem IA'
 
     execucao = models.ForeignKey(Execucao, on_delete=models.CASCADE, related_name='narrativas', verbose_name='execução')
     fase = models.ForeignKey('Fase', on_delete=models.CASCADE, related_name='narrativas', verbose_name='fase')

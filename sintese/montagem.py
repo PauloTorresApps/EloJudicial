@@ -120,7 +120,12 @@ def markdown(execucao, dados_basicos):
                    'nome': nomes.get(f.tipo, f.tipo) + (f' ({f.ciclo}º ciclo)' if f.ciclo > 1 else '')
                    + (f', eventos {f.evento_inicial} a {f.evento_final}' if f.evento_inicial else '')} for f in fases],
         'alertas': list(execucao.alertas.exclude(nivel='info')),
+        # Modo degradado (S10.4): 1 = só a linha do tempo; maior = a partir daquela fase. Sem a leitura das peças até
+        # o fim, os itens do estado (pedidos, determinações...) ficariam velhos: a situação atual não os lista.
+        'sem_ia_desde': execucao.sem_ia_desde_fase,
     }
+    if execucao.sem_ia_desde_fase is not None:
+        contexto['situacao'] = []
     return legivel(render_to_string('sintese/sintese.md', contexto), documentos).strip() + '\n'
 
 

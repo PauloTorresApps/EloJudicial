@@ -6,6 +6,10 @@ provisorio = true
 
 titulo = "Olhadinha"
 nota = "Quadro montado só com os dados desta síntese, sem nova consulta ao modelo de IA. Confira nas peças citadas."
+# Modo degradado (S10.4, sintese/docs/0031): o aviso do quadro quando as peças não foram lidas pela IA ({fase}: a
+# primeira fase sem IA).
+sem_ia = "**Montado sem a leitura das peças pela IA** (só a linha do tempo): pendências, mudanças e providências lidas nas peças não aparecem; vale o que os movimentos do tribunal mostram."
+sem_ia_desde = "**A partir da fase {fase}, sem a leitura das peças pela IA** (a redação falhou): pendências, mudanças e providências podem estar desatualizadas; vale o que os movimentos do tribunal mostram."
 
 # Até quantas linhas por pergunta (P9); o resto vira "e mais N na Situação atual".
 max_por_pergunta = 5

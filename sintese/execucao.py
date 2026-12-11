@@ -12,7 +12,8 @@ from django.db import transaction
 from django.db.models import F, Max
 from django.utils import timezone
 
-from . import estado, fases, fonte, indice, intimacoes, juncao, montagem, ordem, unidades, verificacao, vigencia, vinculos
+from . import (estado, fases, fonte, indice, intimacoes, juncao, linha_do_tempo, montagem, ordem, unidades, verificacao,
+               vigencia, vinculos)
 from . import perspectiva as ponto_de_vista
 from .models import (Alerta, DecisaoGate, DocumentoAnalisado, EstadoFase, Execucao, MapeamentoUnidade, NarrativaFase,
                      ResiduoVinculo, Sintese, TransicaoExecucao, UnidadeAnalise, VersaoSintese)
@@ -322,6 +323,62 @@ def falhar_consolidacao(execucao_id, motivo):
         execucao = _travar(execucao_id)
         if execucao.estado == Estado.CONSOLIDANDO:
             _transicionar(execucao, Estado.CONSOLIDANDO, Estado.FALHOU, motivo=motivo)
+
+
+# --- modo degradado: linha do tempo sem IA (S10.4, sintese/docs/0031) ------------------------------
+
+def iniciar_linha_do_tempo(execucao, autor):
+    """PREPARADA → CONSOLIDANDO sem passar pelo modelo de IA: o dono escolheu só a linha do tempo. Chame dentro de
+    uma transação e enfileire sintese.tasks.montar_linha_do_tempo em on_commit."""
+    with transaction.atomic():
+        execucao = _travar(execucao.pk)
+        _transicionar(execucao, Estado.PREPARADA, Estado.CONSOLIDANDO, motivo='só a linha do tempo, sem IA', autor=autor)
+        Execucao.objects.filter(pk=execucao.pk).update(sem_ia_desde_fase=1)
+        Alerta.objects.create(execucao=execucao, regra='modo_degradado', nivel=Alerta.Nivel.INFO,
+                              mensagem='Você escolheu só a linha do tempo: a síntese foi montada sem IA, a partir dos '
+                                       'eventos e documentos do processo, sem a leitura das peças.')
+
+
+def degradar(execucao_id, ordem, motivo):
+    """A redação da fase `ordem` falhou (IA indisponível, orçamento, resposta inválida, tempo): dali em diante, a
+    síntese traz a linha do tempo, sem IA. Devolve True se degradou; quem chama enfileira montar_linha_do_tempo em
+    on_commit. Execução já degradada ou fora da redação: nada muda."""
+    with transaction.atomic():
+        execucao = _travar(execucao_id)
+        if execucao.estado != Estado.CONSOLIDANDO or execucao.sem_ia_desde_fase is not None:
+            return False
+        Execucao.objects.filter(pk=execucao.pk).update(sem_ia_desde_fase=ordem)
+        Alerta.objects.create(
+            execucao=execucao, regra='modo_degradado', nivel=Alerta.Nivel.ERRO,
+            mensagem=f'{motivo.rstrip(".")}. A partir da fase {ordem}, a síntese traz só a linha do tempo, montada sem '
+                     'IA, e a situação atual não lista pedidos, determinações nem obrigações.'[:2000])
+    return True
+
+
+def concluir_sem_ia(execucao_id):
+    """Monta a linha do tempo das fases que faltam (estado só com a vigência pelos movimentos e pelos recursos) e
+    conclui como a consolidação: verificação, montagem e CONSOLIDADA. Idempotente."""
+    with transaction.atomic():
+        execucao = _travar(execucao_id)
+        if execucao.estado != Estado.CONSOLIDANDO or execucao.sem_ia_desde_fase is None:
+            return
+        if not execucao.vinculos.exists():
+            vinculos.vincular(execucao)  # só a linha do tempo: as ligações pelas regras, para a vigência pelos recursos
+        pecas = vinculos.Pecas(execucao)
+        lista_de_vinculos = list(execucao.vinculos.select_related('destino'))
+        prontas = set(EstadoFase.objects.filter(execucao=execucao).values_list('fase_id', flat=True))
+        anterior = None
+        for fase in execucao.fases.order_by('ordem'):
+            if fase.pk in prontas:
+                continue
+            anterior = estado_anterior(fase) if anterior is None else anterior
+            ate, ate_evento = estado.ate_o_fim_da_fase(pecas, fase)
+            novo = estado.com_vigencia(anterior, pecas, lista_de_vinculos, ate, ate_evento)
+            EstadoFase.objects.create(execucao=execucao, fase=fase, situacao=EstadoFase.Situacao.SEM_IA, estado=novo)
+            NarrativaFase.objects.create(execucao=execucao, fase=fase, origem=NarrativaFase.Origem.LINHA_DO_TEMPO,
+                                         texto=linha_do_tempo.texto(pecas, fase, execucao.teto_sigilo))
+            anterior = novo
+        concluir_consolidacao(execucao)
 
 
 # --- execução pelo usuário e confirmação (S9) -----------------------------------------------------

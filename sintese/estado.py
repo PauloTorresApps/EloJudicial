@@ -40,6 +40,15 @@ def documentos_da_fase(pecas, fases, fase):
     return [d for d in pecas.documentos if fase_do_evento(fases, d.evento) == fase]
 
 
+def ate_o_fim_da_fase(pecas, fase):
+    """(ate, ate_evento) para com_vigencia: a posição do último documento até o fim da fase (o último dela, ou o
+    último antes dela, se ela não tem documento) e o último evento dela (None: a fase vai até o fim)."""
+    ate_evento = fase.evento_final
+    ate = max((d.chave_ordem for d in pecas.documentos if ate_evento is None or (d.evento or 0) <= ate_evento),
+              default=0)
+    return ate, ate_evento
+
+
 def com_vigencia(dados, pecas, vinculos, ate, ate_evento):
     """O estado com a vigência das decisões e a situação do processo ao fim da fase (`ate`: a posição do último
     documento até ela; `ate_evento`: o último evento dela), pelos efeitos já registrados em `dados`."""

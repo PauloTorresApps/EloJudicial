@@ -368,6 +368,8 @@ class Quadro:
     def markdown(self):
         p = self.t['perguntas']
         saida = [f'## {self.t["titulo"]}', '', self.t['nota'], '']
+        if (desde := self.execucao.sem_ia_desde_fase) is not None:  # modo degradado (S10.4)
+            saida += [self.t['sem_ia'] if desde == 1 else self.t['sem_ia_desde'].format(fase=desde), '']
         if aviso := self.incompleta():
             saida += [aviso, '']
         saida += [f'### {p["pe"]}', '', *self.limitar(self.em_que_pe()), '']
