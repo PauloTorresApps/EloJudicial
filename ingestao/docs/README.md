@@ -38,6 +38,7 @@ O fluxo completo da ingestão (download, extração e armazenamento), em diagram
 | [0022](0022-metricas-das-leituras-do-ocr.md) | Métricas de cada leitura do OCR | Aceita | 2026-11-27 |
 | [0023](0023-sequencia-dos-arquivos-no-processo.md) | Sequência dos arquivos no processo | Aceita (numeração parcialmente substituída por [judicial/0007](../../judicial/docs/0007-numero-oficial-do-evento-e-ordem-no-evento.md)) | 2026-12-03 |
 | [0024](0024-pagina-desenhada-vai-para-o-ocr.md) | Página desenhada vai para o OCR | Aceita | 2026-12-08 |
+| [0025](0025-documento-ja-baixado-nao-vai-ao-tribunal.md) | Documento já baixado com o mesmo conteúdo não vai de novo ao tribunal | Aceita | 2026-12-11 |
 
 ## Próximos passos
 

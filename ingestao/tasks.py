@@ -12,6 +12,7 @@ As páginas sem texto aproveitável seguem, uma tarefa por arquivo, para a fila 
 import functools
 import hashlib
 import logging
+from dataclasses import dataclass
 
 from celery import shared_task
 from django.conf import settings
@@ -19,6 +20,7 @@ from django.core.files.base import ContentFile
 from django.db import transaction
 
 from judicial import limitador, mni
+from judicial.models import DocumentoProcesso
 from judicial.arquivos import nome_de_arquivo
 
 from . import acesso
@@ -61,6 +63,9 @@ def ingerir_lote(self, lote_id, arquivos_ids):
     if not arquivos:
         return
     lote = arquivos[0].lote
+    arquivos = _copiar_ja_baixados(lote, arquivos)  # docs/0025: o que o usuário já tem não vai ao tribunal
+    if not arquivos:
+        return
 
     senha_hash = acesso.obter(lote)
     if senha_hash is None:
@@ -123,6 +128,55 @@ def _baixar(lote, senha_hash, arquivos):
             break
         _guardar_grupo(grupo, ids, resultado)
     return [], None
+
+
+@dataclass(frozen=True)
+class _Copia:
+    """O conteúdo de um arquivo já guardado, no formato do documento recebido do tribunal (para _guardar)."""
+    dados: bytes
+    mimetype_base: str
+    encoding: str
+
+
+def _copiar_ja_baixados(lote, arquivos):
+    """Guarda, sem pedir ao tribunal, os documentos que o usuário já baixou com o mesmo conteúdo (docs/0025): o
+    SHA-256 informado pelo tribunal nos metadados do processo é igual ao do arquivo guardado num lote anterior, e o
+    original é relido e conferido. O texto é extraído de novo (o OCR é reaproveitado pelo SHA-256, docs/0018).
+    Devolve os arquivos que ainda precisam ser baixados."""
+    esperados = {
+        id_documento: valor.lower()
+        for id_documento, valor in DocumentoProcesso.objects.filter(
+            processo__usuario_id=lote.usuario_id, processo__ambiente_id=lote.ambiente_id,
+            processo__numero=lote.numero_processo, id_documento__in=[a.id_documento for a in arquivos],
+            algoritmo_hash__iexact='SHA-256').exclude(hash='').values_list('id_documento', 'hash')
+    }
+    restantes = []
+    for arquivo in arquivos:
+        esperado = esperados.get(arquivo.id_documento)
+        anterior = esperado and (ArquivoIngerido.objects.filter(
+            lote__usuario_id=lote.usuario_id, id_documento=arquivo.id_documento, sha256=esperado,
+            situacao__in=ArquivoIngerido.CONCLUIDOS).exclude(pk=arquivo.pk).exclude(arquivo='').order_by('-pk').first())
+        dados = _ler_original(anterior) if anterior else None
+        if dados is None or hashlib.sha256(dados).hexdigest() != esperado:
+            restantes.append(arquivo)
+            continue
+        try:
+            _guardar(arquivo, _Copia(dados, anterior.mimetype, anterior.codificacao))
+        except Exception as exc:
+            logger.exception('Lote %s: falha ao copiar o arquivo %s', arquivo.lote_id, arquivo.pk)
+            _marcar([arquivo], Situacao.ERRO, f'Falha ao guardar o documento: {exc}'[:500])
+            continue
+        logger.info('Lote %s: arquivo %s copiado do arquivo %s, sem consultar o tribunal', arquivo.lote_id, arquivo.pk,
+                    anterior.pk)
+    return restantes
+
+
+def _ler_original(arquivo):
+    try:
+        with arquivo.arquivo.open('rb') as f:
+            return f.read()
+    except OSError:
+        return None
 
 
 def _guardar_grupo(grupo, ids, resultado):

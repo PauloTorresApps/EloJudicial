@@ -24,6 +24,7 @@ from ingestao.extracao import (
 from ingestao.tasks import SEM_CONTEUDO, ingerir_lote, ler_pagina, reconhecer_arquivo, situacao_do_arquivo
 from ingestao.models import ArquivoIngerido, LoteIngestao, PaginaExtraida
 from judicial import mni
+from judicial.models import DocumentoProcesso
 import ocr
 from ocr import Leitura
 from judicial.tests.test_processos import NUMERO, RESPOSTA_PROCESSO, Base
@@ -241,6 +242,46 @@ class IngestaoTests(ArmazenamentoTemporario, Base):
             ingerir_lote.delay(arquivo.lote_id, [arquivo.pk])  # mensagem entregue duas vezes
             ingerir_arquivo.delay(arquivo.pk)  # mensagem antiga (um arquivo por tarefa)
         de_novo.assert_not_called()
+
+    def tribunal_informa_hash(self, id_documento, valor):
+        DocumentoProcesso.objects.filter(processo__usuario=self.user, id_documento=id_documento).update(
+            hash=valor.upper(), algoritmo_hash='SHA-256')
+
+    def test_documento_ja_baixado_com_o_mesmo_hash_nao_vai_ao_tribunal(self):
+        # docs/0025: a reingestão (ex.: atualização da síntese) copia o original já guardado.
+        self.exibir_processo()
+        self.ingerir(['d1'])
+        primeiro = ArquivoIngerido.objects.get()
+        self.exibir_processo()
+        self.tribunal_informa_hash('d1', hashlib.sha256(pdf(TEXTO)).hexdigest())
+        _, consultar = self.ingerir(['d1', 'd3'])
+        self.assertEqual(consultar.call_count, 1)
+        self.assertEqual(consultar.call_args.args[4], ['d3'])  # só o que não tinha
+        copia = ArquivoIngerido.objects.exclude(pk=primeiro.pk).get(id_documento='d1')
+        self.assertNotEqual(copia.lote_id, primeiro.lote_id)
+        self.assertEqual((copia.situacao, copia.sha256, copia.texto), (Situacao.PRONTO, primeiro.sha256, TEXTO))
+        self.assertNotEqual(copia.arquivo.name, primeiro.arquivo.name)  # cópia própria: apagar um lote não afeta o outro
+        with copia.arquivo.open('rb') as f:
+            self.assertEqual(f.read(), pdf(TEXTO))
+
+    def test_tudo_ja_baixado_nao_consulta_o_tribunal(self):
+        self.exibir_processo()
+        self.ingerir(['d1'])
+        self.exibir_processo()
+        self.tribunal_informa_hash('d1', hashlib.sha256(pdf(TEXTO)).hexdigest())
+        _, consultar = self.ingerir(['d1'])
+        consultar.assert_not_called()
+        self.assertEqual(ArquivoIngerido.objects.filter(situacao=Situacao.PRONTO).count(), 2)
+
+    def test_hash_diferente_ou_ausente_baixa_de_novo(self):
+        self.exibir_processo()
+        self.ingerir(['d1'])
+        for valor in ('0' * 64, ''):
+            with self.subTest(hash=valor):
+                self.exibir_processo()
+                self.tribunal_informa_hash('d1', valor)
+                _, consultar = self.ingerir(['d1'])
+                self.assertEqual(consultar.call_args.args[4], ['d1'])
 
     def test_documento_que_nao_veio_na_resposta_so_falha_ele(self):
         self.exibir_processo()
