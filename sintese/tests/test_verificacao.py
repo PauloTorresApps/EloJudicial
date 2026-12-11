@@ -6,6 +6,7 @@ from django.test import SimpleTestCase
 
 from ingestao.models import PaginaExtraida
 from judicial.models import ProcessoVinculado
+from sintese import execucao as fluxo
 from sintese import olhadinha, verificacao
 from sintese.models import Execucao, NarrativaFase
 from sintese.tests.test_consolidacao import (AUDIENCIA_INSTRUCAO, TEXTO_DECISAO, BaseConsolidacao, delta, efeito,
@@ -149,9 +150,14 @@ class RegrasDaOlhadinha(BaseConsolidacao):
         return {**item('ordem', 'pendente', documentos, 'determinacao', polos), 'descricao': 'Apresentar defesa',
                 **campos}
 
+    def descartar(self, e):
+        """Para gerar de novo do zero: a descartada não serve de base para a recomposição (sintese/docs/0033)."""
+        fluxo.decidir(e.pk, self.ana, 'descartar')
+
     def test_polo_nao_identificado(self):
         e, _ = self.uma_fase(delta([self.ordem(polos=('nao_identificado',))]), narrativa())
         self.assertIn('a Olhadinha não o mostra', e.alertas.get(regra='polo_nao_identificado').mensagem)
+        self.descartar(e)
         e, _ = self.uma_fase(delta([self.ordem()]), narrativa())
         self.assertNotIn('polo_nao_identificado', self.regras(e))
 
@@ -177,6 +183,7 @@ class RegrasDaOlhadinha(BaseConsolidacao):
     def test_ordem_a_parte_sem_ato_do_juizo(self):
         e, _ = self.uma_fase(delta([self.ordem(documentos=(INICIAL,))]), narrativa(f'A inicial [doc:{INICIAL}].'))
         self.assertIn('não cita nenhum ato do juízo', e.alertas.get(regra='polo_incompativel').mensagem)
+        self.descartar(e)
         e, _ = self.uma_fase(delta([self.ordem()]), narrativa())
         self.assertNotIn('polo_incompativel', self.regras(e))
 

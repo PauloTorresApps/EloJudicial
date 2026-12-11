@@ -5,7 +5,7 @@ citações, pronta para a revisão do dono: do clique em "Gerar síntese" até a
 editar, rejeitar ou descartar. As decisões por trás de cada etapa estão nos ADRs deste diretório (ver
 o [índice](README.md)); o plano, com as regras R1–R15, está em [planos/sintese.md](../../planos/sintese.md).
 
-Situação em 2026-12-11 (conferida contra o código; junção das faixas e modo degradado incluídos). Os diagramas usam [Mermaid](https://mermaid.js.org/),
+Situação em 2026-12-11 (conferida contra o código; junção das faixas, atualização e modo degradado incluídos). Os diagramas usam [Mermaid](https://mermaid.js.org/),
 que o GitHub e o VS Code exibem direto no Markdown.
 
 > **Duas paradas para o usuário, não uma.** O fluxo não corre direto da solicitação até a revisão
@@ -288,6 +288,15 @@ flowchart LR
   só o destaque (o que a parte precisa saber), nunca os fatos, a ordem ou as citações.
 - Fase sem peça analisada não chama a LLM: repete o estado e lista as peças.
 
+### 3.5.1 Atualização: recompor a partir da fase afetada — `recomposicao.py` ([0033](0033-atualizacao-recompondo-da-fase-afetada.md))
+
+Na síntese pronta, "Buscar documentos novos" abre a tela do processo com os documentos que a síntese já considera e
+os dos eventos novos marcados (os já baixados não vão de novo ao tribunal). Ingeridos, o dono gera de novo. A nova
+execução compara o que entra em cada etapa com a última síntese pronta da mesma perspectiva (a base): a ligação pela
+IA de uma peça igual (texto, análise, candidatos e perfil) é copiada, e as fases do começo até a primeira que mudou
+(eventos, documentos, análises e vínculos iguais, mesmos perfis de redação) são copiadas sem chamar o modelo. O
+resto segue o fluxo normal. Alerta `fases_reaproveitadas`.
+
 ### 3.6.1 Modo degradado: a linha do tempo sem IA — `linha_do_tempo.py`, `execucao.concluir_sem_ia` ([0031](0031-modo-degradado-linha-do-tempo.md))
 
 Entra de dois jeitos: **por escolha** do dono na execução PREPARADA ("Só a linha do tempo, sem IA", sem custo;
@@ -344,6 +353,7 @@ A confirmação automática nunca é ligada (R10).
 | **Ancoragem por citação literal** (grounding) | validadores do MAP e do resíduo | Trecho tem de existir no texto (pelas letras e números), na página indicada; referência tem de existir e ser anterior ou anexo do mesmo evento |
 | **Delta de estado aplicado pelo código** | `consolidacao` + `estado` | A LLM propõe, o código confere e aplica: o estado nunca é reescrito livremente |
 | **Fallback sem LLM** | `narrativa_automatica` | Narrativa inválida não derruba a síntese: vira lista das peças com alerta |
+| **Recomposição na atualização** | `recomposicao.py` ([0033](0033-atualizacao-recompondo-da-fase-afetada.md)) | Documentos novos não pagam de novo a ligação e a redação do que não mudou: compara a assinatura de cada fase com a última síntese pronta |
 | **Modo degradado** | `linha_do_tempo.py`, `montar_linha_do_tempo` ([0031](0031-modo-degradado-linha-do-tempo.md)) | Sem IA (por escolha, sem custo, ou quando a redação falha), a síntese vira a linha do tempo dos eventos, em vez de falhar |
 | **Vinculação em camadas** | `vinculos.py` → `residuo.py` | Regras primeiro; a LLM só decide entre poucos candidatos, e pode dizer "indeterminado" |
 | **Fases pela TPU do CNJ** | `fases.py`, `dados/tpu/` | Divisão do processo por tabela oficial, não por interpretação do modelo |

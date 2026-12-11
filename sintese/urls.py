@@ -12,6 +12,7 @@ urlpatterns = [
     path('execucoes/<int:pk>/andamento/', views.andamento, name='andamento'),
     path('execucoes/<int:pk>/aprovar/', views.aprovar, name='aprovar'),
     path('execucoes/<int:pk>/linha-do-tempo/', views.linha_do_tempo, name='linha_do_tempo'),
+    path('execucoes/<int:pk>/atualizar/', views.atualizar, name='atualizar'),
     path('execucoes/<int:pk>/decidir/', views.decidir, name='decidir'),
     path('execucoes/<int:pk>/documento.<str:formato>', views.baixar, name='baixar'),
 ]

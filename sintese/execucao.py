@@ -12,11 +12,11 @@ from django.db import transaction
 from django.db.models import F, Max
 from django.utils import timezone
 
-from . import (estado, fases, fonte, indice, intimacoes, juncao, linha_do_tempo, montagem, ordem, unidades, verificacao,
-               vigencia, vinculos)
+from . import (estado, fases, fonte, indice, intimacoes, juncao, linha_do_tempo, montagem, ordem, recomposicao, unidades,
+               verificacao, vigencia, vinculos)
 from . import perspectiva as ponto_de_vista
 from .models import (Alerta, DecisaoGate, DocumentoAnalisado, EstadoFase, Execucao, MapeamentoUnidade, NarrativaFase,
-                     ResiduoVinculo, Sintese, TransicaoExecucao, UnidadeAnalise, VersaoSintese)
+                     ResiduoVinculo, Sintese, TransicaoExecucao, UnidadeAnalise, VersaoSintese, Vinculo)
 from .tabelas import natureza_bloqueante
 
 Estado = Execucao.Estado
@@ -210,10 +210,33 @@ def iniciar_vinculacao(execucao):
         execucao = _travar(execucao.pk)
         _transicionar(execucao, Estado.MAPEADA, Estado.VINCULANDO)
         pendentes = vinculos.vincular(execucao)
+        pendentes = _reaproveitar_residuos(execucao, pendentes)
         Execucao.objects.filter(pk=execucao.pk).update(pecas_por_vincular=len(pendentes))
         if not pendentes:
             concluir_vinculacao(execucao)
     return pendentes
+
+
+def _reaproveitar_residuos(execucao, pendentes):
+    """Grava o desfecho da camada 4 das peças iguais às da última síntese pronta (atualização, S10.1,
+    sintese/docs/0033) e devolve só as pendentes que ainda vão ao modelo."""
+    anterior = recomposicao.base(execucao)
+    if anterior is None:
+        return pendentes
+    reaproveitados = recomposicao.residuos_reaproveitaveis(execucao, anterior, pendentes)
+    if not reaproveitados:
+        return pendentes
+    documentos = {d.id_documento: d for d in execucao.documentos.all()}
+    for pk, r in reaproveitados.items():
+        documento = next(d for d in documentos.values() if d.pk == pk)
+        ResiduoVinculo.objects.create(execucao=execucao, documento=documento, situacao=r.situacao,
+                                      candidatos=list(r.candidatos), motivo=r.motivo)
+        for v in anterior.vinculos.filter(origem=r.documento, camada=Vinculo.Camada.RESIDUO).select_related('destino'):
+            if destino := documentos.get(v.destino.id_documento):
+                Vinculo.objects.create(execucao=execucao, origem=documento, destino=destino, relacao=v.relacao,
+                                       camada=v.camada, confianca=v.confianca, evidencia=v.evidencia, trecho=v.trecho,
+                                       geracao=v.geracao)
+    return {pk: c for pk, c in pendentes.items() if pk not in reaproveitados}
 
 
 def registrar_residuo(documento, situacao, candidatos, vinculo=None, motivo=''):
@@ -265,11 +288,30 @@ def iniciar_consolidacao(execucao):
     with transaction.atomic():
         execucao = _travar(execucao.pk)
         _transicionar(execucao, Estado.VINCULADA, Estado.CONSOLIDANDO)
-        primeira = execucao.fases.order_by('ordem').first()
+        reaproveitadas = _reaproveitar_fases(execucao)
+        primeira = execucao.fases.filter(ordem__gt=reaproveitadas).order_by('ordem').first()
         if primeira is None:
             concluir_consolidacao(execucao)
             return None
         return primeira.ordem
+
+
+def _reaproveitar_fases(execucao):
+    """Copia o estado e a narrativa das fases iguais às da última síntese pronta, do começo até a primeira que mudou
+    (atualização, S10.1, sintese/docs/0033). Devolve a ordem da última fase copiada (0: nenhuma)."""
+    anterior = recomposicao.base(execucao)
+    pares = recomposicao.fases_reaproveitaveis(execucao, anterior) if anterior else []
+    if not pares:
+        return 0
+    recomposicao.copiar_fases(execucao, pares)
+    ultima = pares[-1][0].ordem
+    total = execucao.fases.count()
+    faixa = 'a fase 1' if ultima == 1 else f'as fases 1 a {ultima}'
+    resto = 'todas as fases' if ultima == total else f'{faixa} de {total}'
+    Alerta.objects.create(execucao=execucao, regra='fases_reaproveitadas', nivel=Alerta.Nivel.INFO,
+                          mensagem=f'Atualização: {resto} reaproveitada(s) da execução #{anterior.pk}, sem nova '
+                                   'chamada ao modelo de IA (nada mudou nelas).')
+    return ultima
 
 
 def estado_anterior(fase):

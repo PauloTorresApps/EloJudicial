@@ -19,6 +19,13 @@
         <div class="flex flex-wrap gap-3">
             {% url 'sistemas:processo' processo.sistema_id processo.ambiente_id processo.numero as url_processo %}
             {% component "unfold/components/button.html" with href=url_processo variant="default" icon="gavel" %}Abrir processo{% endcomponent %}
+            {% if atualizavel %}
+                {# Atualização (S10.1, sintese/docs/0033): ingerir os documentos novos e gerar de novo, reaproveitando as fases que não mudaram. #}
+                <form method="post" action="{% url 'sintese:atualizar' execucao.pk %}">
+                    {% csrf_token %}
+                    {% component "unfold/components/button.html" with submit=1 variant="default" icon="update" %}Buscar documentos novos{% endcomponent %}
+                </form>
+            {% endif %}
             {% if execucao.estado in "preparando preparada mapeando mapeada vinculando vinculada consolidando consolidada falhou" %}
                 <form method="post" action="{% url 'sintese:decidir' execucao.pk %}" onsubmit="return confirm('Descartar esta execução?')">
                     {% csrf_token %}<input type="hidden" name="decisao" value="descartar">

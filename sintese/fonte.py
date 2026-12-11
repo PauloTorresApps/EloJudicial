@@ -19,7 +19,7 @@ from datetime import datetime
 from django.db.models import Avg, Count, Q
 
 from ingestao.models import ArquivoIngerido, LoteIngestao, PaginaExtraida
-from judicial import sincronizacao
+from judicial import selecao_documentos, sincronizacao
 from judicial.mni.comum import POLOS, conferir_numeracao, formatar_numero_processo
 from judicial.models import (AvisoPendente, ConsultaAvisos, Endereco, Parte, Pessoa, PessoaDocumento, Processo,
                              Representacao)
@@ -157,6 +157,14 @@ def processo_do_usuario(usuario, processo_id):
         return Processo.objects.select_related('ambiente').get(pk=processo_id, usuario=usuario)
     except Processo.DoesNotExist:
         raise NaoEncontrado from None
+
+
+def sugerir_atualizacao(usuario, processo_id, ids, desde_evento):
+    """Sugere, para a próxima abertura da tela do processo, a seleção da atualização da síntese (S10.1,
+    sintese/docs/0033; judicial/docs/0019): os documentos `ids`, que continuam, e os dos eventos depois do
+    `desde_evento`."""
+    processo = processo_do_usuario(usuario, processo_id)
+    selecao_documentos.sugerir_selecao(usuario, processo.ambiente, processo.numero, ids, desde_evento)
 
 
 @dataclass(frozen=True)

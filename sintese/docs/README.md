@@ -46,6 +46,7 @@ O fluxo completo da síntese (da solicitação à revisão do dono), em diagrama
 | [0030](0030-gabarito-com-casos-reais-e-de-exemplo.md) | Gabarito da Olhadinha: três casos reais e o resto por casos de exemplo | Aceita | 2026-12-10 |
 | [0031](0031-modo-degradado-linha-do-tempo.md) | Modo degradado: a linha do tempo sem IA, por escolha e como reserva | Aceita | 2026-12-11 |
 | [0032](0032-replay-com-o-retrato-gravado.md) | Replay de uma execução com o retrato gravado dos perfis | Aceita | 2026-12-11 |
+| [0033](0033-atualizacao-recompondo-da-fase-afetada.md) | Atualização da síntese: documentos novos pela tela do processo e recomposição a partir da fase afetada | Aceita | 2026-12-11 |
 
 ## Decisões em aberto
 

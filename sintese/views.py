@@ -6,6 +6,7 @@ Tudo filtrado pelo dono (regra R12): execução de outro usuário dá 404. Com o
 from functools import wraps
 
 from django.contrib import messages
+from django.db.models import Max
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -118,6 +119,8 @@ def _contexto_da_execucao(request, e):
         contexto['nao_ingeridas'] = [a for a in alertas if a.regra == 'decisao_nao_ingerida']
         contexto['ingestao_mudou'] = fluxo.ingestao_mudou(e)
     contexto.update(_andamento(e))
+    # Atualização (S10.1, sintese/docs/0033): buscar os documentos novos a partir de uma síntese pronta.
+    contexto['atualizavel'] = e.estado in ATUALIZAVEIS and e.movimentos.exists()
     versao = fluxo.versao_atual(e)
     if versao:
         contexto['versao'] = versao
@@ -163,6 +166,28 @@ def aprovar(request, pk):
     except fluxo.TransicaoInvalida:
         messages.warning(request, 'A estimativa já foi aprovada ou a execução mudou de estado.')
     return redirect('sintese:execucao', e.pk)
+
+
+ATUALIZAVEIS = (Estado.CONSOLIDADA, Estado.CONFIRMADA)
+
+
+@exige_habilitado
+@require_POST
+def atualizar(request, pk):
+    """Atualização da síntese (S10.1, sintese/docs/0033): abre a tela do processo com os documentos que a síntese já
+    considera e os dos eventos novos marcados para a ingestão; depois, "Gerar síntese" reaproveita o que não mudou."""
+    e = _execucao_do_usuario(request, pk)
+    ultimo = e.movimentos.aggregate(n=Max('numero'))['n']
+    processo = _resumo(request, e.sintese)
+    if e.estado not in ATUALIZAVEIS or ultimo is None or processo is None:
+        messages.warning(request, 'Só uma síntese pronta pode ser atualizada.')
+        return redirect('sintese:execucao', e.pk)
+    ids = list(e.documentos.exclude(arquivo=None).values_list('id_documento', flat=True))
+    fonte.sugerir_atualizacao(request.user, e.sintese.processo_id, ids, ultimo)
+    messages.info(request, 'Confira os documentos marcados, ingira e, ao fim da ingestão, gere a síntese de novo: as '
+                           'fases que não mudaram são reaproveitadas, sem custo.')
+    url = reverse('sistemas:processo', args=[processo.sistema_id, processo.ambiente_id, processo.numero])
+    return redirect(f'{url}?{urlencode({"marcar": "sugestao"})}')
 
 
 @exige_habilitado
