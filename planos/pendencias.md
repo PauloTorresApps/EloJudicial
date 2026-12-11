@@ -28,7 +28,8 @@ reúne o que pode ser feito sem você.
   peça, por tamanho. Conferido no 5000976-87.2013.8.27.2733 (execução 37, US$ 0,24): 8 fases em vez de 4, nenhuma
   decisão omitida (a execução 14 omitia a do evento 1.4) e narrativas que somam o dobro do texto.
 - Os 22 avisos `vinculo_indeterminado` eram, na maioria, peças que tratam do contexto do processo: viraram a
-  resposta "contexto", sem alerta (ADR 0038). Falta conferir numa geração nova (gasta: pedir autorização).
+  resposta "contexto", sem alerta (ADR 0038). Conferido na execução 38 (US$ 0,23): 15 peças em "contexto" (entre
+  elas 1.3 e 148.1), avisos de 22 para 5 e escore de 0 para 45. Sobram 37.1, 38.1, 81.1, 81.2 e 111.1 para olhar.
 - Fica para o C2: a redação de cada trecho às vezes volta no tempo (`ordem_narrativa`, 6 avisos).
 
 ### A5. Decisões antigas de infraestrutura (ADR `judicial/docs/0004`)
