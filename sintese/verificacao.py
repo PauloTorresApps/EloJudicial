@@ -214,7 +214,10 @@ class Verificador:
             criado = item['historico'][0]['documentos'] if item.get('historico') else item['documentos']
             autores = {self.autor(d) for d in criado} - {None}
             motivo = ''
-            if item['categoria'] == 'pedido' and partes and autores and autores <= set(regra['autores_do_juizo']):
+            registram = any(d in self.por_id and self.pecas.tipo(self.por_id[d]) in regra['registram_pedidos']
+                            for d in criado)
+            if item['categoria'] == 'pedido' and partes and autores and autores <= set(regra['autores_do_juizo']) \
+                    and not registram:
                 motivo = 'é atribuído a uma parte, mas a peça que o registra é do juízo ou da serventia'
             elif item['categoria'] in regra['ordens'] and partes and criado \
                     and not any(map(self.do_juizo, item['documentos'])):

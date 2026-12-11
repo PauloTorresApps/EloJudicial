@@ -161,6 +161,13 @@ class RegrasDaOlhadinha(BaseConsolidacao):
                           residuo('sem_vinculo'), delta([item(polos=('PA',))]), narrativa())
         self.assertIn('a peça que o registra é do juízo', e.alertas.get(regra='polo_incompativel').mensagem)
 
+    def test_pedido_de_parte_em_termo_de_audiencia(self):
+        """O termo de audiência é do juízo, mas registra o pedido oral da parte (5000976-87.2013.8.27.2733, E9)."""
+        self.com_paginas(DECISAO, TEXTO_DECISAO)
+        e, _ = self.gerar(peca('termo_ou_ata', trecho=TEXTO_DECISAO, autor='juizo'),
+                          residuo('sem_vinculo'), delta([item(polos=('PA',))]), narrativa())
+        self.assertNotIn('polo_incompativel', self.regras(e))
+
     def test_pedido_de_parte_em_peca_da_parte(self):
         self.com_paginas(DECISAO, TEXTO_DECISAO)
         e, _ = self.gerar(peca('decisao', resultado='deferido', trecho=TEXTO_DECISAO, autor='advocacia'),

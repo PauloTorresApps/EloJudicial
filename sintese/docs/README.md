@@ -41,6 +41,7 @@ O fluxo completo da síntese (da solicitação à revisão do dono), em diagrama
 | [0025](0025-linguagem-simples-e-glossario-da-olhadinha.md) | Linguagem simples e glossário da Olhadinha | Aceita | 2026-12-10 |
 | [0026](0026-verificacao-da-olhadinha-e-escore-v4.md) | Verificação dos polos e da Olhadinha, escore versão 4 | Aceita | 2026-12-10 |
 | [0027](0027-gabarito-da-olhadinha-fora-do-git.md) | Gabarito da Olhadinha: conferência por comando, casos reais fora do git | Aceita | 2026-12-10 |
+| [0028](0028-ajustes-da-primeira-medicao-da-olhadinha.md) | Ajustes da primeira medição da Olhadinha com processos reais | Aceita | 2026-12-10 |
 
 ## Decisões em aberto
 

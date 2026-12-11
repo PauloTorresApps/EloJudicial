@@ -23,6 +23,9 @@ indeferido = ["deferido", "procedente", "provido", "homologado"]
 pendentes = { determinacao = ["pendente"], obrigacao = ["em_aberto", "em_cumprimento"] }
 # Autores (esquemas.Autor) de quem não pede nada no processo: pedido de parte citando só peças deles é incompatível.
 autores_do_juizo = ["juizo", "tribunal", "serventia"]
+# Peças do juízo que registram pedidos das partes (pedido oral em audiência): não contam para a regra acima.
+# Achado na E9 (sintese/docs/0028): pedido da defesa registrado no termo de audiência.
+registram_pedidos = ["termo_ou_ata"]
 # Categorias que são ordem do juízo: dirigidas a uma parte, precisam citar um ato do juízo.
 ordens = ["determinacao", "medida", "obrigacao"]
 

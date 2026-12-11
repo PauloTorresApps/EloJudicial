@@ -395,3 +395,12 @@ class PolosDoProcesso(ComPolos):
                 self.assertEqual(len(self.grupos(neutra, 6)), len(lista))
                 # O que é dirigido ao polo passivo continua dele, seja qual for o nome do polo.
                 self.assertIn('Apresentar defesa', '\n'.join(secao(self.visao_de(e, 'PA', lista[1][1]), 5)))
+
+
+class OrdemDosPontos(ComPolos):
+    def test_situacao_do_processo_vem_primeiro(self):
+        """No 5000976-87.2013.8.27.2733 (E9), "Processo arquivado" era o 9º ponto e o limite de 5 o cortava."""
+        self.evento(3, complementos=[], codigo_tpu=SUSPENSAO_POR_DECISAO)
+        e = self.gerar_com_polos()
+        sexta = [l for l in secao(self.visao(e, 'PA'), 6) if LINHA.match(l)]
+        self.assertTrue(sexta[0].startswith('- **Processo parado (suspenso)**'), sexta[0])

@@ -394,12 +394,25 @@ dia, então nenhuma análise veio do cache (0006).
   | 4. Resultado só no fim de documento longo | a escolher na leitura |
   | 5. Prazo comum e MP fiscal da lei | nenhum com polo `FL` |
   | 6. Dois réus | 0013563-11.2026.8.27.2722, 0016392-33.2024.8.27.2722, 0017576-87.2025.8.27.2722 e outros |
-  | 7. Sem pendências, com decisão não ingerida | 5000976-87.2013.8.27.2733 (15 decisões não ingeridas) |
+  | 7. Sem pendências, com decisão não ingerida | nenhum: as 15 decisões do 5000976-87.2013.8.27.2733 foram ingeridas depois da execução 206 |
   | 8. Intimação pendente com e sem documento | a escolher entre os avisos pendentes |
   | 9. Três visões | qualquer um dos acima |
 
-- **Falta, com o usuário:** escolher os processos (e baixar os dos casos sem candidato), autorizar as sínteses (gasto
-  com o modelo) e anotar o esperado de cada caso.
+- **Primeira medição (2026-12-10)**, sínteses autorizadas, US$ 0,24 no total (a estimativa dava até US$ 0,69):
+
+  | Caso | Processo (execução) | Resultado |
+  |---|---|---|
+  | 3. Suspenso | 0016392-33.2024.8.27.2722 (210) | confere (13 conferências) |
+  | 6. Dois réus | 0013563-11.2026.8.27.2722 (211) | falha: a audiência de instrução designada não aparece como pendente |
+  | 9. Três visões | 5000976-87.2013.8.27.2733 (212) | confere depois do ajuste 1 da 0028 |
+
+  Ajustes na 0028: a situação do processo passou a ser o primeiro ponto de atenção (no arquivado, o limite de 5
+  linhas a cortava) e o termo de audiência deixou de dar `polo_incompativel` para pedido oral.
+- **Em aberto (caso 6):** o modelo registra "incluir em pauta" como cumprido, e a audiência marcada, que é o que
+  importa, não vira item pendente. Proposta: derivar das movimentações (designada sem realizada, cancelada ou
+  redesignada depois) uma linha "audiência marcada" na pergunta 3, por código, citando o evento.
+- **Falta, com o usuário:** a proposta acima; processos para os casos 1, 2, 3 (cassada e reconsiderada), 4, 5, 7 e 8;
+  revisar as anotações iniciais em `sintese/avaliacao/real/`.
 
 ---
 
