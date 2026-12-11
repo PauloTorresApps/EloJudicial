@@ -12,43 +12,47 @@ reúne o que pode ser feito sem você.
 
 - **Síntese** ([sintese.md](sintese.md)): etapas S0 a S11 prontas. Falta o C4 (item B1). As decisões estão em
   [sintese/docs](../sintese/docs/README.md), até a ADR 0035.
-- **Olhadinha** ([olhadinha.md](olhadinha.md)): implementada (E1 a E9). Sobram ajustes (itens A2 a A4).
+- **Olhadinha** ([olhadinha.md](olhadinha.md)): implementada (E1 a E9). Em 2026-12-11 entraram o grupo do MP que
+  não é parte, a data e o local da audiência marcada e o "conforme a movimentação do evento N" (ADR 0036).
+  "Abrir prazo" fica no pedido de dilação, e outros tribunais seguem adiados (`judicial/0020`).
 - **Avaliação com casos fictícios**: os 8 casos conferem (ADRs 0034 e 0035). Para rodar de novo:
   `docker compose exec -T web python manage.py avaliar_sintese` (sem custo) ou com `--gerar` (gasta).
-- **Testes**: 977, todos verdes (`docker compose exec -T web python manage.py test`).
+- **Testes**: 981, todos verdes (`docker compose exec -T web python manage.py test`).
 
 ---
 
 ## A. Precisa de uma decisão sua
 
-### A1. Marcos que dividem as fases da execução penal
+### A1. Marcos que dividem as fases da execução penal (proposta aguardando aprovação)
 - **O que é:** hoje, um processo de execução penal fica quase inteiro numa fase só, "Cumprimento e execução". No
   5000976-87.2013.8.27.2733, essa fase foi do evento 1 ao 146, e a narrativa deixou decisões de fora porque o
   trecho era grande demais.
-- **Por que importa:** com fases menores, cada redação cobre menos eventos e omite menos.
-- **O que preciso de você:** a lista de acontecimentos que devem abrir uma fase nova. Exemplos: progressão de
-  regime, regressão, unificação de penas, livramento condicional, extinção da pena. Basta dizer quais entram;
-  os códigos da tabela do CNJ eu localizo.
-- **Depois:** eu implemento e, com a sua autorização (gasta pouco), gero de novo esse processo para comparar com
-  as execuções 206 e 212. Se preferir, eu proponho a lista para você aprovar.
+- **Proposta:** dentro da fase de cumprimento, cada decisão abaixo abre um trecho novo, com a sua própria
+  redação. Os códigos são da tabela do CNJ, e o trecho leva o nome do marco, por exemplo "Cumprimento e execução
+  (desde a progressão de regime, evento 89)".
 
-### A2. Intimações ao Ministério Público quando ele não é parte
-- **O que é:** quando o MP é intimado num processo em que atua só como fiscal da lei, a intimação aparece na
-  Olhadinha como "sem polo identificado" (ADR 0022).
-- **O que preciso de você:** sim ou não. Essas intimações devem aparecer num grupo próprio, "Ministério Público"?
-- **Depois:** ajuste pequeno, sem custo.
+  | # | Marco | Código TPU | No 5000976 |
+  |---|---|---|---|
+  | 1 | Progressão de regime concedida | 1002 | evento 89 |
+  | 2 | Regressão de regime | 1014 | eventos 111 e 127 |
+  | 3 | Unificação e soma de penas; unificação de execuções | 12144, 12736 | — |
+  | 4 | Livramento condicional concedido / revogado | 819 / 1004 | — |
+  | 5 | Suspensão condicional da pena (sursis) concedida / revogada | 1017 / 1016 | — |
+  | 6 | Prisão domiciliar concedida | 12148 | — |
+  | 7 | Conversão da pena (ex.: restritiva em privativa) | 821 | — |
+  | 8 | Indulto / comutação concedidos | 11554 / 11415 | — |
+  | 9 | Extinção da pena ou da punibilidade (cumprimento, indulto, prescrição) | 973 e filhos | — |
 
-### A3. Texto da linha de audiência marcada
-- **O que é:** a audiência marcada vem de uma movimentação, sem documento. Por isso a Olhadinha mostra "Não foi
-  possível localizar o documento", o que parece erro.
-- **O que preciso de você:** aprovar a troca por "conforme a movimentação do evento N", ou sugerir outro texto.
-- **Depois:** ajuste pequeno, sem custo.
-
-### A4. Data e hora da audiência marcada
-- **O que é:** a Olhadinha diz que há audiência, mas não diz quando. A data está nos complementos da
-  movimentação, que a síntese hoje não guarda (ADR 0029).
-- **O que preciso de você:** confirmar que quer essa informação.
-- **Depois:** guardar os complementos e mostrar a data, sem custo com IA. Só vale para sínteses geradas depois.
+  Ficam **dentro** do trecho, sem abrir outro: homologação de cálculo, remição e detração, saídas temporárias,
+  trabalho externo, transferências, audiência de justificação e decretação de prisão.
+- **Duas perguntas que acompanham a lista:**
+  1. **Extinção (item 9):** hoje ela abre um novo ciclo de "Julgamento" dentro da execução, porque o código fica
+     sob "Julgamento" na tabela do CNJ. A proposta é que ela abra um trecho do próprio cumprimento.
+  2. **Trecho longo sem marco:** no 5000976, o trecho do evento 1 ao 88 continuaria grande. Proposta: quando um
+     trecho passar de um limite (por exemplo, 40 eventos com peças), ele é dividido por tamanho, com o nome
+     "(continuação)".
+- **Depois da aprovação:** implemento, sem custo, e, com a sua autorização (gasta pouco), gero de novo o 5000976
+  para comparar com as execuções 206 e 212.
 
 ### A5. Decisões antigas de infraestrutura (ADR `judicial/docs/0004`)
 Ficaram em aberto desde o começo, e nenhuma bloqueia o uso atual:
@@ -57,12 +61,7 @@ Ficaram em aberto desde o começo, e nenhuma bloqueia o uso atual:
 - a ingestão de documentos ceder a vez às telas, quando o tribunal está lento;
 - quantas partes mostrar na lista de processos.
 - **O que preciso de você:** dizer se algum desses incomoda no uso. O que não incomoda pode ficar como está.
-
-### A6. Aviso de dilação de prazo e Projudi do TJAM
-- **Dilação de prazo:** esse aviso não é uma intimação, mas a tela ainda mostra "Abrir prazo" para ele. Decidir
-  se o botão deve sumir nesse caso.
-- **Projudi do TJAM:** um cliente próprio para esse sistema ficou adiado até alguém pedir. Só decidir se continua
-  adiado.
+  (Ainda sem resposta.)
 
 ---
 
@@ -139,10 +138,8 @@ Itens que funcionam em homologação, mas ainda não foram vistos em produção.
 
 ## F. O que posso fazer sem você
 
-- A2, A3 e A4, assim que você responder.
 - Acrescentar ao gabarito do caso 5 a proibição do "não foi lida na íntegra" (sem custo; a próxima avaliação vai
   mostrar a falha até os prompts serem ajustados).
-- Propor a lista de marcos do A1 para você aprovar.
 
 ---
 
