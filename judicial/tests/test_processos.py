@@ -10,7 +10,7 @@ from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
-from judicial import mni, wsdl
+from judicial import mni, selecao_documentos, wsdl
 from judicial.models import SistemaJudicial, TipoDocumentoMarcado
 from judicial.preferencias import definir_ambiente_padrao
 
@@ -591,6 +591,44 @@ class SelecaoDeDocumentosTests(Base):
         resp = self.dados_do_processo(mni.ClienteMNI300.interpretar_processo(RESPOSTA_PROCESSO))
         self.assertEqual(_Toggles(resp.content.decode()).marcados,
                          {'d1': False, 'd1a': False, 'd2': False, 'd3': True})
+
+    def sugerido(self, ids, desde_evento, marcar='sugestao'):
+        """Fragmento com a seleção sugerida (atualização da síntese, judicial/docs/0019)."""
+        self.informar_senha()
+        selecao_documentos.sugerir_selecao(self.user, self.amb1, NUMERO, ids, desde_evento)
+        resultado = mni.ClienteMNI300.interpretar_processo(self.RESPOSTA)
+        with mock.patch.object(mni, 'consultar_processo', return_value=resultado), \
+                mock.patch.object(mni, 'descrever_competencia'):
+            return self.client.get(self.url_dados(self.amb1), {'marcar': marcar})
+
+    def test_sugestao_marca_os_que_continuam_e_os_novos(self):
+        # d2 continua (já estava na síntese); d3 é do evento 3, novo; d1 (tipo marcado) não vem marcado.
+        resp = self.sugerido(['d2'], 1)
+        self.assertEqual(_Toggles(resp.content.decode()).marcados,
+                         {'d1': False, 'd1a': False, 'd2': True, 'd3': True})
+        self.assertContains(resp, '1 documento novo (eventos depois do 1) e os 1 que ela já considera')
+        self.assertContains(resp, '?atualizar=1&marcar=sugestao')  # o Atualizar mantém a sugestão
+        pagina = self.client.get(reverse('sistemas:processo', args=[self.eproc.pk, self.amb1.pk, NUMERO]),
+                                 {'marcar': 'sugestao'})
+        self.assertContains(pagina, '?marcar=sugestao')
+
+    def test_sugestao_sem_documentos_novos_avisa(self):
+        resp = self.sugerido(['d2'], 3)
+        self.assertEqual(_Toggles(resp.content.decode()).marcados['d3'], False)
+        self.assertContains(resp, 'Nenhum documento depois do evento 3')
+
+    def test_sem_o_parametro_fica_a_selecao_pelo_tipo(self):
+        resp = self.sugerido(['d2'], 1, marcar='')
+        self.assertEqual(_Toggles(resp.content.decode()).marcados, {'d1': True, 'd1a': False, 'd2': False, 'd3': False})
+
+    def test_sugestao_expirada_fica_a_selecao_pelo_tipo(self):
+        self.informar_senha()
+        resultado = mni.ClienteMNI300.interpretar_processo(self.RESPOSTA)
+        with mock.patch.object(mni, 'consultar_processo', return_value=resultado), \
+                mock.patch.object(mni, 'descrever_competencia'):
+            resp = self.client.get(self.url_dados(self.amb1), {'marcar': 'sugestao'})
+        self.assertEqual(_Toggles(resp.content.decode()).marcados['d1'], True)
+        self.assertNotContains(resp, 'Para atualizar a síntese')
 
     def test_sem_documentos_nao_mostra_o_contador(self):
         resultado = mni.ClienteMNI300.interpretar_processo(RESPOSTA_PROCESSO)

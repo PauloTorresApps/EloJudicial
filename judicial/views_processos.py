@@ -18,7 +18,8 @@ from .arquivos import nome_de_arquivo
 from .models import AvisoPendente, Parte as ParteGravada, Processo as ProcessoGravado, ProcessoAssunto
 from .preferencias import ambiente_padrao, avisos_todos_prazos, definir_avisos_todos_prazos
 from . import chaves_processo
-from .selecao_documentos import documentos_da_tabela, lembrar_documentos, selecao_inicial
+from .selecao_documentos import (documentos_da_tabela, lembrar_documentos, selecao_inicial, selecao_sugerida,
+                                 sugestao)
 from .avisos import (
     agrupar_urgentes, avisos_guardados, chave_do_processo, filtrar_por_prazo, resumir_audiencias, resumir_prazos,
     separar_por_situacao, ultima_consulta,
@@ -65,11 +66,17 @@ def numero_valido(numero):
         raise Http404(str(exc)) from exc
 
 
+def _marcar(request):
+    """?marcar=sugestao: a seleção sugerida por outro módulo (atualização da síntese, judicial/docs/0019)."""
+    return 'sugestao' if request.GET.get('marcar') == 'sugestao' else ''
+
+
 def processo(request, sistema_pk, pk, numero):
     ambiente = ambiente_ativo(sistema_pk, pk)
     numero = numero_valido(numero)
     request.session[SESSAO_AMBIENTE] = ambiente.pk
     return render(request, 'judicial/processos/processo.html', {
+        'marcar': _marcar(request),
         'ambiente': ambiente,
         'sistema': ambiente.sistema,
         'numero': numero,
@@ -102,6 +109,7 @@ def processo_dados(request, sistema_pk, pk, numero):
         'por_pagina_padrao': EVENTOS_POR_PAGINA_PADRAO,
         # O campo mostra a chave lembrada: o próximo "Atualizar" a envia de novo.
         'chave': chave if atualizar else chaves_processo.lembrada(request, ambiente, numero),
+        'marcar': _marcar(request),
     }
     if credencial is None or senha_hash is None:
         contexto['pedir_senha'] = True
@@ -129,7 +137,10 @@ def processo_dados(request, sistema_pk, pk, numero):
             if not resultado.processo.numero:
                 resultado.processo.numero = numero
             documentos = documentos_da_tabela(resultado.processo)
-            contexto.update(selecao_inicial(documentos, sistema.codigos_marcados()))
+            if contexto['marcar'] and (sugerida := sugestao(request.user, ambiente, numero)) is not None:
+                contexto.update(selecao_sugerida(documentos, sugerida))
+            else:
+                contexto.update(selecao_inicial(documentos, sistema.codigos_marcados()))
             lembrar_documentos(request.user, ambiente, numero, documentos)
         if mni.falha_de_autenticacao(resultado):
             senhas.esquecer(request, sistema)

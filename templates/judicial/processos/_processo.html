@@ -3,7 +3,7 @@
 {% capture as botao_atualizar silent %}
     {# A chave do processo vai na consulta ao tribunal (parâmetro "chave" do consultarProcesso) junto com o Atualizar (judicial/docs/0008), #}
     {# no corpo do POST: no endereço ela iria para os registros de acesso (judicial/docs/0011). #}
-    <form class="elo-capa-chave" hx-post="{{ url_dados }}?atualizar=1" hx-target="#processo" hx-swap="innerHTML"
+    <form class="elo-capa-chave" hx-post="{{ url_dados }}?atualizar=1{% if marcar %}&marcar={{ marcar }}{% endif %}" hx-target="#processo" hx-swap="innerHTML"
           hx-disabled-elt="find input, find button" x-data="{ carregando: false }" x-on:htmx:before-request="carregando = true">
         {% csrf_token %}
         <label class="sr-only" for="chave-processo">Chave do processo</label>
@@ -18,7 +18,7 @@
 
 {% if em_sincronizacao %}
     {# A fila ou o worker (verificação da tela, judicial/docs/0005) está com o processo: a tela recarrega sozinha (sem forçar) até ele estar pronto. #}
-    <div hx-get="{{ url_dados }}" hx-trigger="load delay:3s" hx-target="#processo" hx-swap="innerHTML" aria-hidden="true"></div>
+    <div hx-get="{{ url_dados }}{% if marcar %}?marcar={{ marcar }}{% endif %}" hx-trigger="load delay:3s" hx-target="#processo" hx-swap="innerHTML" aria-hidden="true"></div>
 {% endif %}
 
 {% if carregando %}
@@ -177,6 +177,13 @@
                 <span class="material-symbols-outlined" aria-hidden="true">check_box</span>
                 <span><strong x-text="resumoSelecao">{{ arquivos_selecionados }}/{{ total_arquivos }} arquivo{{ total_arquivos|pluralize }} selecionado{{ total_arquivos|pluralize }}</strong> para a ingestão (em todas as páginas)</span>
             </p>
+            {% if sugestao %}
+                {# Atualização da síntese (judicial/docs/0019): os documentos que ela já considera e os dos eventos novos. #}
+                <p class="elo-selecao-texto">
+                    <span class="material-symbols-outlined" aria-hidden="true">update</span>
+                    <span>{% if sugestao.novos %}Para atualizar a síntese: {{ sugestao.novos }} documento{{ sugestao.novos|pluralize }} novo{{ sugestao.novos|pluralize }} (eventos depois do {{ sugestao.desde_evento }}) e os {{ sugestao.mantidos }} que ela já considera. Os já baixados não são pedidos de novo ao tribunal.{% else %}Nenhum documento depois do evento {{ sugestao.desde_evento }}, o último que a síntese considera. Se o processo mudou há pouco, clique em Atualizar.{% endif %}</span>
+                </p>
+            {% endif %}
             <div class="elo-selecao-acoes">
                 <button type="button" class="elo-botao-texto" x-on:click="limparSelecao()" x-bind:disabled="!arquivosSelecionados">Limpar seleção</button>
                 {# Envia o formulário que envolve a tabela (#form-ingestao): os toggles marcados de todas as páginas. #}

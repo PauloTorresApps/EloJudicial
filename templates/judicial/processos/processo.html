@@ -41,7 +41,7 @@
 
     {% if senha_ok %}
         {% url 'sistemas:processo_dados' sistema.pk ambiente.pk numero as url_dados %}
-        <div id="processo" hx-get="{{ url_dados }}" hx-trigger="load" hx-swap="innerHTML">
+        <div id="processo" hx-get="{{ url_dados }}{% if marcar %}?marcar={{ marcar }}{% endif %}" hx-trigger="load" hx-swap="innerHTML">
             {% component "unfold/components/card.html" with title="Consultando processo" title_icon="gavel" %}
                 <div class="flex flex-col gap-3 items-center py-10 text-center">
                     <span class="animate-spin material-symbols-outlined text-primary-600 text-6xl! dark:text-primary-500">progress_activity</span>

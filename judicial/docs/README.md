@@ -26,3 +26,4 @@ nem reescrita. Se mudar, uma nova decisão a substitui.
 | [0016](0016-documento-indisponivel-em-homologacao.md) | Em homologação, a falha ao abrir um documento explica que o tribunal pode não ter o arquivo | Aceita | 2026-12-09 |
 | [0017](0017-partes-recolhidas-em-e-outros.md) | Polo com 3 ou mais partes mostra só a 1ª e recolhe as demais em "e outros" | Aceita | 2026-12-09 |
 | [0018](0018-nome-do-documento-nas-mensagens-de-erro.md) | Mensagens de erro ao abrir documento dizem qual documento e de qual evento | Aceita | 2026-12-09 |
+| [0019](0019-selecao-sugerida-para-atualizar-a-sintese.md) | Seleção de documentos sugerida para atualizar a síntese | Aceita | 2026-12-11 |
