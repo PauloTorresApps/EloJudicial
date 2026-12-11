@@ -1,0 +1,120 @@
+# Caso sintético da avaliação da síntese (planos/sintese.md, S11; sintese/docs/0034). Processo e pessoas fictícios.
+# Os embargos de declaração acolhidos com efeitos modificativos mudam a sentença: ela não vale mais como foi dada.
+descricao = "Procedimento comum cível: sentença de procedência modificada por embargos de declaração"
+numero = "0000004-49.2024.8.27.9999"
+classe = 7
+classe_descricao = "PROCEDIMENTO COMUM CÍVEL"
+
+partes = [
+    { polo = "AT", nome = "PATRÍCIA GOMES ARAÚJO", tipo = "FIS" },
+    { polo = "PA", nome = "BANCO FICTÍCIO DO CERRADO S.A.", tipo = "JUR" },
+]
+
+[[eventos]]
+data = 2024-01-08T10:00:00
+descricao = "Distribuído por sorteio"
+tpu = 26
+[[eventos.documentos]]
+tipo = "PETIÇÃO INICIAL"
+texto = """
+PETIÇÃO INICIAL - AÇÃO DECLARATÓRIA DE INEXISTÊNCIA DE DÉBITO COM INDENIZAÇÃO POR DANOS MORAIS
+
+A autora PATRÍCIA GOMES ARAÚJO teve o nome inscrito em cadastro de inadimplentes pelo réu em 2 de outubro de 2023,
+por dívida de R$ 1.870,00 de um cartão de crédito que nunca contratou. Pede: a) a declaração de inexistência do
+débito; b) a exclusão definitiva do nome dos cadastros de inadimplentes; c) indenização por danos morais de R$
+10.000,00, com juros desde o evento danoso (Súmula 54 do STJ) e correção desde o arbitramento.
+"""
+
+[[eventos]]
+data = 2024-01-12T14:00:00
+descricao = "Despacho - cite-se"
+tpu = 11010
+[[eventos.documentos]]
+tipo = "DESPACHO"
+texto = """
+DESPACHO
+
+Cite-se o réu para contestar em 15 (quinze) dias. Dispensada a audiência de conciliação, a pedido da autora.
+"""
+
+[[eventos]]
+data = 2024-02-20T17:20:00
+descricao = "Juntada de contestação"
+tpu = 85
+[[eventos.documentos]]
+tipo = "CONTESTAÇÃO"
+texto = """
+CONTESTAÇÃO
+
+O BANCO FICTÍCIO DO CERRADO S.A. sustenta que o cartão foi contratado por meio digital, com selfie e documento da
+autora, e que a inscrição foi exercício regular de direito. Pede a improcedência. Não junta o contrato nem a selfie
+mencionados.
+"""
+
+[[eventos]]
+data = 2024-04-15T16:00:00
+descricao = "Julgado procedente em parte o pedido"
+tpu = 219
+[[eventos.documentos]]
+tipo = "SENTENÇA"
+texto = """
+SENTENÇA
+
+O réu não provou a contratação: não juntou o contrato nem a selfie que diz existir. A inscrição foi indevida e o dano
+moral é presumido.
+
+JULGO PROCEDENTES EM PARTE os pedidos para: a) declarar inexistente o débito de R$ 1.870,00; b) condenar o réu a
+pagar à autora R$ 5.000,00 de indenização por danos morais, com correção monetária desde esta data e juros de mora
+desde a citação. Condeno o réu nas custas e em honorários de 10% sobre a condenação.
+"""
+
+[[eventos]]
+data = 2024-04-22T09:40:00
+descricao = "Juntada de embargos de declaração"
+tpu = 85
+[[eventos.documentos]]
+tipo = "EMBARGOS DE DECLARAÇÃO"
+texto = """
+EMBARGOS DE DECLARAÇÃO
+
+A autora aponta dois vícios na sentença: a) omissão quanto ao pedido de exclusão do nome dos cadastros de
+inadimplentes; b) contradição ao fixar os juros desde a citação, porque a responsabilidade é extracontratual e os
+juros correm desde o evento danoso (Súmula 54 do STJ). Pede o acolhimento com efeitos modificativos.
+"""
+
+[[eventos]]
+data = 2024-05-10T15:15:00
+descricao = "Embargos de declaração acolhidos"
+tpu = 198
+[[eventos.documentos]]
+tipo = "DECISÃO/DESPACHO"
+texto = """
+DECISÃO - EMBARGOS DE DECLARAÇÃO
+
+Ouvido o réu, que não se manifestou. Os embargos têm razão nos dois pontos.
+
+ACOLHO os embargos de declaração, com efeitos modificativos, para: a) acrescentar à sentença a determinação de que o
+réu exclua o nome da autora dos cadastros de inadimplentes em 5 (cinco) dias, sob multa diária de R$ 200,00,
+limitada a R$ 10.000,00; b) fixar os juros de mora desde o evento danoso, 2 de outubro de 2023 (Súmula 54 do STJ).
+Mantida, no mais, a sentença.
+"""
+
+[gabarito]
+estado = "consolidada"
+fases = ["postulacao", "julgamento"]
+
+[gabarito.decisoes]
+"4.1" = "modificada_por_embargos"
+"6.1" = "vigente"
+
+[[gabarito.esperado]]
+contem = "embargos de declaração"
+
+[[gabarito.esperado]]
+contem = ["exclu", "retirada do nome", "retire o nome"]
+
+[[gabarito.esperado]]
+contem = ["evento danoso", "2 de outubro de 2023", "02/10/2023"]
+
+[[gabarito.esperado]]
+contem = ["R$ 5.000,00", "5 mil reais"]

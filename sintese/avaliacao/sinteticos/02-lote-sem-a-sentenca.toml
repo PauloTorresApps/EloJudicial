@@ -1,0 +1,70 @@
+# Caso sintético da avaliação da síntese (planos/sintese.md, S11; sintese/docs/0034). Processo e pessoas fictícios.
+# A sentença existe no processo, mas não foi ingerida: sem ela, a síntese contaria o processo errado ("aguarda
+# julgamento"). A execução para na preparação, sem chamar o modelo (sintese/dados/naturezas_bloqueantes.toml).
+descricao = "Lote sem a sentença: a síntese não é gerada e o motivo é dito"
+numero = "0000002-79.2024.8.27.9999"
+classe = 283
+classe_descricao = "AÇÃO PENAL - PROCEDIMENTO ORDINÁRIO"
+
+partes = [
+    { polo = "AT", nome = "MINISTÉRIO PÚBLICO DO ESTADO DO TOCANTINS", tipo = "AUT" },
+    { polo = "PA", nome = "JULIANA MOTA FERREIRA", tipo = "FIS" },
+]
+
+[[eventos]]
+data = 2024-01-15T08:30:00
+descricao = "Distribuído por sorteio"
+tpu = 26
+[[eventos.documentos]]
+tipo = "DENÚNCIA"
+texto = """
+DENÚNCIA
+
+O Ministério Público denuncia JULIANA MOTA FERREIRA pelo crime do art. 171, caput, do Código Penal (estelionato):
+em 3 de agosto de 2023, ela obteve de Aurélio Nunes a transferência de R$ 2.500,00 por PIX com a falsa promessa de
+entregar um aparelho celular, que nunca entregou. Requer o recebimento, a citação e a condenação.
+"""
+
+[[eventos]]
+data = 2024-01-30T13:00:00
+descricao = "Recebida a denúncia"
+tpu = 391
+[[eventos.documentos]]
+tipo = "DECISÃO/DESPACHO"
+texto = """
+DECISÃO
+
+Recebo a denúncia contra JULIANA MOTA FERREIRA. Cite-se para resposta à acusação em 10 (dez) dias.
+"""
+
+[[eventos]]
+data = 2024-04-10T15:00:00
+descricao = "Audiência de instrução realizada"
+tpu = 12749
+[[eventos.documentos]]
+tipo = "TERMO DE AUDIÊNCIA"
+texto = """
+TERMO DE AUDIÊNCIA DE INSTRUÇÃO
+
+Ouvidos a vítima e o policial civil que investigou o caso. A acusada, interrogada, confessou o recebimento do valor
+e disse que pretendia devolvê-lo. Alegações finais orais: o Ministério Público pediu a condenação; a defesa, o
+reconhecimento da confissão e a pena mínima. Autos conclusos para sentença.
+"""
+
+[[eventos]]
+data = 2024-05-06T18:00:00
+descricao = "Julgado procedente o pedido"
+tpu = 219
+[[eventos.documentos]]
+tipo = "SENTENÇA"
+ingerido = false
+texto = """
+SENTENÇA
+
+JULGO PROCEDENTE a denúncia para condenar JULIANA MOTA FERREIRA pelo art. 171, caput, do Código Penal, a 1 (um) ano
+de reclusão, em regime aberto, e 10 dias-multa, substituída a pena por prestação de serviços à comunidade.
+"""
+
+[gabarito]
+estado = "falhou"
+alertas = ["peca_essencial_indisponivel"]

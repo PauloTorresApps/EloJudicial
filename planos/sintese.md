@@ -154,7 +154,7 @@ sintese/
 ├── verificacao.py, execucao.py, gate.py
 ├── dados/              # tpu_fases.toml, tipos_formais.toml, tipos_decisorios.toml, regras_vinculo.toml, naturezas_bloqueantes.toml, indice.toml
 │                       #   (TOML: lido pelo tomllib da biblioteca padrão, sem dependência nova)
-├── avaliacao/          # sinteticos/, real/ (após C4), limiares.yaml
+├── avaliacao/          # sinteticos/, real/ (após C4), limiares.toml
 ├── management/commands/  # criar_perfis_sintese, avaliar_sintese, replay_sintese, estatisticas_sintese
 ├── docs/               # README.md + ADRs
 └── tests/
@@ -315,6 +315,7 @@ De 30 a 50 processos anotados por alguém com formação jurídica, revisão dos
 ### S11 — Avaliação
 
 Formato de anotação; pelo menos 8 casos sintéticos (incluindo "lote sem a sentença"); `avaliar_sintese` com código de saída, registrando o hash do retrato de cada perfil avaliado; relatório de calibração que só apoia a decisão humana.
+*Feito (2026-12-11, ADR 0034):* 8 casos em `sintese/avaliacao/sinteticos/` (formato no LEIA-ME), `avaliar_sintese` (`--gerar` com o modelo de verdade, sob confirmação), limiares provisórios em `sintese/avaliacao/limiares.toml` (TOML, não YAML: sem dependência nova). Falta rodar com o modelo (pedir autorização).
 
 ---
 

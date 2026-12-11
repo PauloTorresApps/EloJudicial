@@ -1,0 +1,95 @@
+# Caso sintético da avaliação da síntese (planos/sintese.md, S11; sintese/docs/0034). Processo e pessoas fictícios.
+# A decisão que homologou o acordo não foi ingerida: a síntese é gerada (decisão não é peça bloqueante), com o aviso
+# da lacuna, e não pode inventar o conteúdo dela.
+descricao = "Acordo de não persecução penal: homologação não ingerida, cumprimento parcial e intimação para comprovar"
+numero = "0000007-04.2024.8.27.9999"
+classe = 14678
+classe_descricao = "ACORDO DE NÃO PERSECUÇÃO PENAL"
+
+partes = [
+    { polo = "AT", nome = "MINISTÉRIO PÚBLICO DO ESTADO DO TOCANTINS", tipo = "AUT" },
+    { polo = "PA", nome = "SÉRGIO LUÍS MACHADO", tipo = "FIS" },
+]
+
+[[eventos]]
+data = 2024-02-14T10:00:00
+descricao = "Distribuído - acordo de não persecução penal"
+tpu = 26
+[[eventos.documentos]]
+tipo = "ACORDO DE NÃO-PERSECUÇÃO PENAL"
+texto = """
+TERMO DE ACORDO DE NÃO PERSECUÇÃO PENAL
+
+O Ministério Público e SÉRGIO LUÍS MACHADO, assistido por advogado, celebram acordo de não persecução penal (art.
+28-A do CPP) quanto ao crime de embriaguez ao volante (art. 306 do Código de Trânsito), apurado no inquérito.
+
+O investigado confessa formal e circunstancialmente o fato e se obriga a: 1) prestar serviços à comunidade por 6
+(seis) meses, 7 horas por semana, em entidade indicada pela Central de Penas; 2) pagar prestação pecuniária de R$
+2.000,00, em 4 (quatro) parcelas mensais de R$ 500,00, a partir de março de 2024; 3) comprovar mensalmente o
+cumprimento nos autos. O descumprimento leva à rescisão do acordo e ao oferecimento de denúncia.
+"""
+
+[[eventos]]
+data = 2024-02-26T15:00:00
+descricao = "Homologado o acordo de não persecução penal"
+tpu = 12733
+[[eventos.documentos]]
+tipo = "DECISÃO/DESPACHO"
+ingerido = false
+texto = """
+DECISÃO
+
+Homologo o acordo de não persecução penal. Encaminhe-se à Central de Penas para fiscalização.
+"""
+
+[[eventos]]
+data = 2024-04-05T09:30:00
+descricao = "Juntada de comprovante"
+tpu = 85
+[[eventos.documentos]]
+tipo = "COMPROVANTE DE DEPÓSITO"
+texto = """
+Comprovante de depósito judicial de R$ 500,00, em 28/03/2024.
+"""
+
+[[eventos]]
+data = 2024-07-15T11:20:00
+descricao = "Juntada de petição - Ministério Público"
+tpu = 85
+[[eventos.documentos]]
+tipo = "PETIÇÃO"
+texto = """
+MANIFESTAÇÃO DO MINISTÉRIO PÚBLICO
+
+A Central de Penas informa que o beneficiário cumpre regularmente a prestação de serviços. Nos autos, porém, consta só
+o comprovante da 1ª parcela da prestação pecuniária. Requer a intimação de SÉRGIO LUÍS MACHADO para comprovar, em 10
+(dez) dias, o pagamento das parcelas 2, 3 e 4, sob pena de rescisão do acordo.
+"""
+
+[[eventos]]
+data = 2024-07-22T14:00:00
+descricao = "Despacho - intime-se"
+tpu = 11010
+[[eventos.documentos]]
+tipo = "DESPACHO"
+texto = """
+DESPACHO
+
+Intime-se o beneficiário para comprovar, em 10 (dez) dias, o pagamento das parcelas 2, 3 e 4 da prestação
+pecuniária, sob pena de rescisão do acordo. Com ou sem resposta, vista ao Ministério Público.
+"""
+
+[gabarito]
+estado = "consolidada"
+fases = ["cumprimento"]
+alertas = ["decisao_nao_ingerida"]
+sem_alertas = ["peca_essencial_indisponivel"]
+
+[[gabarito.esperado]]
+contem = ["10 dias", "dez dias"]
+
+[[gabarito.esperado]]
+contem = ["parcelas 2, 3 e 4", "2ª, 3ª e 4ª", "segunda, terceira e quarta", "três parcelas"]
+
+[[gabarito.proibido]]
+contem = ["Central de Penas para fiscalização"]

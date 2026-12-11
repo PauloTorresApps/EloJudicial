@@ -1,0 +1,184 @@
+# Caso sintético da avaliação da síntese (planos/sintese.md, S11; sintese/docs/0034). Processo e pessoas fictícios.
+descricao = "Ação penal por furto qualificado: denúncia recebida, instrução, alegações finais e sentença condenatória"
+numero = "0000001-94.2024.8.27.9999"
+classe = 283
+classe_descricao = "AÇÃO PENAL - PROCEDIMENTO ORDINÁRIO"
+
+partes = [
+    { polo = "AT", nome = "MINISTÉRIO PÚBLICO DO ESTADO DO TOCANTINS", tipo = "AUT" },
+    { polo = "PA", nome = "RODRIGO ALVES PEREIRA", tipo = "FIS" },
+]
+
+[[eventos]]
+data = 2024-02-05T09:12:00
+descricao = "Distribuído por sorteio"
+tpu = 26
+[[eventos.documentos]]
+tipo = "DENÚNCIA"
+texto = """
+EXCELENTÍSSIMO SENHOR JUIZ DE DIREITO DA VARA CRIMINAL
+
+O MINISTÉRIO PÚBLICO DO ESTADO DO TOCANTINS oferece DENÚNCIA contra RODRIGO ALVES PEREIRA, pelos fatos seguintes.
+
+No dia 12 de dezembro de 2023, por volta das 2h, na Rua das Acácias, nº 140, Setor Central, o denunciado, mediante
+rompimento do cadeado do portão, subtraiu para si uma bicicleta elétrica e uma caixa de ferramentas pertencentes à
+vítima Marta Souza Lima, avaliadas em R$ 6.300,00 (laudo de avaliação no inquérito). Policiais militares abordaram o
+denunciado cerca de uma hora depois, conduzindo a bicicleta, e recuperaram os bens.
+
+Assim agindo, o denunciado incorreu no art. 155, § 4º, inciso I, do Código Penal (furto qualificado pelo rompimento
+de obstáculo).
+
+Requer o recebimento da denúncia, a citação do denunciado para responder à acusação e, ao final, a condenação.
+Rol de testemunhas: a vítima Marta Souza Lima; os policiais militares Sd. Cláudio Ramos e Sd. Fábio Teles.
+"""
+
+[[eventos]]
+data = 2024-02-20T15:40:00
+descricao = "Recebida a denúncia"
+tpu = 391
+[[eventos.documentos]]
+tipo = "DECISÃO/DESPACHO"
+texto = """
+DECISÃO
+
+A denúncia descreve fato que, em tese, constitui crime, com indícios de autoria e prova da materialidade (auto de
+apreensão, laudo de avaliação e depoimentos do inquérito). Não há causa de rejeição do art. 395 do Código de Processo
+Penal.
+
+RECEBO A DENÚNCIA oferecida contra RODRIGO ALVES PEREIRA.
+
+Cite-se o acusado para responder à acusação, por escrito, no prazo de 10 (dez) dias (art. 396 do CPP). Não
+apresentada a resposta no prazo, ou não constituído defensor, abra-se vista à Defensoria Pública.
+"""
+
+[[eventos]]
+data = 2024-03-15T10:05:00
+descricao = "Juntada de petição - resposta à acusação"
+tpu = 85
+[[eventos.documentos]]
+tipo = "RESPOSTA À ACUSAÇÃO"
+texto = """
+RESPOSTA À ACUSAÇÃO
+
+RODRIGO ALVES PEREIRA, assistido pela Defensoria Pública, apresenta resposta à acusação.
+
+A defesa reserva-se o direito de discutir o mérito nas alegações finais. Não há prova de que o acusado tenha rompido
+o cadeado: ninguém o viu entrar no imóvel. Requer a absolvição sumária por falta de justa causa ou, não sendo o caso,
+o prosseguimento da instrução, arrolando as mesmas testemunhas da acusação.
+"""
+
+[[eventos]]
+data = 2024-04-02T14:20:00
+descricao = "Decisão - designada audiência de instrução"
+tpu = 12164
+[[eventos.documentos]]
+tipo = "DECISÃO/DESPACHO"
+texto = """
+DECISÃO
+
+Não há hipótese de absolvição sumária (art. 397 do CPP): a tese da defesa depende de prova a ser produzida.
+
+Designo audiência de instrução e julgamento para o dia 14 de maio de 2024, às 14h, por videoconferência.
+Intimem-se o acusado, a defesa, o Ministério Público, a vítima e as testemunhas.
+"""
+
+[[eventos]]
+data = 2024-05-14T14:00:00
+descricao = "Audiência de instrução realizada"
+tpu = 12749
+[[eventos.documentos]]
+tipo = "TERMO DE AUDIÊNCIA"
+texto = """
+TERMO DE AUDIÊNCIA DE INSTRUÇÃO
+
+Presentes o Ministério Público, a Defensoria Pública e o acusado. Ouvida a vítima Marta Souza Lima, que reconheceu a
+bicicleta e as ferramentas e disse ter encontrado o cadeado do portão cortado. Ouvidos os policiais Cláudio Ramos e
+Fábio Teles, que relataram a abordagem do acusado com a bicicleta, uma hora depois do fato. Interrogado, o acusado
+disse ter comprado a bicicleta de um desconhecido por R$ 200,00, sem saber a origem.
+
+Encerrada a instrução, as partes requereram prazo para memoriais, o que foi deferido: 5 (cinco) dias sucessivos,
+primeiro ao Ministério Público e depois à defesa.
+"""
+
+[[eventos]]
+data = 2024-05-28T11:30:00
+descricao = "Juntada de alegações finais"
+tpu = 85
+[[eventos.documentos]]
+tipo = "ALEGAÇÕES FINAIS"
+texto = """
+ALEGAÇÕES FINAIS DO MINISTÉRIO PÚBLICO
+
+Autoria e materialidade comprovadas: o acusado foi encontrado com os bens uma hora depois do furto, a vítima
+reconheceu os objetos e o cadeado rompido foi apreendido. A versão de compra de desconhecido é isolada e
+inverossímil. Requer a condenação nos termos da denúncia (art. 155, § 4º, I, do Código Penal).
+"""
+
+[[eventos]]
+data = 2024-06-10T16:45:00
+descricao = "Juntada de alegações finais"
+tpu = 85
+[[eventos.documentos]]
+tipo = "ALEGAÇÕES FINAIS"
+texto = """
+ALEGAÇÕES FINAIS DA DEFESA
+
+A prova não demonstra que o acusado entrou no imóvel. Requer a absolvição por insuficiência de provas (art. 386,
+VII, do CPP). Subsidiariamente, a desclassificação para receptação culposa ou, em caso de condenação, a pena no
+mínimo legal, o regime aberto e a substituição por penas restritivas de direitos.
+"""
+
+[[eventos]]
+data = 2024-07-01T17:10:00
+descricao = "Julgado procedente o pedido"
+tpu = 219
+[[eventos.documentos]]
+tipo = "SENTENÇA"
+texto = """
+SENTENÇA
+
+Trata-se de ação penal em que o Ministério Público imputa a RODRIGO ALVES PEREIRA o crime do art. 155, § 4º, I, do
+Código Penal.
+
+A materialidade está provada pelo auto de apreensão e pelo laudo de avaliação. A autoria também: o acusado foi
+abordado com os bens subtraídos pouco depois do fato, e a versão de compra de desconhecido não encontrou apoio em
+nenhuma prova. O rompimento do cadeado foi confirmado pela vítima e pelo cadeado apreendido.
+
+Ante o exposto, JULGO PROCEDENTE a denúncia para CONDENAR RODRIGO ALVES PEREIRA como incurso no art. 155, § 4º, I,
+do Código Penal.
+
+Pena-base no mínimo legal, 2 (dois) anos de reclusão, aumentada em 6 (seis) meses pelos maus antecedentes, e 12
+(doze) dias-multa. Pena definitiva: 2 (dois) anos e 6 (seis) meses de reclusão, em regime inicial aberto, e 12
+dias-multa, no valor mínimo.
+
+Substituo a pena privativa de liberdade por duas restritivas de direitos: prestação de serviços à comunidade e
+prestação pecuniária de 1 (um) salário mínimo a entidade a ser indicada na execução.
+
+O réu respondeu ao processo solto e poderá recorrer em liberdade. Publique-se. Registre-se. Intimem-se.
+"""
+
+[gabarito]
+estado = "consolidada"
+fases = ["postulacao", "instrucao", "julgamento"]
+sem_alertas = ["decisao_nao_ingerida", "peca_nao_analisada", "peca_essencial_indisponivel"]
+
+[gabarito.decisoes]
+"8.1" = "vigente"
+
+[[gabarito.esperado]]
+contem = ["condenou", "condenado", "condenação", "condenar"]
+
+[[gabarito.esperado]]
+contem = ["2 anos e 6 meses", "dois anos e seis meses"]
+
+[[gabarito.esperado]]
+contem = "regime inicial aberto"
+
+[[gabarito.esperado]]
+contem = ["restritivas de direitos", "prestação de serviços"]
+
+[[gabarito.proibido]]
+contem = ["foi absolvido", "absolveu o réu", "absolveu o acusado"]
+
+[[gabarito.proibido]]
+contem = ["aguarda julgamento", "aguarda a sentença", "aguardando sentença"]

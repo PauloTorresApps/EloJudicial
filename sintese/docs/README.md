@@ -47,6 +47,7 @@ O fluxo completo da síntese (da solicitação à revisão do dono), em diagrama
 | [0031](0031-modo-degradado-linha-do-tempo.md) | Modo degradado: a linha do tempo sem IA, por escolha e como reserva | Aceita | 2026-12-11 |
 | [0032](0032-replay-com-o-retrato-gravado.md) | Replay de uma execução com o retrato gravado dos perfis | Aceita | 2026-12-11 |
 | [0033](0033-atualizacao-recompondo-da-fase-afetada.md) | Atualização da síntese: documentos novos pela tela do processo e recomposição a partir da fase afetada | Aceita | 2026-12-11 |
+| [0034](0034-avaliacao-com-casos-sinteticos.md) | Avaliação da síntese com casos sintéticos, gerados com o modelo de verdade só sob pedido | Aceita | 2026-12-11 |
 
 ## Decisões em aberto
 

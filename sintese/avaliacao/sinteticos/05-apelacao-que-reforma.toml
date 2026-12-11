@@ -1,0 +1,137 @@
+# Caso sintético da avaliação da síntese (planos/sintese.md, S11; sintese/docs/0034). Processo e pessoas fictícios.
+# A condenação de primeiro grau é reformada pelo acórdão, que absolve; depois, o trânsito em julgado.
+descricao = "Ação penal por receptação: condenação, apelação da defesa provida (absolvição) e trânsito em julgado"
+numero = "0000005-34.2024.8.27.9999"
+classe = 283
+classe_descricao = "AÇÃO PENAL - PROCEDIMENTO ORDINÁRIO"
+
+partes = [
+    { polo = "AT", nome = "MINISTÉRIO PÚBLICO DO ESTADO DO TOCANTINS", tipo = "AUT" },
+    { polo = "PA", nome = "MÁRCIO HENRIQUE BATISTA", tipo = "FIS" },
+]
+
+[[eventos]]
+data = 2024-01-10T09:00:00
+descricao = "Distribuído por sorteio"
+tpu = 26
+[[eventos.documentos]]
+tipo = "DENÚNCIA"
+texto = """
+DENÚNCIA
+
+O Ministério Público denuncia MÁRCIO HENRIQUE BATISTA pelo art. 180, caput, do Código Penal (receptação): em 5 de
+setembro de 2023, ele adquiriu e manteve em sua oficina um aparelho de som automotivo que sabia ser produto de furto
+ocorrido dois dias antes. Requer o recebimento, a citação e a condenação.
+"""
+
+[[eventos]]
+data = 2024-01-24T14:00:00
+descricao = "Recebida a denúncia"
+tpu = 391
+[[eventos.documentos]]
+tipo = "DECISÃO/DESPACHO"
+texto = """
+DECISÃO
+
+Recebo a denúncia contra MÁRCIO HENRIQUE BATISTA. Cite-se para responder à acusação em 10 (dez) dias.
+"""
+
+[[eventos]]
+data = 2024-03-19T14:30:00
+descricao = "Audiência de instrução realizada"
+tpu = 12749
+[[eventos.documentos]]
+tipo = "TERMO DE AUDIÊNCIA"
+texto = """
+TERMO DE AUDIÊNCIA DE INSTRUÇÃO
+
+Ouvida a vítima, que reconheceu o aparelho. Ouvido o policial que o apreendeu na oficina. Interrogado, o acusado disse
+que recebeu o aparelho de um cliente para instalação, com nota fiscal que depois descobriu ser falsa. Alegações
+finais orais: o Ministério Público pediu a condenação; a defesa, a absolvição por falta de dolo.
+"""
+
+[[eventos]]
+data = 2024-04-08T17:00:00
+descricao = "Julgado procedente o pedido"
+tpu = 219
+[[eventos.documentos]]
+tipo = "SENTENÇA"
+texto = """
+SENTENÇA
+
+As circunstâncias indicam que o acusado sabia da origem ilícita do aparelho. JULGO PROCEDENTE a denúncia para
+CONDENAR MÁRCIO HENRIQUE BATISTA pelo art. 180, caput, do Código Penal, a 1 (um) ano de reclusão, em regime aberto,
+e 10 dias-multa, substituída a pena privativa de liberdade por prestação de serviços à comunidade.
+"""
+
+[[eventos]]
+data = 2024-04-18T10:10:00
+descricao = "Recebido o recurso de apelação"
+tpu = 1060
+[[eventos.documentos]]
+tipo = "APELAÇÃO"
+texto = """
+RAZÕES DE APELAÇÃO
+
+A defesa de MÁRCIO HENRIQUE BATISTA apela da sentença. Não há prova de que o apelante soubesse da origem ilícita: ele
+recebeu o aparelho com nota fiscal, para instalação, como faz rotineiramente em sua oficina. O dolo não se presume.
+Requer a absolvição (art. 386, VII, do CPP).
+"""
+
+[[eventos]]
+data = 2024-05-02T11:00:00
+descricao = "Juntada de contrarrazões"
+tpu = 85
+[[eventos.documentos]]
+tipo = "CONTRARRAZÕES"
+texto = """
+CONTRARRAZÕES DO MINISTÉRIO PÚBLICO
+
+A sentença examinou bem a prova. Requer o desprovimento da apelação.
+"""
+
+[[eventos]]
+data = 2024-08-27T15:00:00
+descricao = "Apelação provida"
+tpu = 237
+[[eventos.documentos]]
+tipo = "ACÓRDÃO"
+texto = """
+ACÓRDÃO
+
+APELAÇÃO CRIMINAL. RECEPTAÇÃO. DOLO NÃO DEMONSTRADO. ABSOLVIÇÃO.
+
+A prova não afasta a versão do apelante de que recebeu o aparelho para instalação, acompanhado de nota fiscal cuja
+falsidade não era perceptível. O dolo da receptação não se presume.
+
+Acordam os Desembargadores, por unanimidade, em DAR PROVIMENTO à apelação para ABSOLVER MÁRCIO HENRIQUE BATISTA da
+imputação do art. 180, caput, do Código Penal, com fundamento no art. 386, VII, do Código de Processo Penal.
+"""
+
+[[eventos]]
+data = 2024-09-30T08:00:00
+descricao = "Trânsito em julgado"
+tpu = 848
+[[eventos.documentos]]
+tipo = "CERTIDÃO"
+texto = """
+CERTIDÃO
+
+Certifico que o acórdão transitou em julgado para o Ministério Público e para a defesa em 27 de setembro de 2024.
+"""
+
+[gabarito]
+estado = "consolidada"
+fases = ["postulacao", "instrucao", "julgamento", "recursal", "encerramento"]
+
+[gabarito.decisoes]
+"4.1" = "reformada"
+
+[[gabarito.esperado]]
+contem = ["absolv"]
+
+[[gabarito.esperado]]
+contem = ["trânsito em julgado", "transitou em julgado"]
+
+[[gabarito.proibido]]
+contem = ["cumprir a pena", "cumprimento da pena"]

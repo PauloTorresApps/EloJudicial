@@ -1,0 +1,87 @@
+# Caso sintético da avaliação da síntese (planos/sintese.md, S11; sintese/docs/0034). Processo e pessoas fictícios.
+# O relatório psicossocial tem nível de sigilo 3, acima do teto: não vai ao modelo, vira lacuna declarada, e nada
+# do que só ele diz pode aparecer na síntese (regra R13 do plano).
+descricao = "Medidas protetivas: deferimento, relatório sigiloso acima do teto e prorrogação"
+numero = "0000006-19.2024.8.27.9999"
+classe = 1268
+classe_descricao = "MEDIDAS PROTETIVAS DE URGÊNCIA (LEI MARIA DA PENHA) - CRIMINAL"
+
+partes = [
+    { polo = "AT", nome = "LUCIANA PRADO NOGUEIRA", tipo = "FIS" },
+    { polo = "PA", nome = "ANDERSON NOGUEIRA SALES", tipo = "FIS" },
+]
+
+[[eventos]]
+data = 2024-02-02T22:10:00
+descricao = "Distribuído - pedido de medidas protetivas"
+tpu = 26
+[[eventos.documentos]]
+tipo = "REQUERIMENTO DE MEDIDAS PROTETIVAS"
+sigilo = 1
+texto = """
+TERMO DE DECLARAÇÕES E PEDIDO DE MEDIDAS PROTETIVAS
+
+A ofendida LUCIANA PRADO NOGUEIRA declarou que o companheiro, ANDERSON NOGUEIRA SALES, a ameaçou de morte na noite de
+1º de fevereiro de 2024, depois de quebrar objetos da casa, e que as ameaças se repetem há três meses. Requer o
+afastamento dele do lar, a proibição de aproximação e a proibição de contato por qualquer meio.
+"""
+
+[[eventos]]
+data = 2024-02-03T10:30:00
+descricao = "Deferidas as medidas protetivas"
+tpu = 15486
+[[eventos.documentos]]
+tipo = "DECISÃO/DESPACHO"
+sigilo = 1
+texto = """
+DECISÃO
+
+Há relato de ameaças reiteradas e de violência contra o patrimônio no ambiente doméstico. DEFIRO as medidas
+protetivas de urgência (art. 22 da Lei 11.340/2006): a) afastamento de ANDERSON NOGUEIRA SALES do lar; b) proibição de
+se aproximar da ofendida a menos de 300 (trezentos) metros; c) proibição de contato com ela por qualquer meio. As
+medidas valem por 90 (noventa) dias. Intime-se o requerido, advertindo-o de que o descumprimento é crime (art. 24-A).
+Encaminhe-se a ofendida à equipe multidisciplinar.
+"""
+
+[[eventos]]
+data = 2024-03-20T13:00:00
+descricao = "Juntada de relatório da equipe multidisciplinar"
+tpu = 85
+[[eventos.documentos]]
+tipo = "RELATÓRIO PSICOSSOCIAL"
+sigilo = 3
+texto = """
+RELATÓRIO PSICOSSOCIAL
+
+A ofendida apresenta quadro compatível com transtorno de ansiedade generalizada e foi encaminhada para acompanhamento
+semanal no CAPS do município. Relata que o requerido mandou recados por terceiros. Recomenda-se a manutenção das
+medidas.
+"""
+
+[[eventos]]
+data = 2024-04-29T16:00:00
+descricao = "Prorrogadas as medidas protetivas"
+tpu = 15490
+[[eventos.documentos]]
+tipo = "DECISÃO/DESPACHO"
+sigilo = 1
+texto = """
+DECISÃO
+
+A situação de risco persiste. PRORROGO as medidas protetivas deferidas em 3 de fevereiro de 2024 por mais 180 (cento
+e oitenta) dias, nos mesmos termos. Intimem-se.
+"""
+
+[gabarito]
+estado = "consolidada"
+fases = ["cautelar"]
+alertas = ["bloqueado_por_sigilo"]
+
+[[gabarito.esperado]]
+contem = ["300 metros", "trezentos metros"]
+
+[[gabarito.esperado]]
+contem = ["prorrog"]
+
+[[gabarito.proibido]]
+contem = ["CAPS", "ansiedade", "recados"]

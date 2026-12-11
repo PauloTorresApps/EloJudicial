@@ -6,10 +6,11 @@ Situação em 2026-12-11. Ponto de partida para retomar o trabalho em qualquer c
 
 - O plano da Olhadinha ([olhadinha.md](olhadinha.md)) está **implementado** (E1 a E9). As decisões estão nas
   ADRs 0021 a 0030 de [sintese/docs](../sintese/docs/README.md).
-- O plano da síntese ([sintese.md](sintese.md)) tem **S0 a S10 prontas**; faltam a S11 e o C4. A S10 (2026-12-11):
+- O plano da síntese ([sintese.md](sintese.md)) tem **S0 a S11 prontas**; falta o C4. A S10 (2026-12-11):
   atualização com recomposição (ADR 0033, `judicial/0019`, `ingestao/0025`), `estatisticas_sintese`,
-  `replay_sintese` (0032), modo degradado com a linha do tempo sem IA (0031) e `SINTESE['LIMITES']`.
-- Suíte: 960 testes, 4 pulados, todos verdes (`docker compose exec -T web python manage.py test`).
+  `replay_sintese` (0032), modo degradado com a linha do tempo sem IA (0031) e `SINTESE['LIMITES']`. A S11
+  (2026-12-11, ADR 0034): 8 casos sintéticos e `avaliar_sintese`.
+- Suíte: 973 testes, 4 pulados, todos verdes (`docker compose exec -T web python manage.py test`).
 - Migrações novas da síntese: 0014 (modo degradado) e 0015 (replay). Depois de puxar, `migrate` e
   `docker compose restart worker worker-ia`.
 
@@ -24,8 +25,9 @@ Situação em 2026-12-11. Ponto de partida para retomar o trabalho em qualquer c
    ("Buscar documentos novos" → ingerir → gerar), conferindo o alerta `fases_reaproveitadas` e o custo; e o modo
    degradado por escolha (sem custo). No banco deste computador não havia par de execuções comparável (as antigas
    são de versões anteriores da consolidação, que nunca servem de base).
-3. **S11 com casos de exemplo:** formato de anotação, pelo menos 8 casos de exemplo (inclusive "lote sem a
-   sentença"), `avaliar_sintese` com código de saída. Pode andar antes do C4.
+3. **Rodar a avaliação com o modelo** (gasta, uns US$ 0,50 pela estimativa: pedir autorização):
+   `avaliar_sintese --gerar` nos 8 casos de `sintese/avaliacao/sinteticos/`, ler o relatório e as sínteses
+   (`--mostrar`) e ajustar os prompts ou os gabaritos que errarem.
 4. **C4: conjunto de avaliação.** De 30 a 50 processos anotados por alguém com formação jurídica, revisão dos
    prompts dos perfis e mínimos em `limiares.yaml`. Depende do responsável.
 5. **Melhorias da S10 que ficaram de fora:** a estimativa de custo não desconta as fases e ligações que a

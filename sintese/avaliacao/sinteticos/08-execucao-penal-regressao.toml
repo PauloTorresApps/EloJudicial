@@ -1,0 +1,126 @@
+# Caso sintético da avaliação da síntese (planos/sintese.md, S11; sintese/docs/0034). Processo e pessoas fictícios.
+# Perspectiva do executado: a progressão deferida perde efeito com a regressão por falta grave.
+descricao = "Execução penal: progressão ao aberto, falta grave, audiência de justificação e regressão (visão do executado)"
+numero = "0000008-86.2024.8.27.9999"
+classe = 386
+classe_descricao = "EXECUÇÃO DA PENA"
+perspectiva = "PA"
+
+partes = [
+    { polo = "AT", nome = "MINISTÉRIO PÚBLICO DO ESTADO DO TOCANTINS", tipo = "AUT" },
+    { polo = "PA", nome = "EDSON RIBEIRO CARVALHO", tipo = "FIS" },
+]
+
+[[eventos]]
+data = 2024-01-09T08:00:00
+descricao = "Distribuído - guia de execução"
+tpu = 26
+[[eventos.documentos]]
+tipo = "GUIA DE EXECUÇÃO"
+texto = """
+GUIA DE EXECUÇÃO DEFINITIVA
+
+Executado: EDSON RIBEIRO CARVALHO. Condenação por roubo simples (art. 157, caput, do Código Penal) a 5 (cinco) anos
+e 4 (quatro) meses de reclusão, em regime inicial semiaberto. Trânsito em julgado em 10 de novembro de 2023. Início
+do cumprimento (prisão) em 15 de março de 2022.
+"""
+
+[[eventos]]
+data = 2024-03-04T10:00:00
+descricao = "Juntada de petição - pedido de progressão de regime"
+tpu = 85
+[[eventos.documentos]]
+tipo = "PETIÇÃO"
+texto = """
+PEDIDO DE PROGRESSÃO DE REGIME
+
+A defesa de EDSON RIBEIRO CARVALHO requer a progressão ao regime aberto: cumpriu mais de 16% da pena (art. 112, III,
+da Lei 7.210/1984) e tem atestado de bom comportamento carcerário, que junta.
+"""
+
+[[eventos]]
+data = 2024-03-18T09:00:00
+descricao = "Juntada de parecer"
+tpu = 85
+[[eventos.documentos]]
+tipo = "PARECER"
+texto = """
+PARECER DO MINISTÉRIO PÚBLICO
+
+Presentes o requisito objetivo e o subjetivo, o Ministério Público não se opõe à progressão ao regime aberto.
+"""
+
+[[eventos]]
+data = 2024-03-25T15:30:00
+descricao = "Deferida a progressão de regime"
+tpu = 1002
+[[eventos.documentos]]
+tipo = "DECISÃO/DESPACHO"
+texto = """
+DECISÃO
+
+DEFIRO a progressão de EDSON RIBEIRO CARVALHO ao regime aberto, mediante as condições: a) recolhimento domiciliar das
+20h às 6h e integral nos fins de semana; b) comparecimento bimestral em juízo; c) não mudar de endereço sem
+autorização. Designe-se audiência admonitória.
+"""
+
+[[eventos]]
+data = 2024-06-12T10:40:00
+descricao = "Juntada de petição - Ministério Público"
+tpu = 85
+[[eventos.documentos]]
+tipo = "PETIÇÃO"
+texto = """
+MANIFESTAÇÃO DO MINISTÉRIO PÚBLICO
+
+A fiscalização encontrou o executado fora de casa durante o recolhimento em 3 ocasiões (12/05, 19/05 e 2/06/2024), e
+ele não compareceu em juízo em maio. Requer a designação de audiência de justificação e, ao final, o reconhecimento
+da falta grave e a regressão de regime (art. 118, I, da Lei 7.210/1984).
+"""
+
+[[eventos]]
+data = 2024-07-09T14:00:00
+descricao = "Audiência de justificação realizada"
+tpu = 12744
+[[eventos.documentos]]
+tipo = "TERMO DE AUDIÊNCIA"
+texto = """
+TERMO DE AUDIÊNCIA DE JUSTIFICAÇÃO
+
+Ouvido o executado, que disse trabalhar à noite como garçom, sem carteira assinada e sem documento que comprove. A
+defesa pediu prazo de 5 (cinco) dias para juntar declaração do empregador. Deferido o prazo. Decorrido, conclusos.
+"""
+
+[[eventos]]
+data = 2024-07-29T16:20:00
+descricao = "Determinada a regressão de regime"
+tpu = 1014
+[[eventos.documentos]]
+tipo = "DECISÃO/DESPACHO"
+texto = """
+DECISÃO
+
+Decorrido o prazo sem a declaração do empregador, a justificativa não foi comprovada. RECONHEÇO A FALTA GRAVE (art.
+50, V, da Lei 7.210/1984) e determino a REGRESSÃO de EDSON RIBEIRO CARVALHO ao regime semiaberto (art. 118, I).
+Revogo 1/6 (um sexto) dos dias remidos (art. 127) e fixo como nova data-base o dia 2 de junho de 2024. Expeça-se
+mandado de prisão para o recolhimento no regime semiaberto.
+"""
+
+[gabarito]
+estado = "consolidada"
+fases = ["cumprimento"]
+
+[gabarito.decisoes]
+"7.1" = "vigente"
+
+[[gabarito.esperado]]
+contem = ["regress"]
+
+[[gabarito.esperado]]
+contem = ["semiaberto"]
+
+[[gabarito.esperado]]
+contem = ["falta grave"]
+
+[[gabarito.esperado]]
+contem = ["data-base", "data base"]

@@ -1,0 +1,15 @@
+# Limiares da avaliação da síntese (planos/sintese.md, S11; sintese/docs/0034), conferidos por avaliar_sintese.
+#
+# PROVISÓRIOS (regra R3 do plano): os mínimos são decisão humana, no 🛑 C4, com o conjunto anotado por alguém
+# com formação jurídica. O relatório de calibração do avaliar_sintese mostra como os casos ficaram diante destes
+# valores; ele não os muda.
+provisorio = true
+
+# Nenhuma citação a documento que não está no processo (definição de pronto do MVP, planos/sintese.md, seção 8).
+citacoes_inexistentes_max = 0
+
+# Escore de confiança da verificação (0 a 100, sintese/dados/verificacao.toml), nas sínteses prontas.
+escore_minimo = 60
+
+# Fração dos itens do gabarito de cada caso que conferem (estado, fases, alertas, vigências e trechos).
+acerto_minimo = 0.8

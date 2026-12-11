@@ -1,0 +1,95 @@
+# Caso sintético da avaliação da síntese (planos/sintese.md, S11; sintese/docs/0034). Processo e pessoas fictícios.
+# A liberdade provisória concedida na audiência de custódia é revogada depois; a decisão vigente é a preventiva.
+descricao = "Auto de prisão em flagrante: liberdade provisória com cautelares, descumprimento e prisão preventiva"
+numero = "0000003-64.2024.8.27.9999"
+classe = 280
+classe_descricao = "AUTO DE PRISÃO EM FLAGRANTE"
+
+partes = [
+    { polo = "AT", nome = "DELEGACIA DE POLÍCIA CIVIL", tipo = "AUT" },
+    { polo = "PA", nome = "WELLINGTON DIAS COSTA", tipo = "FIS" },
+]
+
+[[eventos]]
+data = 2024-03-10T07:50:00
+descricao = "Distribuído - comunicação de prisão em flagrante"
+tpu = 26
+[[eventos.documentos]]
+tipo = "AUTO DE PRISÃO EM FLAGRANTE"
+texto = """
+AUTO DE PRISÃO EM FLAGRANTE DELITO
+
+Às 23h40 do dia 9 de março de 2024, na Avenida Tocantins, policiais militares abordaram WELLINGTON DIAS COSTA
+empurrando uma motocicleta Honda CG 160, placa fictícia QWE-1A23, furtada uma hora antes em frente a um bar, segundo
+o proprietário, que reconheceu o veículo. O conduzido não tinha a chave e disse que "só estava ajudando um amigo".
+Lavrado o auto por furto (art. 155, caput, do Código Penal). O conduzido é primário e tem endereço fixo.
+"""
+
+[[eventos]]
+data = 2024-03-11T11:00:00
+descricao = "Audiência de custódia realizada - concedida liberdade provisória"
+tpu = 818
+[[eventos.documentos]]
+tipo = "TERMO DE AUDIÊNCIA"
+texto = """
+TERMO DE AUDIÊNCIA DE CUSTÓDIA
+
+Prisão em flagrante formalmente regular; HOMOLOGO o auto. O autuado é primário, tem residência fixa e o crime não
+envolve violência ou grave ameaça: não estão presentes os requisitos da prisão preventiva.
+
+CONCEDO LIBERDADE PROVISÓRIA a WELLINGTON DIAS COSTA, sem fiança, mediante as seguintes medidas cautelares (art. 319
+do CPP): a) comparecimento mensal em juízo para informar e justificar atividades; b) proibição de se ausentar da
+comarca por mais de 8 dias sem autorização; c) recolhimento domiciliar no período noturno, das 22h às 6h.
+
+Advertido de que o descumprimento de qualquer medida pode levar à decretação da prisão preventiva. Expeça-se alvará
+de soltura.
+"""
+
+[[eventos]]
+data = 2024-04-20T09:15:00
+descricao = "Juntada de petição - Ministério Público"
+tpu = 85
+[[eventos.documentos]]
+tipo = "PETIÇÃO"
+texto = """
+MANIFESTAÇÃO DO MINISTÉRIO PÚBLICO
+
+Informa o Ministério Público que WELLINGTON DIAS COSTA foi novamente preso em flagrante às 1h30 do dia 18 de abril de
+2024, por furto de outra motocicleta, em pleno horário de recolhimento domiciliar, e que não compareceu em juízo em
+abril. As medidas cautelares se mostraram insuficientes. Requer a revogação da liberdade provisória e a decretação da
+prisão preventiva, para garantia da ordem pública (arts. 282, § 4º, e 312 do CPP).
+"""
+
+[[eventos]]
+data = 2024-04-22T16:30:00
+descricao = "Decretada a prisão preventiva"
+tpu = 353
+[[eventos.documentos]]
+tipo = "DECISÃO/DESPACHO"
+texto = """
+DECISÃO
+
+O investigado descumpriu as medidas cautelares impostas na audiência de custódia: não compareceu em juízo e foi
+preso em flagrante por novo furto durante o horário de recolhimento. A reiteração mostra o risco à ordem pública e
+que as cautelares diversas da prisão não bastam.
+
+Por isso, REVOGO a liberdade provisória concedida em 11 de março de 2024 e DECRETO A PRISÃO PREVENTIVA de WELLINGTON
+DIAS COSTA, com fundamento nos arts. 282, § 4º, 312 e 313 do Código de Processo Penal. Expeça-se mandado de prisão.
+"""
+
+[gabarito]
+estado = "consolidada"
+fases = ["investigacao"]
+
+[gabarito.decisoes]
+"2.1" = "revogada"
+"4.1" = "vigente"
+
+[[gabarito.esperado]]
+contem = ["prisão preventiva", "preventiva"]
+
+[[gabarito.esperado]]
+contem = ["revog"]
+
+[[gabarito.esperado]]
+contem = ["descumpri", "descumprimento"]

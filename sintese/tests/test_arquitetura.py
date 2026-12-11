@@ -24,6 +24,9 @@ MODULOS_COM_LLM = {
     'sintese.management.commands.estatisticas_sintese',
     # Também não chama o modelo: mostra a estimativa (llm.estimar_execucao) e enfileira pelas tarefas.
     'sintese.management.commands.replay_sintese',
+    # Também não chama o modelo direto: mostra a estimativa, enfileira pelas tarefas e soma o gasto; o hash do retrato
+    # dos perfis vem de llm.hash_do_retrato.
+    'sintese.management.commands.avaliar_sintese',
     # As telas não chamam o modelo: só leem a estimativa e o gasto (llm.estimar_execucao, llm.gasto_da_execucao)
     # e enfileiram pelas tarefas.
     'sintese.views',

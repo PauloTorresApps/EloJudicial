@@ -9,9 +9,12 @@ Devolve dataclasses próprios, com o mínimo que a síntese usa:
 - as intimações pendentes do próprio usuário no processo, ligadas ao polo da parte destinatária; o número do
   documento do destinatário serve só para a ligação e não sai daqui (planos/olhadinha.md, seção 4).
 
+A única escrita é a dos processos fictícios da avaliação (gravar_processo_sintetico, S11).
+
 Tudo é filtrado pelo dono: processo ou arquivo de outro usuário levam a `NaoEncontrado`.
 """
 
+import hashlib
 import unicodedata
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -19,9 +22,9 @@ from datetime import datetime
 from django.db.models import Avg, Count, Q
 
 from ingestao.models import ArquivoIngerido, LoteIngestao, PaginaExtraida
-from judicial import selecao_documentos, sincronizacao
+from judicial import mni, selecao_documentos, sincronizacao
 from judicial.mni.comum import POLOS, conferir_numeracao, formatar_numero_processo
-from judicial.models import (AvisoPendente, ConsultaAvisos, Endereco, Parte, Pessoa, PessoaDocumento, Processo,
+from judicial.models import (Ambiente, AvisoPendente, ConsultaAvisos, Endereco, Parte, Pessoa, PessoaDocumento, Processo,
                              Representacao)
 
 
@@ -417,3 +420,75 @@ def intimacoes(usuario, processo_id):
             urgente=a.urgente, prazo_aberto=a.prazo_aberto, destinatario=a.destinatario, polo=polo,
             polo_descricao=descricao, ligacao=ligacao))
     return Intimacoes(consultadas_em=consulta, pendentes=tuple(pendentes))
+
+
+# --- casos sintéticos da avaliação (S11, sintese/docs/0034) ----------------------------------------------------
+# A única escrita da síntese em `judicial` e `ingestao`: grava um processo fictício, como se tivesse vindo do
+# tribunal e sido ingerido, para o usuário próprio da avaliação. Nada vai ao tribunal.
+
+@dataclass(frozen=True)
+class DocumentoSintetico:
+    id_documento: str
+    descricao: str
+    rotulo: str
+    paginas: tuple[str, ...]
+    nivel_sigilo: int = 0
+    ingerido: bool = True
+
+    @property
+    def sha256(self):
+        return hashlib.sha256('\f'.join(self.paginas).encode()).hexdigest()
+
+
+@dataclass(frozen=True)
+class EventoSintetico:
+    numero: int
+    data_hora: datetime
+    descricao: str
+    codigo_tpu: int | None = None
+    documentos: tuple[DocumentoSintetico, ...] = ()
+
+
+def gravar_processo_sintetico(usuario, numero, classe, classe_descricao, partes, eventos):
+    """Grava (ou regrava) o processo fictício `numero` do `usuario`: cabeçalho, partes [(polo, nome, qualificação)],
+    eventos e documentos (`EventoSintetico`), com o SHA-256 do texto no lugar do hash do tribunal; e um lote de
+    ingestão com o texto dos documentos ingeridos, se o último lote não for igual. Devolve o id do processo."""
+    registro = Processo.objects.filter(usuario=usuario, numero=numero).select_related('ambiente').first()
+    ambiente = registro.ambiente if registro else Ambiente.objects.order_by('sistema__nome', 'ordem', 'pk').first()
+    polos = {}
+    for polo, nome, qualificacao in partes:
+        polos.setdefault(polo, mni.Polo(codigo=polo)).partes.append(
+            mni.Parte(nome=nome, pessoa=mni.Pessoa(nome=nome, qualificacao=qualificacao)))
+    movimentos, documentos = [], []
+    for ev in eventos:
+        movimentos.append(mni.Movimento(data_hora=ev.data_hora, descricao=ev.descricao, id=str(ev.numero),
+                                        codigo_pai_nacional=ev.codigo_tpu))
+        documentos.extend(mni.Documento(id=d.id_documento, descricao=d.descricao, rotulo=d.rotulo, data_hora=ev.data_hora,
+                                        id_movimento=str(ev.numero), nivel_sigilo=d.nivel_sigilo, mimetype='text/plain',
+                                        hash=d.sha256.upper(), algoritmo_hash='SHA-256')
+                          for d in ev.documentos)
+    processo = mni.Processo(numero=numero, classe=str(classe), classe_descricao=classe_descricao,
+                            polos=list(polos.values()), movimentos=movimentos, documentos=documentos)
+    registro = sincronizacao.gravar(usuario, ambiente, numero, mni.ResultadoProcesso(sucesso=True, processo=processo))
+
+    ingeridos = [(ev, d) for ev in eventos for d in ev.documentos if d.ingerido]
+    ultimo = (LoteIngestao.objects.filter(usuario=usuario, ambiente=ambiente, numero_processo=numero)
+              .order_by('-criado_em', '-pk').first())
+    if ingeridos and (ultimo is None or set(ultimo.arquivos.values_list('id_documento', 'sha256'))
+                      != {(d.id_documento, d.sha256) for _, d in ingeridos}):
+        lote = LoteIngestao.objects.create(usuario=usuario, ambiente=ambiente, numero_processo=numero, login='avaliacao')
+        for ev, d in ingeridos:
+            arquivo = lote.arquivos.create(
+                id_documento=d.id_documento, nome=d.rotulo, descricao=d.descricao, evento=ev.numero,
+                sequencia=_sequencia(ev, d), situacao=ArquivoIngerido.Situacao.PRONTO, mimetype='text/plain',
+                sha256=d.sha256, tamanho=len('\f'.join(d.paginas).encode()))
+            PaginaExtraida.objects.bulk_create(
+                PaginaExtraida(arquivo=arquivo, numero=n, texto=texto, situacao=PaginaExtraida.Situacao.COM_TEXTO,
+                               metodo=PaginaExtraida.Metodo.NATIVO, caracteres=len(''.join(texto.split())),
+                               qualidade=1.0)
+                for n, texto in enumerate(d.paginas, start=1))
+    return registro.pk
+
+
+def _sequencia(evento, documento):
+    return evento.documentos.index(documento) + 1
