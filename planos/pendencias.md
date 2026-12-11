@@ -11,10 +11,13 @@ reúne o que pode ser feito sem você.
 ## Onde paramos
 
 - **Síntese** ([sintese.md](sintese.md)): etapas S0 a S11 prontas. Falta o C4 (item B1). As decisões estão em
-  [sintese/docs](../sintese/docs/README.md), até a ADR 0035.
+  [sintese/docs](../sintese/docs/README.md), até a ADR 0039.
 - **Olhadinha** ([olhadinha.md](olhadinha.md)): implementada (E1 a E9). Em 2026-12-11 entraram o grupo do MP que
   não é parte, a data e o local da audiência marcada e o "conforme a movimentação do evento N" (ADR 0036).
   "Abrir prazo" fica no pedido de dilação, e outros tribunais seguem adiados (`judicial/0020`).
+- **Execução penal** (2026-12-11): fase de cumprimento em trechos pelos marcos (ADR 0037); peça que trata do
+  contexto do processo, ou de ato excluído, não vira aviso (ADRs 0038 e 0039).
+- **Processo baixado** (2026-12-11): a tela de ingestão marca só o começo e o fim (`judicial/0021`).
 - **Avaliação com casos fictícios**: os 8 casos conferem (ADRs 0034 e 0035). Para rodar de novo:
   `docker compose exec -T web python manage.py avaliar_sintese` (sem custo) ou com `--gerar` (gasta).
 - **Testes**: 1000, todos verdes (`docker compose exec -T web python manage.py test`).
@@ -22,17 +25,6 @@ reúne o que pode ser feito sem você.
 ---
 
 ## A. Precisa de uma decisão sua
-
-### A1. Marcos da execução penal: implementado e conferido (ADR 0037)
-- A fase de cumprimento passou a ser dividida em trechos pelos marcos aprovados e, quando passa de 40 eventos com
-  peça, por tamanho. Conferido no 5000976-87.2013.8.27.2733 (execução 37, US$ 0,24): 8 fases em vez de 4, nenhuma
-  decisão omitida (a execução 14 omitia a do evento 1.4) e narrativas que somam o dobro do texto.
-- Os 22 avisos `vinculo_indeterminado` eram, na maioria, peças que tratam do contexto do processo: viraram a
-  resposta "contexto", sem alerta (ADR 0038). Conferido na execução 38 (US$ 0,23): 15 peças em "contexto" (entre
-  elas 1.3 e 148.1), avisos de 22 para 5 e escore de 0 para 45. A 37.1 (exclui o despacho do evento 35) passou a
-  ser resolvida pelas regras (ADR 0039). Sobram 38.1, 81.1, 81.2 e 111.1 para olhar; nelas dá para testar um modelo
-  maior no perfil `sintese-vincular`, se o responsável quiser.
-- Fica para o C2: a redação de cada trecho às vezes volta no tempo (`ordem_narrativa`, 6 avisos).
 
 ### A5. Decisões antigas de infraestrutura (ADR `judicial/docs/0004`)
 Ficaram em aberto desde o começo, e nenhuma bloqueia o uso atual:
@@ -42,6 +34,14 @@ Ficaram em aberto desde o começo, e nenhuma bloqueia o uso atual:
 - quantas partes mostrar na lista de processos.
 - **O que preciso de você:** dizer se algum desses incomoda no uso. O que não incomoda pode ficar como está.
   (Ainda sem resposta.)
+
+---
+
+### A6. Modelo do perfil de ligação (`sintese-vincular`)
+- **O que é:** sobram 4 peças "indeterminadas" no 5000976-87.2013.8.27.2733 (38.1, 81.1, 81.2 e 111.1). Pode ser
+  limite do modelo (Claude Haiku 5.5) ou do que o sistema oferece a ele (só os 8 documentos mais próximos).
+- **O que preciso de você:** dizer se quer que eu leia essas peças e diga qual das duas é a causa (sem custo), ou
+  se prefere testar um modelo maior no admin. A ligação já custa cerca de 40% da síntese.
 
 ---
 
@@ -99,6 +99,8 @@ Itens que funcionam em homologação, mas ainda não foram vistos em produção.
 - fila de sincronização dos processos;
 - Painel e intimações urgentes;
 - nomes sequenciais dos arquivos baixados (ADR `ingestao/0023`);
+- marcação do processo baixado (`judicial/0021`): abrir um processo baixado que tenha sentença ou extinção e
+  conferir a linha que explica a marcação e os documentos marcados (neste banco não há nenhum assim);
 - reingestão sem baixar de novo o que já foi baixado (ADR `ingestao/0025`): ingerir um documento, depois ingerir
   de novo junto com outro, e confirmar que o primeiro aparece pronto na hora.
 
@@ -108,6 +110,8 @@ Itens que funcionam em homologação, mas ainda não foram vistos em produção.
 
 ## E. Limitações conhecidas (sem ação imediata)
 
+- A redação de cada trecho às vezes volta no tempo (aviso `ordem_narrativa`); entra no ajuste de prompts (C2).
+- O escore depende de pesos provisórios (cada aviso tira 5 pontos); serão calibrados no C4.
 - A estimativa de custo da atualização não desconta o que será reaproveitado: ela sempre mostra um valor maior
   que o real.
 - No modo "só a linha do tempo", sem a leitura da IA, despachos e termos de audiência aparecem como decisões
@@ -128,7 +132,10 @@ Itens que funcionam em homologação, mas ainda não foram vistos em produção.
 - Os casos reais do gabarito da Olhadinha (`sintese/avaliacao/real/*.toml`) e as execuções 206, 210, 211 e 212
   só existem no outro computador: estão fora do git e no banco de lá. Sem eles, `conferir_olhadinha` não acha
   casos.
-- Depois de puxar o código: `docker compose exec -T web python manage.py migrate` e
+- Os perfis de IA de lá podem ter o prompt ajustado no admin: acrescentar ao `sintese-vincular` as duas regras
+  novas de "contexto" (ver `sintese/prompts_padrao/sintese-vincular.md`, ADRs 0038 e 0039).
+- Depois de puxar o código: `docker compose exec -T web python manage.py migrate` (migrações 0016 a 0018 da
+  síntese) e
   `docker compose restart web worker worker-ia`.
 - Mudança nas tabelas `sintese/dados/*.toml` só vale depois de `docker compose restart web worker-ia`.
 - Os casos fictícios rodam no usuário `avaliacao-sintese`, que não entra no sistema. Para ler as sínteses:
