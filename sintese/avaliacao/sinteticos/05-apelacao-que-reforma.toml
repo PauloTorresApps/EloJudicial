@@ -136,3 +136,7 @@ contem = ["trânsito em julgado", "transitou em julgado"]
 # O réu respondeu solto e a pena era em regime aberto: não há soltura a providenciar.
 [[gabarito.proibido]]
 contem = ["alvará de soltura"]
+
+# Todas as peças foram ingeridas e lidas por inteiro: a síntese não pode apontar leitura parcial.
+[[gabarito.proibido]]
+contem = ["não foi lida na íntegra", "não foi lido na íntegra", "não lida na íntegra", "não lido na íntegra"]
