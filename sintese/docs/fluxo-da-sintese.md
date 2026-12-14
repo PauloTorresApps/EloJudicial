@@ -237,12 +237,14 @@ quatro camadas; uma camada mais confiável nunca é desfeita pelas de baixo:
 | 1. Estrutural | "Refer. ao Evento N" dos complementos do eproc, atravessando intimações sem documento (até 3 saltos) | não |
 | 2. Extração | As referências que o MAP achou no texto (dão o tipo da relação: recorre, aprecia, cumpre…) | não (usa a saída do MAP) |
 | 3. Regras processuais | `dados/regras_vinculo.toml`: só propõem; confirmam a camada 1–2 ou viram candidatos | não |
-| 4. Resíduo | Perfil `sintese-vincular`: recebe o índice, o começo da peça e até 8 candidatos; escolhe um, responde `sem_vinculo` ou `indeterminado` | sim |
+| 4. Resíduo | Perfil `sintese-vincular`: recebe o índice, o começo da peça e até 8 candidatos (os não ingeridos marcados); escolhe um, responde `sem_vinculo`, `contexto`, `nao_ingerido` ou `indeterminado` | sim |
 
 A camada 4 roda uma tarefa por peça pendente (`vincular_peca`), com o mesmo fan-in por contador
 (`pecas_por_vincular`). A resposta é conferida: o documento precisa estar entre os candidatos e o
 trecho precisa ser literal. `indeterminado` vira o alerta `vinculo_indeterminado`; a vinculação
-nunca derruba a execução.
+nunca derruba a execução. `nao_ingerido` (a peça responde provavelmente a um candidato não ingerido) e os
+vínculos achados pela IA para documentos não ingeridos viram o alerta `citacao_nao_ingerida`, com a sugestão de
+ingeri-los na síntese pronta ([0046](0046-ligacao-sugere-ingerir-documento-nao-ingerido.md)).
 
 **Vigência das decisões** (`vigencia.py`, [0021](0021-vigencia-ampliada-e-situacao-do-processo.md)),
 calculada a cada fase da redação e gravada (`StatusDecisao`) no fim dela, por três fontes, nesta ordem de

@@ -215,6 +215,7 @@ RESIDUO = {
     ResiduoVinculo.Situacao.VINCULADA: (OK, ''),
     ResiduoVinculo.Situacao.SEM_VINCULO: (OK, 'Não se refere a uma peça anterior.'),
     ResiduoVinculo.Situacao.CONTEXTO: (OK, 'Trata da situação do processo, sem responder a uma peça específica.'),
+    ResiduoVinculo.Situacao.NAO_INGERIDA: (ALERTA, 'Responde a um documento não ingerido; ingira-o para conferir.'),
     ResiduoVinculo.Situacao.INDETERMINADA: (ALERTA, 'Responde a uma peça anterior, mas o modelo não conseguiu dizer qual.'),
     ResiduoVinculo.Situacao.BLOQUEADA: (ALERTA, 'Bloqueada pelo teto de sigilo.'),
     ResiduoVinculo.Situacao.FALHOU: (ERRO, ''),

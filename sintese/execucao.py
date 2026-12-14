@@ -233,7 +233,8 @@ def _reaproveitar_residuos(execucao, pendentes):
     for pk, r in reaproveitados.items():
         documento = next(d for d in documentos.values() if d.pk == pk)
         ResiduoVinculo.objects.create(execucao=execucao, documento=documento, situacao=r.situacao,
-                                      candidatos=list(r.candidatos), motivo=r.motivo)
+                                      candidatos=list(r.candidatos), motivo=r.motivo,
+                                      documento_citado=r.documento_citado)
         for v in anterior.vinculos.filter(origem=r.documento, camada=Vinculo.Camada.RESIDUO).select_related('destino'):
             if destino := documentos.get(v.destino.id_documento):
                 Vinculo.objects.create(execucao=execucao, origem=documento, destino=destino, relacao=v.relacao,
@@ -259,16 +260,17 @@ def _sem_documento_citado(execucao, pendentes):
     return restantes
 
 
-def registrar_residuo(documento, situacao, candidatos, vinculo=None, motivo=''):
-    """Grava o desfecho da camada 4 para a peça (e o vínculo, se achado) e decrementa o contador; o último
-    conclui. Idempotente: a segunda entrega da mesma peça não conta de novo. Devolve True se contou."""
+def registrar_residuo(documento, situacao, candidatos, vinculo=None, motivo='', citado=''):
+    """Grava o desfecho da camada 4 para a peça (e o vínculo, se achado; `citado`: o candidato não ingerido a que
+    ela responde, sintese/docs/0046) e decrementa o contador; o último conclui. Idempotente: a segunda entrega da mesma peça não conta de novo. Devolve True se contou."""
     with transaction.atomic():
         execucao = _travar(documento.execucao_id)
         if execucao.estado != Estado.VINCULANDO:
             return False
         _, criado = ResiduoVinculo.objects.get_or_create(
             execucao=execucao, documento=documento,
-            defaults={'situacao': situacao, 'candidatos': list(candidatos), 'motivo': motivo[:500]})
+            defaults={'situacao': situacao, 'candidatos': list(candidatos), 'motivo': motivo[:500],
+                      'documento_citado': citado})
         if not criado:
             return False
         if vinculo is not None:
@@ -282,13 +284,14 @@ def registrar_residuo(documento, situacao, candidatos, vinculo=None, motivo=''):
 
 def concluir_vinculacao(execucao):
     """Alertas das peças que a camada 4 não ligou, e VINCULADA. A vinculação nunca derruba a execução: o que
-    não foi ligado vira alerta. A vigência das decisões é gravada no fim da consolidação, com os efeitos lidos
+    não foi ligado vira alerta. A peça que responde a um documento não ingerido, segundo a leitura da IA, e a
+    referência do MAP a um documento não ingerido viram a sugestão de ingeri-lo (citacao_nao_ingerida, 0046). A vigência das decisões é gravada no fim da consolidação, com os efeitos lidos
     nas peças (concluir_consolidacao)."""
     Residuo = ResiduoVinculo.Situacao
     alertas = []
     com_citacao = citados.citantes(execucao)  # já têm o aviso preciso da preparação (sintese/docs/0040)
     for r in ResiduoVinculo.objects.filter(execucao=execucao).exclude(
-            situacao__in=(Residuo.VINCULADA, Residuo.SEM_VINCULO, Residuo.CONTEXTO)).select_related('documento').order_by('documento__chave_ordem'):
+            situacao__in=(Residuo.VINCULADA, Residuo.SEM_VINCULO, Residuo.CONTEXTO, Residuo.NAO_INGERIDA)).select_related('documento').order_by('documento__chave_ordem'):
         d = r.documento
         if r.situacao == Residuo.INDETERMINADA and d.id_documento in com_citacao:
             continue
@@ -300,7 +303,7 @@ def concluir_vinculacao(execucao):
         alertas.append(Alerta(execucao=execucao, regra='vinculo_indeterminado', nivel=nivel,
                               documentos=[d.id_documento],
                               mensagem=f'Evento {d.numero_exibido} ({d.descricao or "tipo não informado"}): {texto}'))
-    Alerta.objects.bulk_create(alertas)
+    Alerta.objects.bulk_create([*alertas, *citados.alertas_da_ligacao(execucao)])
     _transicionar(execucao, Estado.VINCULANDO, Estado.VINCULADA)
 
 

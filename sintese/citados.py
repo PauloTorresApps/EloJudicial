@@ -9,6 +9,10 @@ vínculo indeterminado.
 
 Ficam de fora os documentos formais (ciência, intimação, mandado: sintese/dados/tipos_formais.toml) e os de áudio,
 vídeo e imagem, que não dão texto para a síntese.
+
+Na ligação (sintese/docs/0046), a mesma sugestão vem também da leitura da IA, sem a palavra "evento": a peça que o
+modelo diz responder a um candidato não ingerido (resíduo "nao_ingerida") e o vínculo achado pela IA (referência do
+MAP ou escolha da camada 4) para um documento não ingerido. O alerta é o mesmo, gravado ao fim da ligação, e a tela da síntese pronta oferece ingeri-los.
 """
 
 import re
@@ -48,7 +52,7 @@ def texto_da_peca(documento):
     return '\n'.join(partes)
 
 
-def _aproveitavel(documento):
+def aproveitavel(documento):
     return (documento.situacao == DocumentoAnalisado.Situacao.NAO_INGERIDO and not tipo_formal(documento.descricao)
             and not (documento.mimetype or '').lower().startswith(SEM_TEXTO))
 
@@ -58,7 +62,7 @@ def procurar(execucao):
     documentos = list(execucao.documentos.order_by('chave_ordem'))
     faltantes = {}
     for d in documentos:
-        if d.evento is not None and _aproveitavel(d):
+        if d.evento is not None and aproveitavel(d):
             faltantes.setdefault(d.evento, []).append(d)
     if not faltantes:
         return []
@@ -88,6 +92,39 @@ def alertas(execucao):
             mensagem=f'Evento {c.citante.numero_exibido} ({c.citante.descricao or "tipo não informado"}) cita '
                      f'{"os eventos" if plural else "o evento"} {eventos}, com documentos não ingeridos: '
                      f'{_rotulos(c.faltantes)}. Ingira-os para a síntese ter o que a peça cita.'))
+    return saida
+
+
+def _ja_avisados(execucao):
+    """Os pares (citante, não ingerido) que já têm alerta."""
+    return {(a.documentos[0], i) for a in execucao.alertas.filter(regra=REGRA) for i in a.documentos[1:]}
+
+
+def alertas_da_ligacao(execucao):
+    """Os alertas `citacao_nao_ingerida` (não gravados) que vêm da leitura da IA (sintese/docs/0046): o resíduo que
+    aponta um candidato não ingerido e os vínculos achados pela IA (referência do MAP ou escolha da camada 4) a um
+    documento não ingerido. Sem repetir o que a preparação já avisou pelo "evento N"."""
+    from .models import ResiduoVinculo, Vinculo
+    avisados = _ja_avisados(execucao)
+    documentos = {d.id_documento: d for d in execucao.documentos.all()}
+    pares = []  # (citante, faltante, como)
+    for r in (ResiduoVinculo.objects.filter(execucao=execucao, situacao=ResiduoVinculo.Situacao.NAO_INGERIDA)
+              .select_related('documento')):
+        if (faltante := documentos.get(r.documento_citado)) is not None:
+            pares.append((r.documento, faltante, 'responde, segundo a leitura da IA, a'))
+    for v in (Vinculo.objects.filter(execucao=execucao, camada__in=(Vinculo.Camada.EXTRACAO, Vinculo.Camada.RESIDUO))
+              .select_related('origem', 'destino')):
+        pares.append((v.origem, v.destino, 'cita'))
+    saida = []
+    for citante, faltante, como in sorted(pares, key=lambda p: (p[0].chave_ordem, p[1].chave_ordem)):
+        par = (citante.id_documento, faltante.id_documento)
+        if par in avisados or not aproveitavel(faltante):
+            continue
+        avisados.add(par)
+        saida.append(Alerta(
+            execucao=execucao, regra=REGRA, nivel=Alerta.Nivel.AVISO, documentos=list(par),
+            mensagem=f'Evento {citante.numero_exibido} ({citante.descricao or "tipo não informado"}) {como} '
+                     f'{_rotulos([faltante])}, não ingerido. Ingira-o para a síntese conferir a que a peça se refere.'))
     return saida
 
 

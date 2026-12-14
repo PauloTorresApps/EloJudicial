@@ -144,7 +144,8 @@ def vincular_peca(self, documento_id, candidatos):
         logger.exception('documento=%s: erro na vinculação', documento_id)
         desfecho = residuo.Desfecho(ResiduoVinculo.Situacao.FALHOU, motivo='Erro interno na vinculação.')
     logger.info('execucao=%s documento=%s: vínculo %s', documento.execucao_id, documento_id, desfecho.situacao)
-    if fluxo.registrar_residuo(documento, desfecho.situacao, candidatos, desfecho.vinculo, desfecho.motivo):
+    if fluxo.registrar_residuo(documento, desfecho.situacao, candidatos, desfecho.vinculo, desfecho.motivo,
+                               desfecho.citado):
         _seguir_se_vinculada(documento.execucao_id)
 
 

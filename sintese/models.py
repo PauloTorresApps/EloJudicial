@@ -391,6 +391,7 @@ class ResiduoVinculo(Imutavel):
         VINCULADA = 'vinculada', 'Vinculada'
         SEM_VINCULO = 'sem_vinculo', 'Não se refere a peça anterior'
         CONTEXTO = 'contexto', 'Refere-se ao contexto do processo'
+        NAO_INGERIDA = 'nao_ingerida', 'Responde a documento não ingerido'
         INDETERMINADA = 'indeterminada', 'Indeterminada'
         BLOQUEADA = 'bloqueada', 'Bloqueada por sigilo'
         FALHOU = 'falhou', 'Falhou'
@@ -401,6 +402,9 @@ class ResiduoVinculo(Imutavel):
     situacao = models.CharField('situação', max_length=20, choices=Situacao)
     candidatos = models.JSONField('candidatos (id_documento)', default=list, blank=True)
     motivo = models.CharField('motivo', max_length=500, blank=True, help_text='Por que falhou (sem conteúdo do processo).')
+    documento_citado = models.CharField('documento não ingerido indicado', max_length=100, blank=True,
+                                        help_text='id_documento do candidato não ingerido a que a peça responde '
+                                                  '(situação "nao_ingerida"; sintese/docs/0046).')
     criado_em = models.DateTimeField('em', auto_now_add=True)
 
     class Meta:

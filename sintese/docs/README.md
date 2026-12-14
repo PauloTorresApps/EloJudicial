@@ -59,6 +59,7 @@ O fluxo completo da síntese (da solicitação à revisão do dono), em diagrama
 | [0043](0043-prompt-do-narrar-reescrito.md) | Prompt padrão do sintese-narrar reescrito; fechamento e ressalvas fora da conferência de ordem | Aceita | 2026-12-11 |
 | [0044](0044-prompt-do-consolidar-reescrito.md) | Prompt padrão do sintese-consolidar reescrito; o efeito lido no texto é sempre registrado | Aceita | 2026-12-11 |
 | [0045](0045-temperatura-por-etapa.md) | Temperatura por etapa: zero na extração, ligação e estado; 0,15 na redação | Aceita | 2026-12-11 |
+| [0046](0046-ligacao-sugere-ingerir-documento-nao-ingerido.md) | A ligação pela IA sugere ingerir o documento não ingerido a que a peça responde | Aceita | 2026-12-14 |
 
 ## Decisões em aberto
 

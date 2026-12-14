@@ -1,6 +1,6 @@
 # O que falta concluir
 
-Situação em 2026-12-11. Ponto de partida para retomar o trabalho em qualquer computador.
+Situação em 2026-12-14. Ponto de partida para retomar o trabalho em qualquer computador.
 
 Cada item diz **o que é**, **por que importa**, **o que precisa vir de você** e **o que acontece depois**. Os itens
 estão agrupados pelo tipo de providência: decisão, material, autorização de gasto e teste no tribunal. A seção F
@@ -11,7 +11,10 @@ reúne o que pode ser feito sem você.
 ## Onde paramos
 
 - **Síntese** ([sintese.md](sintese.md)): etapas S0 a S11 prontas. Falta o C4 (item B1). As decisões estão em
-  [sintese/docs](../sintese/docs/README.md), até a ADR 0045.
+  [sintese/docs](../sintese/docs/README.md), até a ADR 0046.
+- **Ligação sugere ingerir o que falta** (2026-12-14, ADR 0046): a peça que responde a um documento não ingerido,
+  segundo a leitura da IA, e o vínculo achado pela IA para um documento não ingerido viram o aviso
+  `citacao_nao_ingerida`, com o botão de ingerir e atualizar. Nasceu da análise do item A6.
 - **Olhadinha** ([olhadinha.md](olhadinha.md)): implementada (E1 a E9). Em 2026-12-11 entraram o grupo do MP que
   não é parte, a data e o local da audiência marcada e o "conforme a movimentação do evento N" (ADR 0036).
   "Abrir prazo" fica no pedido de dilação, e outros tribunais seguem adiados (`judicial/0020`).
@@ -26,7 +29,7 @@ reúne o que pode ser feito sem você.
   de valer.
 - **Avaliação com casos fictícios**: os 8 casos conferem (ADRs 0034 e 0035). Para rodar de novo:
   `docker compose exec -T web python manage.py avaliar_sintese` (sem custo) ou com `--gerar` (gasta).
-- **Testes**: 1008, todos verdes (`docker compose exec -T web python manage.py test`).
+- **Testes**: 1012, todos verdes (`docker compose exec -T web python manage.py test`).
 
 ---
 
@@ -43,12 +46,20 @@ Ficaram em aberto desde o começo, e nenhuma bloqueia o uso atual:
 
 ---
 
-### A6. Modelo do perfil de ligação (`sintese-vincular`)
-- **O que é:** sobram 3 peças "indeterminadas" no 5000976-87.2013.8.27.2733 (38.1, 81.1 e 81.2; a 111.1 cita
-  a certidão 109.1, não ingerida, e agora vira o aviso preciso da ADR 0040). Pode ser
-  limite do modelo (Claude Haiku 5.5) ou do que o sistema oferece a ele (só os 8 documentos mais próximos).
-- **O que preciso de você:** dizer se quer que eu leia essas peças e diga qual das duas é a causa (sem custo), ou
-  se prefere testar um modelo maior no admin. A ligação já custa cerca de 40% da síntese.
+### A6. Peças indeterminadas do 5000976-87.2013.8.27.2733 (analisadas em 2026-12-14)
+- **Conclusão:** só uma das peças é limite do modelo, e trocar o modelo não compensa.
+  - 37.1 já vira contexto pela ADR 0039.
+  - 38.1 responde à cota 33.1, não ingerida: resolvida pela ADR 0046.
+  - 81.1 é a petição de progressão que cita "o cálculo juntado no evento 74". O modelo tinha o que precisava e
+    errou. Antes disso, a leitura do MAP veio vazia: `sentenca`, autor MP, sem resumo, sem fatos e sem itens, e a
+    conferência aceitou. Por isso o pedido de progressão não entra na síntese.
+  - 81.2 é a certidão carcerária anexa à 81.1. Nenhuma regra liga o anexo à peça principal do mesmo evento, e o
+    resumo da 81.1 que o modelo recebeu estava vazio.
+- **Propostas sem custo, à espera da sua decisão:**
+  1. a conferência do MAP recusa extração com resumo vazio, ou sem fatos e sem itens numa peça de várias páginas;
+  2. ligar cada anexo do mesmo evento à peça principal ("complementa"), menos os decisórios;
+  3. pôr primeiro na lista de candidatos os documentos do evento que a peça cita.
+- **O que preciso de você:** dizer quais dessas três implementar.
 
 ---
 
@@ -129,8 +140,7 @@ Itens que funcionam em homologação, mas ainda não foram vistos em produção.
 
 ## F. O que posso fazer sem você
 
-- Acrescentar ao gabarito do caso 5 a proibição do "não foi lida na íntegra" (sem custo; a próxima avaliação vai
-  mostrar a falha até os prompts serem ajustados).
+- Nada pendente. O gabarito do caso 5 já proíbe o "não foi lida na íntegra" (commit de 2026-12-11).
 
 ---
 
@@ -141,9 +151,10 @@ Itens que funcionam em homologação, mas ainda não foram vistos em produção.
   casos.
 - Os perfis de IA de lá podem ter o prompt ajustado no admin: acrescentar ao `sintese-vincular` as duas regras
   novas de "contexto" (ADRs 0038 e 0039), trocar os prompts dos quatro perfis pelos novos (ADRs 0041 a
-  0044) e ajustar as temperaturas (ADR 0045); os textos estão em
-  `sintese/prompts_padrao/`.
-- Depois de puxar o código: `docker compose exec -T web python manage.py migrate` (migrações 0016 a 0018 da
+  0044), ajustar as temperaturas (ADR 0045) e pôr no `sintese-vincular` a regra 6, "nao_ingerido" (ADR 0046); os
+  textos estão em `sintese/prompts_padrao/`. Neste computador, o perfil já foi
+  atualizado em 2026-12-14.
+- Depois de puxar o código: `docker compose exec -T web python manage.py migrate` (migrações 0016 a 0019 da
   síntese) e
   `docker compose restart web worker worker-ia`.
 - Mudança nas tabelas `sintese/dados/*.toml` só vale depois de `docker compose restart web worker-ia`.

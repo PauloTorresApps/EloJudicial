@@ -31,7 +31,7 @@ def peca(tipo='peticao', referencias=(), resultado='nao_se_aplica', trecho=TEXTO
 
 
 def residuo(situacao='vinculado', documento=DECISAO, relacao='responde', trecho=TEXTO_PETICAO):
-    vinculado = situacao == 'vinculado'
+    vinculado = situacao in ('vinculado', 'nao_ingerido')
     return resposta({'situacao': situacao, 'documento': f'doc:{documento}' if vinculado else None,
                      'relacao': relacao if vinculado else None,
                      'trecho': {'pagina': 1, 'texto': trecho} if vinculado else None, 'justificativa': 'Porque.'})
@@ -213,6 +213,49 @@ class Residuo(BaseVinculo):
         e, _ = self.gerar(peca('despacho', trecho=texto), residuo('indeterminado'))
         self.assertEqual(ResiduoVinculo.objects.get(execucao=e, documento__id_documento=d3).situacao,
                          ResiduoVinculo.Situacao.INDETERMINADA)
+
+    def test_resposta_a_documento_nao_ingerido_vira_sugestao_de_ingerir(self):
+        # sintese/docs/0046: a decisão aprecia "o pedido do MP", e a cota do MP (evento 3) não foi ingerida
+        self.evento(3, 'COTA')  # sem texto: não ingerido
+        texto = 'Trata-se de pedido de prisão formulado pelo Ministério Público.'
+        d4 = self.evento(4, 'DECISÃO', texto=texto)
+        e, simulado = self.gerar(peca('decisao', resultado='deferido', trecho=texto),
+                                 residuo('nao_ingerido', documento='d3', relacao='aprecia', trecho=texto))
+        self.assertEqual((e.estado, self.vinculos(e)), (Estado.VINCULADA, []))
+        r = ResiduoVinculo.objects.get(execucao=e, documento__id_documento=d4)
+        self.assertEqual((r.situacao, r.documento_citado), (ResiduoVinculo.Situacao.NAO_INGERIDA, 'd3'))
+        self.assertIn('[doc:d3] evento 3.1 — COTA (NÃO INGERIDO', self.corpo(simulado, 1)['messages'][-1]['content'])
+        alerta = e.alertas.get(regra='citacao_nao_ingerida')
+        self.assertEqual((alerta.nivel, alerta.documentos), (Alerta.Nivel.AVISO, [d4, 'd3']))
+        self.assertIn('responde, segundo a leitura da IA, a 3.1 (COTA), não ingerido', alerta.mensagem)
+        self.assertFalse(e.alertas.filter(regra='vinculo_indeterminado').exists())
+
+    def test_nao_ingerido_so_para_candidato_nao_ingerido(self):
+        self.evento(3, 'PETIÇÃO', texto=TEXTO_PETICAO)
+        texto = 'Diga o MP.'
+        d4 = self.evento(4, 'DESPACHO', texto=texto)
+        e, simulado = self.gerar(peca(referencias=[(DECISAO, 'responde')]), peca('despacho', trecho=texto),
+                                 residuo('nao_ingerido', documento='d3', trecho=texto), residuo('sem_vinculo'))
+        self.assertIn('nao_ingerido só vale para candidato marcado como não ingerido',
+                      self.corpo(simulado, 3)['messages'][-1]['content'])
+        r = ResiduoVinculo.objects.get(execucao=e, documento__id_documento=d4)
+        self.assertEqual((r.situacao, r.documento_citado), (ResiduoVinculo.Situacao.SEM_VINCULO, ''))
+
+    def test_vinculo_seguro_a_documento_nao_ingerido_fica_e_sugere_ingerir(self):
+        d3 = self.evento(3, 'PETIÇÃO', texto=TEXTO_PETICAO)  # a decisão (evento 2) não foi ingerida
+        e, _ = self.gerar(peca(), residuo())
+        self.assertEqual(self.vinculos(e), [(d3, DECISAO, 'responde', Camada.RESIDUO)])
+        self.assertEqual(e.alertas.get(regra='citacao_nao_ingerida').documentos, [d3, DECISAO])
+
+    def test_referencia_do_map_a_documento_nao_ingerido_sugere_ingerir_sem_repetir(self):
+        self.evento(3, 'CERTIDÃO')  # não ingerida
+        d4 = self.evento(4, 'DESPACHO', texto='Diga o MP sobre a certidão retro.')
+        d5 = self.evento(5, 'DESPACHO', texto='Diga o MP sobre a certidão do evento 3.')
+        e, _ = self.gerar(peca('despacho', [('d3', 'menciona')], trecho='Diga o MP sobre a certidão retro.'),
+                          peca('despacho', [('d3', 'menciona')], trecho='Diga o MP sobre a certidão do evento 3.'))
+        avisos = [(a.documentos, a.mensagem) for a in e.alertas.filter(regra='citacao_nao_ingerida').order_by('pk')]
+        self.assertEqual([d for d, _ in avisos], [[d5, 'd3'], [d4, 'd3']])  # o do d5 veio da preparação (0040)
+        self.assertIn('Evento 4.1 (DESPACHO) cita 3.1 (CERTIDÃO), não ingerido', avisos[1][1])
 
     def test_documento_fora_dos_candidatos_ou_trecho_inventado_pede_de_novo(self):
         self.evento(3, 'PETIÇÃO', texto=TEXTO_PETICAO)
