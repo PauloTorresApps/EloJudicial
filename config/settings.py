@@ -317,6 +317,8 @@ SINTESE = {
     # FALHOU (maior que a tarefa mais longa).
     'LIMITES': {
         'preparar_execucao': 10 * 60,
+        # A ordem dos documentos de um evento (sintese/docs/0048): OPENROUTER_TIMEOUT × 3 tentativas de esquema.
+        'ordenar_evento': 12 * 60,
         # OPENROUTER_TIMEOUT (180 s) × 3 tentativas de esquema × 2 perfis (principal e reforço).
         'mapear_unidade': 20 * 60,
         'vincular_execucao': 5 * 60,

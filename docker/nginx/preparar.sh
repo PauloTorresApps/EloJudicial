@@ -2,6 +2,11 @@
 # Executado pelo entrypoint oficial do nginx antes de gerar a configuração.
 set -eu
 
+# 0) Sockets que sobraram de uma parada brusca: o nginx não apaga um socket unix que já
+#    existe e falha com "bind() ... (98: Address in use)". Neste ponto nenhum nginx está
+#    rodando no contêiner, então qualquer .sock em /run/nginx é resto.
+rm -f /run/nginx/*.sock
+
 CERTS=/etc/nginx/certs
 mkdir -p "$CERTS"
 

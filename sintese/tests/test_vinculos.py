@@ -6,7 +6,7 @@ from django.test import SimpleTestCase
 
 from judicial.models import DocumentoProcesso, Movimento
 from sintese import execucao as fluxo
-from sintese import tasks, vigencia
+from sintese import tasks, vigencia, vinculos
 from sintese.models import Alerta, Execucao, MovimentoAnalisado, ResiduoVinculo, StatusDecisao, Vinculo
 from sintese.tabelas import eventos_referidos
 from sintese.tests.test_fonte import DECISAO, INICIAL
@@ -26,7 +26,9 @@ def peca(tipo='peticao', referencias=(), resultado='nao_se_aplica', trecho=TEXTO
         'itens': [{'tipo': t, 'descricao': 'Item.', 'destinatario': None, 'prazo_dias': d,
                    'trecho': {'pagina': 1, 'texto': trecho}} for t, d in itens],
         'incertezas': [],
-        'referencias': [{'documento': f'doc:{d}', 'relacao': r, 'trecho': {'pagina': 1, 'texto': trecho}}
+        'referencias': [{'documento': f'doc:{d}', 'relacao': r,
+                         'resultado': resultado if r == 'aprecia' else 'nao_se_aplica',
+                         'trecho': {'pagina': 1, 'texto': trecho}}
                         for d, r in referencias]})
 
 
@@ -351,3 +353,35 @@ class Vigencia(BaseVinculo):
         """Sem extração, o tipo vem da natureza pela tabela de tipos decisórios."""
         e, _ = self.gerar()
         self.assertEqual(self.status(e), {DECISAO: Situacao.VIGENTE})
+
+
+class ResultadoDaReferencia(BaseVinculo):
+    """Cada referência leva o resultado do seu comando (sintese/docs/0049)."""
+
+    def mapa(self, *referencias):
+        return resposta({
+            'tipo_de_ato': 'decisao', 'autor': 'juizo', 'resumo': 'Resumo.', 'resultado': 'homologado', 'fatos': [],
+            'itens': [], 'incertezas': [],
+            'referencias': [{'documento': f'doc:{d}', 'relacao': relacao, 'resultado': resultado,
+                             'trecho': {'pagina': 1, 'texto': TEXTO_PETICAO}} for d, relacao, resultado in referencias]})
+
+    def test_decisao_com_dois_comandos(self):
+        """A 141.1 do 5000976-87.2013.8.27.2733: homologa o cálculo do evento 129 e, quanto ao pedido do evento 133, só
+        intima o MP e a defesa. O "aprecia" sem decisão vira "menciona"; o homologado fica só com o cálculo."""
+        self.evento(3, 'DECISÃO', texto=TEXTO_PETICAO)
+        e, _ = self.gerar(self.mapa((DECISAO, 'aprecia', 'homologado'), (INICIAL, 'aprecia', 'nao_se_aplica')))
+        lista = list(Vinculo.objects.filter(execucao=e).select_related('origem', 'destino'))
+        self.assertEqual({v.destino.id_documento: (v.relacao, v.resultado) for v in lista},
+                         {DECISAO: ('aprecia', 'homologado'), INICIAL: ('menciona', 'nao_se_aplica')})
+        pecas = vinculos.Pecas(e)
+        self.assertEqual({v.destino.id_documento: pecas.resultado_do_vinculo(v) for v in lista},
+                         {DECISAO: 'homologado', INICIAL: ''})
+
+    def test_sem_o_resultado_da_referencia_vale_o_da_peca(self):
+        """Vínculo de outra camada ou de extração anterior à 0049: o resultado da peça inteira, como antes."""
+        self.evento(3, 'DECISÃO', texto=TEXTO_PETICAO)
+        e, _ = self.gerar(self.mapa((DECISAO, 'aprecia', 'homologado')))
+        pecas = vinculos.Pecas(e)
+        origem = e.documentos.get(id_documento='d3')
+        self.assertEqual(pecas.resultado_do_vinculo(Vinculo(origem=origem, resultado='')), 'homologado')
+        self.assertEqual(vinculos.relacao_da_referencia({'relacao': 'aprecia'}), 'aprecia')

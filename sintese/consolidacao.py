@@ -85,7 +85,9 @@ class Contexto:
                       + (f' (prazo: {i["prazo_dias"]} dias)' if i['prazo_dias'] else '') for i in extracao['itens'])
         for v in self.vinculos:
             if v.origem_id == d.pk:
-                linhas.append(f'  {v.relacao} [doc:{v.destino.id_documento}] (evento {v.destino.numero_exibido})')
+                decidiu = self.pecas.resultado_do_vinculo(v) if v.resultado else ''  # sintese/docs/0049
+                linhas.append(f'  {v.relacao} [doc:{v.destino.id_documento}] (evento {v.destino.numero_exibido})'
+                              + (f', resultado: {decidiu}' if decidiu else ''))
         if situacao := self.decisoes.get(d.id_documento):
             linhas.append(f'  vigência: {situacao}')
         return '\n'.join(linhas)

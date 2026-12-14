@@ -35,6 +35,7 @@ class Execucao(models.Model):
     class Estado(models.TextChoices):
         PREPARANDO = 'preparando', 'Preparando'
         PREPARADA = 'preparada', 'Retrato e índice prontos'
+        ORDENANDO = 'ordenando', 'Ordenando os documentos de cada evento'
         MAPEANDO = 'mapeando', 'Analisando as peças'
         MAPEADA = 'mapeada', 'Peças analisadas'
         VINCULANDO = 'vinculando', 'Ligando as peças'
@@ -76,6 +77,10 @@ class Execucao(models.Model):
         'intimações consultadas em', null=True, blank=True,
         help_text='A última consulta completa aos avisos do tribunal antes da cópia.',
     )
+    eventos_por_ordenar = models.PositiveIntegerField(
+        'eventos por ordenar', default=0,
+        help_text='Contador do fan-in da ordem dos documentos de cada evento (sintese/docs/0048).',
+    )
     unidades_restantes = models.PositiveIntegerField(
         'unidades por analisar', default=0,
         help_text='Contador do fan-in do MAP (sintese/docs/0002): a tarefa que o leva a zero avança a execução.',
@@ -98,7 +103,10 @@ class Execucao(models.Model):
                                               help_text='0 a 100, pelos alertas (sintese/dados/verificacao.toml).')
     versao_escore = models.PositiveSmallIntegerField('versão da fórmula do escore', null=True, blank=True)
     indice = models.TextField('índice do processo', blank=True)
-    indice_sha256 = models.CharField('SHA-256 do índice', max_length=64, blank=True)
+    indice_sha256 = models.CharField(
+        'SHA-256 do índice', max_length=64, blank=True,
+        help_text='O do índice da preparação, antes da ordem dos documentos de cada evento (sintese/docs/0048): é o que '
+                  'o replay compara.')
     criada_em = models.DateTimeField('criada em', auto_now_add=True)
 
     class Meta:
@@ -272,6 +280,49 @@ class Extracao(Imutavel):
         return f'Extração #{self.pk}'
 
 
+class OrdemDoEvento(Imutavel):
+    """A ordem dos documentos de um evento, avaliada pelo modelo de IA antes da indexação (sintese/docs/0048).
+
+    Uma por (execução, evento) com dois ou mais documentos com texto; criada uma vez, ao fim (o que move o contador
+    eventos_por_ordenar). Também é o cache: a ordem já avaliada para o mesmo dono, o mesmo conteúdo enviado (chave) e o
+    mesmo retrato do perfil é reaproveitada, sem nova chamada.
+    """
+
+    class Situacao(models.TextChoices):
+        ORDENADA = 'ordenada', 'Ordenada pelo modelo de IA'
+        REAPROVEITADA = 'reaproveitada', 'Ordem reaproveitada'
+        FALHOU = 'falhou', 'Ficou a ordem do tribunal'
+        BLOQUEADA = 'bloqueada', 'Bloqueada por sigilo'
+
+    COM_ORDEM = (Situacao.ORDENADA, Situacao.REAPROVEITADA)
+
+    execucao = models.ForeignKey(Execucao, on_delete=models.CASCADE, related_name='ordens', verbose_name='execução')
+    evento = models.PositiveIntegerField('evento')
+    situacao = models.CharField('situação', max_length=20, choices=Situacao)
+    documentos = models.JSONField(
+        'documentos na ordem', default=list, blank=True,
+        help_text='[{documento, data_do_ato, motivo}] na ordem avaliada (id_documento, sem o prefixo doc:).')
+    justificativa = models.TextField('justificativa', blank=True)
+    chave = models.CharField('SHA-256 do conteúdo enviado', max_length=64)
+    retrato_hash = models.CharField('hash do retrato do perfil', max_length=64, blank=True)
+    geracao = models.ForeignKey('openrouter.Geracao', on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name='+', verbose_name='geração')
+    motivo = models.CharField('motivo', max_length=500, blank=True, help_text='Por que falhou (sem conteúdo do processo).')
+    criado_em = models.DateTimeField('em', auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'ordem do evento'
+        verbose_name_plural = 'ordens dos eventos'
+        constraints = [models.UniqueConstraint(fields=['execucao', 'evento'], name='ordem_do_evento_unica')]
+
+    def __str__(self):
+        return f'Ordem do evento #{self.pk}'
+
+    @property
+    def ids(self):
+        return [d['documento'] for d in self.documentos]
+
+
 class MapeamentoUnidade(Imutavel):
     """O resultado do MAP de uma unidade nesta execução; criado uma vez, ao fim (o que move o contador)."""
 
@@ -361,6 +412,10 @@ class Vinculo(Imutavel):
     destino = models.ForeignKey(DocumentoAnalisado, on_delete=models.CASCADE, related_name='vinculos_de_entrada',
                                 verbose_name='destino')
     relacao = models.CharField('relação', max_length=20)
+    resultado = models.CharField(
+        'resultado', max_length=30, blank=True,
+        help_text='O que a origem decidiu sobre o destino, pela leitura da referência (sintese/docs/0049): homologado, '
+                  'deferido... ou nao_se_aplica. Vazio: sem essa leitura (outras camadas, extrações anteriores à 0049).')
     camada = models.CharField('camada', max_length=20, choices=Camada)
     confianca = models.CharField('confiança', max_length=10, choices=Confianca)
     evidencia = models.CharField('evidência', max_length=500, blank=True)

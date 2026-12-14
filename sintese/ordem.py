@@ -1,16 +1,24 @@
 """Retrato do processo numa execução (planos/sintese.md, S1.3 e S1.4): um DocumentoAnalisado por documento,
 na ordem do processo, um MovimentoAnalisado por evento e os alertas de numeração, integridade, sigilo e cobertura.
 
-Determinístico (regra R1): a ordem vem dos metadados do tribunal (judicial/docs/0007), nunca da LLM.
+Determinístico (regra R1): a ordem dos eventos vem dos metadados do tribunal (judicial/docs/0007). Dentro de um
+evento, a ordem dos documentos é avaliada depois pelo modelo de IA (sintese.ordenacao, sintese/docs/0048); daqui
+saem o que vai a ele (eventos_a_ordenar, bloco_do_evento) e a reindexação com a resposta (aplicar_ordens).
 """
 
+import hashlib
+import re
+
 from django.db import transaction
+from django.db.models import F
 
 from . import fonte as _fonte
 from .fonte import formatar_numero_processo
 from .comum import numero_exibido
-from .models import Alerta, DocumentoAnalisado, MovimentoAnalisado
+from .esquemas import VERSAO_ORDEM_DO_EVENTO
+from .models import Alerta, DocumentoAnalisado, Execucao, MovimentoAnalisado, OrdemDoEvento
 from .tabelas import eventos_referidos, marcacao, natureza_do_documento
+from .unidades import montar_texto
 
 Situacao = DocumentoAnalisado.Situacao
 Nivel = Alerta.Nivel
@@ -141,3 +149,111 @@ def _documentos_excluidos(execucao, fonte):
 
 def _lista(documentos):
     return ', '.join(numero_exibido(d.evento, d.sequencia) for d in documentos)
+
+
+# --- ordem dos documentos de cada evento (sintese/docs/0048) --------------------------------------
+
+# Provisório: quanto de cada documento vai ao modelo para ordenar o evento. O documento curto vai inteiro; o longo,
+# o começo (cabeçalho, identificação do ato) e o fim (data e assinatura), onde a data do ato costuma estar.
+CARACTERES_INTEGRAIS = 6_000
+CARACTERES_DO_COMECO = 3_000
+CARACTERES_DO_FIM = 2_000
+OMISSAO = '\n[… trecho omitido …]\n'
+DESLOCAMENTO = 1_000_000  # posição provisória na troca, para não colidir com a restrição de unicidade
+
+
+def eventos_a_ordenar(execucao):
+    """{evento: [documentos na ordem do tribunal]} dos eventos com dois ou mais documentos com texto (dentro do teto
+    de sigilo: os acima dele são BLOQUEADO). Os sem texto, não ingeridos e bloqueados não entram e ficam onde estão."""
+    por_evento = {}
+    for d in execucao.documentos.filter(situacao__in=DocumentoAnalisado.COM_TEXTO, evento__isnull=False,
+                                        arquivo__isnull=False).order_by('chave_ordem'):
+        por_evento.setdefault(d.evento, []).append(d)
+    return {evento: docs for evento, docs in por_evento.items() if len(docs) >= 2}
+
+
+def _trecho(texto):
+    if len(texto) <= CARACTERES_INTEGRAIS:
+        return texto
+    return texto[:CARACTERES_DO_COMECO].rstrip() + OMISSAO + texto[-CARACTERES_DO_FIM:].lstrip()
+
+
+def bloco_do_evento(execucao, evento, documentos):
+    """O que vai ao modelo, depois do índice: o evento e, de cada documento, o cabeçalho e o texto (inteiro ou o
+    começo e o fim), na ordem do tribunal. Estável byte a byte: é a base da chave do cache."""
+    usuario = execucao.sintese.usuario
+    movimento = execucao.movimentos.filter(numero=evento).first()
+    descricao = movimento.descricao if movimento and movimento.descricao else 'sem descrição'
+    partes = [f'EVENTO {evento} — {descricao}. Documentos na ordem em que o tribunal os numerou:']
+    for d in documentos:
+        paginas = [p for p in _fonte.paginas(usuario, d.arquivo_id) if p.texto and p.texto.strip()]
+        texto = _trecho(montar_texto(paginas)) if paginas else '(sem texto)'
+        partes.append(f'=== DOCUMENTO [doc:{d.id_documento}] evento {d.numero_exibido} — {d.rotulo or "—"} — '
+                      f'{d.descricao or "tipo não informado"}; {d.paginas} página(s)\n{texto}')
+    return '\n\n'.join(partes)
+
+
+def chave_do_bloco(bloco):
+    """A chave do cache da ordem: o conteúdo enviado (sem o índice) e a versão do esquema."""
+    return hashlib.sha256(f'{VERSAO_ORDEM_DO_EVENTO}\n{bloco}'.encode('utf-8')).hexdigest()
+
+
+def aplicar_ordens(execucao):
+    """Reindexa a execução pelas ordens avaliadas (OrdemDoEvento): a posição no processo (chave_ordem) e as linhas
+    do índice dos documentos de cada evento passam a seguir a ordem dos atos. Os documentos que não foram ao modelo
+    ficam onde estavam; os ordenados trocam de lugar entre si. A numeração do tribunal (evento.sequência) não muda.
+
+    É a única escrita sobre o retrato depois da preparação (sintese/docs/0048): acontece uma vez, antes do MAP, quando
+    nenhuma etapa usou a posição ainda. Grava um alerta por evento reordenado e por evento que ficou na ordem do
+    tribunal por falha. Chame com a execução travada."""
+    documentos = {d.id_documento: d for d in execucao.documentos.all()}
+    novas, alertas, linhas_do_indice = {}, [], {}
+    for o in execucao.ordens.order_by('evento'):
+        if o.situacao not in OrdemDoEvento.COM_ORDEM:
+            alertas.append(Alerta(
+                execucao=execucao, regra='ordem_do_evento_nao_avaliada', nivel=Alerta.Nivel.AVISO,
+                mensagem=f'Evento {o.evento}: os documentos ficaram na ordem do tribunal, que pode não ser a dos atos. '
+                         f'{o.motivo}'.strip()[:2000]))
+            continue
+        ordenados = [documentos[i] for i in o.ids if i in documentos]
+        atuais = sorted(ordenados, key=lambda d: d.chave_ordem)
+        if [d.pk for d in ordenados] == [d.pk for d in atuais]:
+            continue
+        for documento, posicao in zip(ordenados, [d.chave_ordem for d in atuais]):
+            novas[documento.pk] = posicao
+        linhas_do_indice[o.evento] = ordenados
+        alertas.append(Alerta(
+            execucao=execucao, regra='ordem_do_evento', nivel=Alerta.Nivel.INFO,
+            documentos=[d.id_documento for d in ordenados],
+            mensagem=f'Evento {o.evento}: os documentos foram postos na ordem dos atos, pela data e pelo conteúdo, '
+                     f'avaliada pelo modelo de IA: {_lista(ordenados)}. A numeração do tribunal não muda.'))
+    with transaction.atomic():
+        if novas:
+            # O retrato é imutável pelo manager (comum.Imutavel); esta troca é a exceção da 0048.
+            base = DocumentoAnalisado._base_manager.filter(execucao=execucao)
+            base.filter(pk__in=novas).update(chave_ordem=F('chave_ordem') + DESLOCAMENTO)
+            for pk, posicao in novas.items():
+                base.filter(pk=pk).update(chave_ordem=posicao)
+            Execucao.objects.filter(pk=execucao.pk).update(
+                indice=reordenar_indice(execucao.indice, linhas_do_indice.values()))
+        Alerta.objects.bulk_create(alertas)
+
+
+def reordenar_indice(texto, grupos):
+    """O índice com as linhas dos documentos de cada grupo (lista de documentos na ordem nova) trocadas entre si, nos
+    lugares que já ocupavam. A linha de um documento começa pelo seu [doc:<id>], único no índice (a que cita outro,
+    "anexo de [doc:...]", o cita depois)."""
+    linhas = texto.split('\n')
+    primeira = {i: m.group(1) for i, linha in enumerate(linhas) if (m := _MARCA.search(linha))}
+    for ordenados in grupos:
+        ids = [d.id_documento for d in ordenados]
+        lugares = sorted(i for i, id_documento in primeira.items() if id_documento in ids)
+        if len(lugares) != len(ids):
+            continue  # índice diferente do esperado: não mexe
+        por_id = {primeira[i]: linhas[i] for i in lugares}
+        for i, id_documento in zip(lugares, ids):
+            linhas[i] = por_id[id_documento]
+    return '\n'.join(linhas)
+
+
+_MARCA = re.compile(r'\[doc:([^\]]+)\]')

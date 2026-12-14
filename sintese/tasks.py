@@ -13,8 +13,9 @@ from django.conf import settings
 from django.db import transaction
 
 from . import execucao as fluxo
-from . import consolidacao, llm, mapeamento, progresso, residuo
-from .models import DocumentoAnalisado, EstadoFase, Execucao, Fase, MapeamentoUnidade, ResiduoVinculo, UnidadeAnalise
+from . import consolidacao, llm, mapeamento, ordenacao, progresso, residuo
+from .models import (DocumentoAnalisado, EstadoFase, Execucao, Fase, MapeamentoUnidade, OrdemDoEvento, ResiduoVinculo,
+                     UnidadeAnalise)
 
 logger = logging.getLogger(__name__)
 Situacao = MapeamentoUnidade.Situacao
@@ -54,15 +55,53 @@ def preparar_execucao(execucao_id):
 
 
 def aprovar(execucao, usuario):
-    """O dono aprovou a estimativa: PREPARADA → MAPEANDO e o MAP na fila."""
+    """O dono aprovou a estimativa: a ordem dos documentos de cada evento e, depois, o MAP."""
     with transaction.atomic():
-        return iniciar_mapeamento(execucao, autor=usuario)
+        iniciar_analise(execucao, autor=usuario)
 
 
 def aprovar_replay(execucao):
-    """O replay (replay_sintese) teve a estimativa aprovada no terminal: PREPARADA → MAPEANDO, sem autor."""
+    """O replay (replay_sintese) teve a estimativa aprovada no terminal: como aprovar, sem autor."""
     with transaction.atomic():
-        return iniciar_mapeamento(execucao, motivo=f'replay da execução #{execucao.replay_de_id}: estimativa aprovada no terminal')
+        iniciar_analise(execucao, motivo=f'replay da execução #{execucao.replay_de_id}: estimativa aprovada no terminal')
+
+
+def iniciar_analise(execucao, autor=None, **opcoes):
+    """Depois da aprovação: PREPARADA → ORDENANDO, com uma tarefa por evento com vários documentos com texto
+    (sintese/docs/0048); sem nenhum, direto para o MAP. Chame dentro de uma transação."""
+    eventos = fluxo.iniciar_ordenacao(execucao, autor=autor, **opcoes)
+    if eventos is None:
+        iniciar_mapeamento(execucao, autor=autor, **opcoes)
+        return
+    transaction.on_commit(lambda: [ordenar_evento.delay(execucao.pk, n) for n in eventos])
+
+
+@shared_task(bind=True, name='sintese.ordenar_evento', max_retries=None, **limites('ordenar_evento'))
+def ordenar_evento(self, execucao_id, evento):
+    """A ordem dos documentos de um evento (sintese/docs/0048); o último evento reindexa e enfileira o MAP."""
+    execucao = Execucao.objects.select_related('sintese').filter(pk=execucao_id).first()
+    if (execucao is None or execucao.estado != Execucao.Estado.ORDENANDO
+            or OrdemDoEvento.objects.filter(execucao=execucao, evento=evento).exists()):
+        return
+    configuracao = settings.SINTESE['MAP']
+    falhou = OrdemDoEvento.Situacao.FALHOU
+    try:
+        desfecho = ordenacao.ordenar(execucao, evento)
+    except llm.ErroTransitorio as exc:
+        if self.request.retries < configuracao['NOVAS_TENTATIVAS_TRANSITORIAS']:
+            raise self.retry(countdown=configuracao['ESPERA_TRANSITORIA_S'] * 2 ** self.request.retries) from None
+        desfecho = ordenacao.Desfecho(falhou, '', motivo=f'Serviço de IA indisponível ({exc}).')
+    except SoftTimeLimitExceeded:
+        desfecho = ordenacao.Desfecho(falhou, '', motivo='A avaliação da ordem passou do tempo limite.')
+    except Exception:
+        logger.exception('execucao=%s evento=%s: erro na ordem dos documentos', execucao_id, evento)
+        desfecho = ordenacao.Desfecho(falhou, '', motivo='Erro interno na avaliação da ordem.')
+    logger.info('execucao=%s evento=%s: ordem %s', execucao_id, evento, desfecho.situacao)
+    with transaction.atomic():
+        ids = fluxo.registrar_ordem(execucao_id, evento, desfecho)
+        if ids is not None:
+            transaction.on_commit(lambda: [mapear_unidade.delay(i) for i in ids])
+            _seguir_se_mapeada(execucao_id)
 
 
 def iniciar_mapeamento(execucao, autor=None, **opcoes):

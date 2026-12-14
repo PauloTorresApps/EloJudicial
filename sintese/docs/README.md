@@ -60,6 +60,10 @@ O fluxo completo da síntese (da solicitação à revisão do dono), em diagrama
 | [0044](0044-prompt-do-consolidar-reescrito.md) | Prompt padrão do sintese-consolidar reescrito; o efeito lido no texto é sempre registrado | Aceita | 2026-12-11 |
 | [0045](0045-temperatura-por-etapa.md) | Temperatura por etapa: zero na extração, ligação e estado; 0,15 na redação | Aceita | 2026-12-11 |
 | [0046](0046-ligacao-sugere-ingerir-documento-nao-ingerido.md) | A ligação pela IA sugere ingerir o documento não ingerido a que a peça responde | Aceita | 2026-12-14 |
+| [0047](0047-cache-das-analises-sem-validade-por-tempo.md) | Cache das análises sem validade por tempo: a chave já cobre texto e configuração do perfil | Aceita | 2026-12-14 |
+| [0048](0048-ordem-dos-documentos-do-evento-pelo-modelo.md) | O modelo de IA ordena os documentos de cada evento antes da indexação (exceção à R2 dentro do evento) | Aceita | 2026-12-14 |
+| [0049](0049-resultado-de-cada-referencia.md) | Cada referência da peça leva o resultado do seu comando; "aprecia" é decidir | Aceita | 2026-12-14 |
+| [0050](0050-pagina-do-trecho-corrigida.md) | Trecho literal em outra página: a página é corrigida, não a resposta recusada | Aceita | 2026-12-14 |
 
 ## Decisões em aberto
 

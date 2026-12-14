@@ -16,7 +16,7 @@ from . import (citados, estado, fases, fonte, indice, intimacoes, juncao, linha_
                verificacao, vigencia, vinculos)
 from . import perspectiva as ponto_de_vista
 from .models import (Alerta, DecisaoGate, DocumentoAnalisado, EstadoFase, Execucao, MapeamentoUnidade, NarrativaFase,
-                     ResiduoVinculo, Sintese, TransicaoExecucao, UnidadeAnalise, VersaoSintese, Vinculo)
+                     OrdemDoEvento, ResiduoVinculo, Sintese, TransicaoExecucao, UnidadeAnalise, VersaoSintese, Vinculo)
 from .tabelas import natureza_bloqueante
 
 Estado = Execucao.Estado
@@ -112,10 +112,61 @@ def _travar(execucao_id):
     return Execucao.objects.select_for_update().select_related('sintese').get(pk=execucao_id)
 
 
+# --- ordem dos documentos de cada evento: fan-in por contador (sintese/docs/0048) -------------------
+
+def iniciar_ordenacao(execucao, autor=None, motivo='estimativa de custo aprovada'):
+    """PREPARADA → ORDENANDO, com o contador = número de eventos com vários documentos com texto. Devolve os
+    eventos a enfileirar, ou None se não há o que ordenar (nenhum evento assim, ou execução sem o perfil
+    `sintese-ordenar`, como o replay de uma anterior à 0048): aí quem chama segue direto para o MAP.
+    Chame dentro de uma transação e enfileire em on_commit."""
+    with transaction.atomic():
+        execucao = _travar(execucao.pk)
+        if 'ordenar' not in (execucao.perfis or {}):
+            return None
+        eventos = sorted(ordem.eventos_a_ordenar(execucao))
+        if not eventos:
+            return None
+        _transicionar(execucao, Estado.PREPARADA, Estado.ORDENANDO, motivo=motivo, autor=autor)
+        Execucao.objects.filter(pk=execucao.pk).update(eventos_por_ordenar=len(eventos))
+    return eventos
+
+
+def registrar_ordem(execucao_id, evento, desfecho):
+    """Grava a ordem do evento e decrementa o contador; o último reindexa (ordem.aplicar_ordens) e passa ao MAP.
+    Devolve os ids das unidades a enfileirar quando foi o último, senão None. Idempotente: a segunda entrega do
+    mesmo evento não conta de novo. Chame dentro de uma transação e enfileire em on_commit."""
+    with transaction.atomic():
+        execucao = _travar(execucao_id)
+        if execucao.estado != Estado.ORDENANDO:
+            return None
+        _, criado = OrdemDoEvento.objects.get_or_create(
+            execucao=execucao, evento=evento,
+            defaults={'situacao': desfecho.situacao, 'documentos': desfecho.documentos,
+                      'justificativa': desfecho.justificativa, 'chave': desfecho.chave,
+                      'retrato_hash': desfecho.retrato_hash, 'geracao': desfecho.geracao,
+                      'motivo': desfecho.motivo[:500]})
+        if not criado:
+            return None
+        Execucao.objects.filter(pk=execucao.pk).update(eventos_por_ordenar=F('eventos_por_ordenar') - 1)
+        execucao.refresh_from_db(fields=['eventos_por_ordenar'])
+        if execucao.eventos_por_ordenar:
+            return None
+        return concluir_ordenacao(execucao)
+
+
+def concluir_ordenacao(execucao):
+    """Reindexa pela ordem avaliada e passa de ORDENANDO a MAPEANDO (a execução já travada). Uma ordem que falhou
+    nunca derruba a execução: o evento fica na ordem do tribunal, com um aviso. Devolve os ids das unidades."""
+    ordem.aplicar_ordens(execucao)
+    execucao.refresh_from_db(fields=['indice'])
+    return iniciar_mapeamento(execucao, motivo='documentos de cada evento ordenados', de=Estado.ORDENANDO)
+
+
 # --- MAP: fan-in por contador ---------------------------------------------------------------------
 
-def iniciar_mapeamento(execucao, autor=None, motivo='estimativa de custo aprovada'):
-    """PREPARADA → MAPEANDO, com o contador = número de unidades. Devolve os ids das unidades a enfileirar.
+def iniciar_mapeamento(execucao, autor=None, motivo='estimativa de custo aprovada', de=Estado.PREPARADA):
+    """PREPARADA (ou ORDENANDO, depois da ordem dos eventos) → MAPEANDO, com o contador = número de unidades.
+    Devolve os ids das unidades a enfileirar.
 
     Sem unidades, conclui na hora. Chame dentro de uma transação e enfileire em on_commit. `autor`: quem
     aprovou a estimativa de custo (D5: sempre confirmação do dono; vazio no replay, aprovado no terminal).
@@ -123,7 +174,7 @@ def iniciar_mapeamento(execucao, autor=None, motivo='estimativa de custo aprovad
     with transaction.atomic():
         execucao = _travar(execucao.pk)
         ids = list(UnidadeAnalise.objects.filter(execucao=execucao).order_by('pk').values_list('pk', flat=True))
-        _transicionar(execucao, Estado.PREPARADA, Estado.MAPEANDO, motivo=motivo, autor=autor)
+        _transicionar(execucao, de, Estado.MAPEANDO, motivo=motivo, autor=autor)
         Execucao.objects.filter(pk=execucao.pk).update(unidades_restantes=len(ids))
         if not ids:
             concluir_mapeamento(execucao)
@@ -238,8 +289,8 @@ def _reaproveitar_residuos(execucao, pendentes):
         for v in anterior.vinculos.filter(origem=r.documento, camada=Vinculo.Camada.RESIDUO).select_related('destino'):
             if destino := documentos.get(v.destino.id_documento):
                 Vinculo.objects.create(execucao=execucao, origem=documento, destino=destino, relacao=v.relacao,
-                                       camada=v.camada, confianca=v.confianca, evidencia=v.evidencia, trecho=v.trecho,
-                                       geracao=v.geracao)
+                                       resultado=v.resultado, camada=v.camada, confianca=v.confianca,
+                                       evidencia=v.evidencia, trecho=v.trecho, geracao=v.geracao)
     return {pk: c for pk, c in pendentes.items() if pk not in reaproveitados}
 
 
@@ -452,8 +503,8 @@ def concluir_sem_ia(execucao_id):
 
 # --- execução pelo usuário e confirmação (S9) -----------------------------------------------------
 
-EM_ANDAMENTO = (Estado.PREPARANDO, Estado.PREPARADA, Estado.MAPEANDO, Estado.MAPEADA, Estado.VINCULANDO,
-                Estado.VINCULADA, Estado.CONSOLIDANDO)
+EM_ANDAMENTO = (Estado.PREPARANDO, Estado.PREPARADA, Estado.ORDENANDO, Estado.MAPEANDO, Estado.MAPEADA,
+                Estado.VINCULANDO, Estado.VINCULADA, Estado.CONSOLIDANDO)
 FINAIS = (Estado.CONFIRMADA, Estado.REJEITADA, Estado.DESCARTADA, Estado.FALHOU)
 
 
@@ -473,7 +524,8 @@ def sem_andamento():
 
 def ultimo_andamento(execucao):
     datas = [execucao.criada_em]
-    for consulta, campo in ((execucao.transicoes, 'em'), (execucao.mapeamentos, 'criado_em'),
+    for consulta, campo in ((execucao.transicoes, 'em'), (execucao.ordens, 'criado_em'),
+                            (execucao.mapeamentos, 'criado_em'),
                             (execucao.residuos, 'criado_em'), (execucao.estados, 'criado_em')):
         if data := consulta.aggregate(m=Max(campo))['m']:
             datas.append(data)

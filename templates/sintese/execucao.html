@@ -44,6 +44,7 @@
         {% component "unfold/components/card.html" with title="Estimativa de custo" title_icon="payments" %}
             <p class="mb-3">A geração custa <strong class="text-important">até US$ {{ estimativa.total|floatformat:4 }}</strong>, pelos preços do catálogo (estimativa para mais).</p>
             <ul class="flex flex-col gap-1 list-disc mb-4 pl-6 text-sm">
+                {% if estimativa.eventos or estimativa.eventos_no_cache %}<li>Ordem dos documentos de cada evento: US$ {{ estimativa.ordenar|floatformat:4 }} · {{ estimativa.eventos }} evento{{ estimativa.eventos|pluralize }}{% if estimativa.eventos_no_cache %} ({{ estimativa.eventos_no_cache }} já ordenado{{ estimativa.eventos_no_cache|pluralize }} antes, sem custo){% endif %}</li>{% endif %}
                 <li>Análise das peças: US$ {{ estimativa.mapear|floatformat:4 }} · {{ estimativa.unidades }} trecho{{ estimativa.unidades|pluralize }}{% if estimativa.no_cache %} ({{ estimativa.no_cache }} já analisado{{ estimativa.no_cache|pluralize }} antes, sem custo){% endif %}</li>
                 <li>Ligação entre peças: até US$ {{ estimativa.vincular|floatformat:4 }}</li>
                 <li>Redação: US$ {{ estimativa.consolidar|floatformat:4 }} · {{ estimativa.fases }} fase{{ estimativa.fases|pluralize }}</li>

@@ -17,7 +17,7 @@ PACOTE = 'sintese'
 IGNORADOS = {'tests', 'migrations'}
 
 MODULOS_COM_LLM = {
-    'sintese.llm', 'sintese.mapeamento', 'sintese.residuo', 'sintese.consolidacao', 'sintese.tasks',
+    'sintese.llm', 'sintese.ordenacao', 'sintese.mapeamento', 'sintese.residuo', 'sintese.consolidacao', 'sintese.tasks',
     # Não é etapa do pipeline nem chama o modelo: só cria os perfis (llm.criar_perfis).
     'sintese.management.commands.criar_perfis_sintese',
     # Também não chama o modelo: só soma o uso registrado nas gerações (llm.uso_por_etapa).

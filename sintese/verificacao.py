@@ -244,12 +244,13 @@ class Verificador:
 
     def pendencia_com_decisao_posterior(self):
         """Peça com pedido ainda pendente no estado final apreciada (vínculo "aprecia") por decisão posterior que
-        tem resultado e que a consolidação não usou em nenhum pedido dessa peça. Uma decisão que aprecia a peça e
+        decidiu sobre ela (o resultado da ligação, sintese/docs/0049) e que a consolidação não usou em nenhum pedido
+        dessa peça. Uma decisão que aprecia a peça e
         decide parte dela (o recebimento da denúncia não decide a condenação) não alerta; uma decisão ignorada,
         sim. Um alerta por peça e decisão."""
         apreciadas = {}
         for v in self.execucao.vinculos.filter(relacao='aprecia').select_related('origem', 'destino'):
-            if v.origem.chave_ordem > v.destino.chave_ordem and self.pecas.resultado(v.origem):
+            if v.origem.chave_ordem > v.destino.chave_ordem and self.pecas.resultado_do_vinculo(v):
                 apreciadas.setdefault(v.destino.id_documento, set()).add(v.origem.id_documento)
         pedidos = [item for _, item in self.itens_finais() if item['categoria'] == 'pedido']
         for peca, decisoes in sorted(apreciadas.items()):

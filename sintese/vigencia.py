@@ -138,7 +138,7 @@ def calcular(pecas, vinculos, efeitos=(), ate=None, ate_evento=None):
                 recorridas.setdefault(documento.pk, []).append(v.destino_id)
                 pendencias.append((_posicao(documento), documento, v.destino_id))
             if tipo in julgamento['tipos'] and v.relacao in julgamento['relacoes'] and v.destino_id in recorridas:
-                nova = julgamento['resultados'].get(pecas.resultado(documento))
+                nova = julgamento['resultados'].get(pecas.resultado_do_vinculo(v))  # o do recurso julgado (0049)
                 if nova is None:
                     continue
                 propostas.extend(Proposta(decisao, nova, Origem.RECURSO, documento.evento, _posicao(documento),

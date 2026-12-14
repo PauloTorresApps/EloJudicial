@@ -5,7 +5,7 @@ citações, pronta para a revisão do dono: do clique em "Gerar síntese" até a
 editar, rejeitar ou descartar. As decisões por trás de cada etapa estão nos ADRs deste diretório (ver
 o [índice](README.md)); o plano, com as regras R1–R15, está em [planos/sintese.md](../../planos/sintese.md).
 
-Situação em 2026-12-11 (conferida contra o código; junção das faixas, atualização e modo degradado incluídos). Os diagramas usam [Mermaid](https://mermaid.js.org/),
+Situação em 2026-12-14 (conferida contra o código; junção das faixas, atualização, modo degradado e ordem dos documentos de cada evento incluídos). Os diagramas usam [Mermaid](https://mermaid.js.org/),
 que o GitHub e o VS Code exibem direto no Markdown.
 
 > **Duas paradas para o usuário, não uma.** O fluxo não corre direto da solicitação até a revisão
@@ -31,7 +31,8 @@ flowchart TD
     IX --> BLQ{"Sentença ou acórdão<br/>indisponível?"}
     BLQ -->|"sim"| FALHOU(["FALHOU"])
     BLQ -->|"não"| GATE1{{"PREPARADA<br/>usuário vê estimativa de custo<br/>e decisões não ingeridas"}}
-    GATE1 -->|"aprova"| MAP
+    GATE1 -->|"aprova"| ORD
+    ORD["Ordem dos documentos de cada evento · LLM<br/>1 tarefa por evento com vários documentos<br/>reindexa: posição e índice"] --> MAP
     GATE1 -->|"descarta"| DESC(["DESCARTADA"])
     GATE1 -->|"só a linha do tempo"| LT["Linha do tempo sem IA<br/>todas as fases"]
     LT --> VER
@@ -70,9 +71,10 @@ flowchart TD
 ```
 
 Princípio que atravessa todo o fluxo (regra R1, [0001](0001-pipeline-da-sintese.md)): **o que é
-determinístico não passa pela LLM**. A IA só faz três coisas: extrair informação de cada peça,
-decidir vínculos que as regras não resolveram e redigir (delta do estado e narrativa). Ordem,
-identidade, fases, vigência, estado, verificação e montagem são código.
+determinístico não passa pela LLM**. A IA só faz quatro coisas: ordenar os documentos dentro de cada evento
+([0048](0048-ordem-dos-documentos-do-evento-pelo-modelo.md)), extrair informação de cada peça, decidir vínculos que
+as regras não resolveram e redigir (delta do estado e narrativa). A ordem dos eventos, a identidade, as fases, a
+vigência, o estado, a verificação e a montagem são código.
 
 ## 2. Estados da execução
 
@@ -86,7 +88,9 @@ stateDiagram-v2
     [*] --> PREPARANDO: Gerar síntese com perspectiva
     PREPARANDO --> PREPARADA: retrato, fases, unidades e índice prontos
     PREPARANDO --> FALHOU: peça essencial indisponível ou erro
-    PREPARADA --> MAPEANDO: dono aprova a estimativa de custo
+    PREPARADA --> ORDENANDO: dono aprova a estimativa de custo
+    PREPARADA --> MAPEANDO: aprovada, sem evento com vários documentos
+    ORDENANDO --> MAPEANDO: último evento ordenado; reindexada
     PREPARADA --> DESCARTADA: dono descarta, nova ingestão ou outra perspectiva
     PREPARADA --> CONSOLIDANDO: dono escolhe só a linha do tempo, sem IA
     MAPEANDO --> MAPEADA: última unidade registrada
@@ -152,8 +156,25 @@ seria enganosa. Senão, PREPARADA.
 
 A tela da execução PREPARADA mostra a **estimativa de custo para mais** (preços do catálogo do
 OpenRouter, descontando as unidades que já estão no cache) e as decisões não ingeridas, com atalho
-para ingeri-las. A aprovação é sempre exigida (decisão D5) e é a transição PREPARADA → MAPEANDO,
-com o autor gravado. Nada foi gasto com o modelo até aqui.
+para ingeri-las. A aprovação é sempre exigida (decisão D5) e é a transição PREPARADA → ORDENANDO (ou
+PREPARADA → MAPEANDO, se não há evento a ordenar), com o autor gravado. Nada foi gasto com o modelo até aqui.
+
+### 3.3a Ordem dos documentos de cada evento (com LLM) — `tasks.ordenar_evento`, `ordenacao.py`, `ordem.py`
+
+O tribunal numera os documentos de um evento na ordem do envio dos arquivos, que pode não ser a dos atos (na
+migração de autos físicos, o auto de prisão em flagrante vem depois da decisão que o homologa). Por isso, antes da
+análise das peças ([0048](0048-ordem-dos-documentos-do-evento-pelo-modelo.md)):
+
+1. `execucao.iniciar_ordenacao` conta os eventos com dois ou mais documentos com texto (`ordem.eventos_a_ordenar`),
+   põe o contador `eventos_por_ordenar` e enfileira **uma tarefa por evento**.
+2. Cada tarefa manda ao perfil `sintese-ordenar` o índice e, de cada documento do evento, o texto inteiro ou o
+   começo e o fim (`ordem.bloco_do_evento`). A resposta precisa trazer cada documento uma vez. A mesma ordem já
+   avaliada (mesmo dono, conteúdo e retrato do perfil) é reaproveitada sem chamada.
+3. O último evento reindexa (`ordem.aplicar_ordens`): troca a posição (`chave_ordem`) dos documentos ordenados entre
+   si e as linhas deles no índice, grava o alerta `ordem_do_evento` e passa a MAPEANDO. A numeração do tribunal
+   (1.8, 1.7...) não muda. O evento que falhou fica na ordem do tribunal, com o aviso `ordem_do_evento_nao_avaliada`.
+
+Execução sem o perfil (replay de uma anterior à 0048) e processo sem evento com vários documentos vão direto ao MAP.
 
 ### 3.4 Análise das peças (MAP, com LLM) — `tasks.mapear_unidade`, `mapeamento.py`, `llm.py`
 

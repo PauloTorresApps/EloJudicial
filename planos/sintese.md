@@ -121,7 +121,7 @@
 ## 3. Regras inegociáveis
 
 **R1. Etapas determinísticas não chamam LLM.** Fonte, índice, ordem, unidades, fases, vigência, estado, verificação e execução não importam `sintese.llm` nem `openrouter`, e um teste garante isso.
-**R2. Ordem pelos metadados do tribunal**, com a regra do sistema, e **identidade por `id_documento`**. Nunca por datas extraídas pela LLM.
+**R2. Ordem pelos metadados do tribunal**, com a regra do sistema, e **identidade por `id_documento`**. Nunca por datas extraídas pela LLM. Exceção (ADR [0048](../sintese/docs/0048-ordem-dos-documentos-do-evento-pelo-modelo.md), 2026-12-14): dentro de um evento, a ordem dos documentos é avaliada pelo modelo, depois da aprovação do custo e antes da análise das peças; a ordem dos eventos continua a do tribunal.
 **R3. Nada de inventar dados de domínio** (TPU, tipos de documento, regras processuais, limiares). A estrutura é configurável e o conteúdo fica provisório até o C3.
 **R4. Saídas da LLM e decisões do usuário são imutáveis.** Correção = nova versão. A configuração dos perfis é editável, mas **o retrato usado em cada execução é imutável** e fica gravado nela.
 **R5. Fila só com ids.**

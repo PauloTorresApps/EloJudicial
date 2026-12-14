@@ -121,7 +121,7 @@ def validar(cls, dados):
 # infância, juizados, execução, criminal), não só as do desenvolvimento, que são quase todas penais.
 # Mudar um campo ou um valor é mudar a versão: as extrações antigas deixam de ser reaproveitadas.
 
-VERSAO_EXTRACAO_PECA = 2
+VERSAO_EXTRACAO_PECA = 3  # 3: resultado de cada referência (sintese/docs/0049)
 
 TipoDeAto = Literal['inicial', 'resposta', 'peticao', 'recurso', 'contrarrazoes', 'alegacoes_finais',
                     'decisao', 'despacho', 'sentenca', 'acordao', 'acordo_ou_transacao', 'certidao',
@@ -165,9 +165,13 @@ class Item:
 
 @dataclass
 class Referencia:
-    """Outro documento do processo a que a peça se refere, pelo identificador do índice (sem o prefixo doc:)."""
+    """Outro documento do processo a que a peça se refere, pelo identificador do índice (sem o prefixo doc:).
+    relacao aprecia só quando a peça decide sobre o documento citado. resultado: o que a peça decidiu sobre ele
+    (deferido, homologado...); nao_se_aplica quando não decide sobre ele, mesmo que dê andamento (vista, intimação para
+    manifestação, diligência) ou só o mencione."""
     documento: str
     relacao: Relacao
+    resultado: Resultado
     trecho: Trecho
 
 
@@ -221,6 +225,31 @@ class VinculoResidual:
     documento: str | None
     relacao: Relacao | None
     trecho: Trecho | None
+    justificativa: str
+
+
+# --- Ordem dos documentos de cada evento (sintese/docs/0048) --------------------------------------
+
+VERSAO_ORDEM_DO_EVENTO = 1
+
+
+@dataclass
+class DocumentoNaOrdem:
+    """Um documento do evento, na posição em que deve ficar. documento: o [doc:<id>] dele. data_do_ato: a data
+    em que o ato foi praticado ou assinado, como escrita no texto, ou nula se o texto não a traz (a data citada de
+    outro ato, de uma lei ou de um fato narrado não serve). motivo: em poucas palavras, por que ele fica nesta
+    posição (a data, a continuação de outro documento, a ordem lógica dos atos)."""
+    documento: str
+    data_do_ato: str | None
+    motivo: str
+
+
+@dataclass
+class OrdemNoEvento:
+    """Os documentos do evento na ordem em que os atos aconteceram: pela data do ato e, sem data ou no empate, pela
+    ordem lógica (o auto de prisão antes da decisão que o homologa, a denúncia antes do recebimento, a página
+    seguinte logo depois da anterior). Cada documento enviado aparece uma vez, nem mais nem menos."""
+    documentos: list[DocumentoNaOrdem]
     justificativa: str
 
 

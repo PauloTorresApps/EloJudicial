@@ -19,15 +19,16 @@ from django.utils import timezone
 from openrouter import cliente, servico
 from openrouter.models import Geracao, Modelo, Perfil
 
-from . import esquemas, fonte
+from . import esquemas, fonte, ordem
 from .comum import estimar_tokens
 from .minimizacao import minimizar
-from .models import Extracao
+from .models import Extracao, OrdemDoEvento
 
 logger = logging.getLogger(__name__)
 
 # Etapa → chave do perfil (sintese/docs/0008).
 PERFIS = {
+    'ordenar': 'sintese-ordenar',
     'mapear': 'sintese-mapear',
     'vincular': 'sintese-vincular',
     'consolidar': 'sintese-consolidar',
@@ -77,6 +78,7 @@ PROMPTS_PADRAO = Path(__file__).resolve().parent / 'prompts_padrao'
 # Provisório: limites de resposta e de raciocínio por etapa (max_tokens, reasoning.max_tokens). Modelos que
 # raciocinam gastam o max_tokens no raciocínio e devolvem texto vazio se ele não for limitado.
 LIMITES_PADRAO = {
+    'ordenar': (4_000, 1_000),
     'mapear': (16_000, 2_000),  # 16 000 desde 2026-12-10: o raciocínio passa do teto e cortava a resposta (0017)
     'vincular': (4_000, 1_000),
     'consolidar': (16_000, 4_000),
@@ -85,8 +87,9 @@ LIMITES_PADRAO = {
 
 # Temperatura por etapa (sintese/docs/0045): zero onde a tarefa é extração, classificação ou estado; uma margem mínima
 # na redação. Modelo que não aceita o parâmetro (Claude Haiku 5.5) o ignora: o OpenRouter o descarta.
-TEMPERATURA_PADRAO = {'mapear': '0', 'vincular': '0', 'consolidar': '0', 'narrar': '0.15'}
+TEMPERATURA_PADRAO = {'ordenar': '0', 'mapear': '0', 'vincular': '0', 'consolidar': '0', 'narrar': '0.15'}
 DESCRICOES = {
+    'ordenar': 'Síntese: ordem dos documentos de cada evento',
     'mapear': 'Síntese: extração estruturada de cada peça',
     'vincular': 'Síntese: a que documento anterior a peça se refere',
     'consolidar': 'Síntese: estado do processo ao fim de cada fase',
@@ -238,10 +241,13 @@ class Estimativa:
     unidades: int  # unidades que vão ao modelo
     no_cache: int  # unidades já analisadas antes (custo zero)
     fases: int
+    ordenar: Decimal = Decimal(0)  # a ordem dos documentos de cada evento (sintese/docs/0048)
+    eventos: int = 0  # eventos com vários documentos que vão ao modelo
+    eventos_no_cache: int = 0  # eventos já ordenados antes (custo zero)
 
     @property
     def total(self):
-        return self.mapear + self.vincular + self.consolidar
+        return self.ordenar + self.mapear + self.vincular + self.consolidar
 
 
 def estimar_execucao(execucao):
@@ -270,8 +276,29 @@ def estimar_execucao(execucao):
         n = sum(1 for ev in documentos.values() if f.contem(ev))
         tokens = indice + TOKENS_FIXOS_DA_FASE + TOKENS_POR_PECA_NO_CONTEXTO * n
         consolidar += estimar_custo(retratos['consolidar'], tokens) + estimar_custo(retratos['narrar'], tokens)
+    ordenar, eventos, eventos_no_cache = _estimar_ordem(execucao, indice)
     return Estimativa(mapear=mapear, vincular=vincular, consolidar=consolidar, unidades=len(a_mapear),
-                      no_cache=len(unidades) - len(a_mapear), fases=len(fases))
+                      no_cache=len(unidades) - len(a_mapear), fases=len(fases), ordenar=ordenar, eventos=eventos,
+                      eventos_no_cache=eventos_no_cache)
+
+
+def _estimar_ordem(execucao, indice):
+    """(custo, eventos a ordenar, eventos já no cache) da ordem dos documentos de cada evento (sintese/docs/0048).
+    Execução sem o perfil (replay de uma anterior à 0048) não ordena: custo zero."""
+    retrato = (execucao.perfis or {}).get('ordenar')
+    if not retrato:
+        return Decimal(0), 0, 0
+    do_retrato, usuario = hash_do_retrato(retrato), execucao.sintese.usuario
+    custo, eventos, no_cache = Decimal(0), 0, 0
+    for evento, documentos in ordem.eventos_a_ordenar(execucao).items():
+        bloco = ordem.bloco_do_evento(execucao, evento, documentos)
+        if OrdemDoEvento.objects.filter(execucao__sintese__usuario=usuario, chave=ordem.chave_do_bloco(bloco),
+                                        retrato_hash=do_retrato, situacao__in=OrdemDoEvento.COM_ORDEM).exists():
+            no_cache += 1
+            continue
+        eventos += 1
+        custo += estimar_custo(retrato, indice + estimar_tokens(bloco))
+    return custo, eventos, no_cache
 
 
 def verificar_orcamento(execucao, estimativa):
@@ -393,3 +420,4 @@ def _interpretar(resposta, esquema):
 
 def hash_do_retrato(retrato):
     return servico.hash_do_retrato(retrato)
+

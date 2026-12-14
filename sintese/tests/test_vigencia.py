@@ -49,7 +49,8 @@ class Caso:
 
     def liga(self, origem, destino, relacao):
         o, d = self.doc(origem), self.doc(destino)
-        self.vinculos.append(SimpleNamespace(origem_id=o.pk, destino_id=d.pk, destino=d, relacao=relacao))
+        self.vinculos.append(SimpleNamespace(origem_id=o.pk, origem=o, destino_id=d.pk, destino=d, relacao=relacao,
+                                             resultado=''))
 
     def doc(self, evento):
         return next(d for d in self.documentos if d.evento == evento)

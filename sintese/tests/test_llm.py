@@ -15,7 +15,7 @@ from sintese.models import Execucao
 from sintese.tests.test_retrato import BaseRetrato
 
 QWEN, LUNA = 'qwen/qwen3.7-flash', 'openai/gpt-6-luna'
-MODELOS = {'mapear': QWEN, 'vincular': QWEN, 'consolidar': LUNA, 'narrar': LUNA}
+MODELOS = {'ordenar': QWEN, 'mapear': QWEN, 'vincular': QWEN, 'consolidar': LUNA, 'narrar': LUNA}
 
 
 @dataclass

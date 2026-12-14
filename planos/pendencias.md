@@ -11,10 +11,22 @@ reúne o que pode ser feito sem você.
 ## Onde paramos
 
 - **Síntese** ([sintese.md](sintese.md)): etapas S0 a S11 prontas. Falta o C4 (item B1). As decisões estão em
-  [sintese/docs](../sintese/docs/README.md), até a ADR 0046.
+  [sintese/docs](../sintese/docs/README.md), até a ADR 0050.
 - **Ligação sugere ingerir o que falta** (2026-12-14, ADR 0046): a peça que responde a um documento não ingerido,
   segundo a leitura da IA, e o vínculo achado pela IA para um documento não ingerido viram o aviso
   `citacao_nao_ingerida`, com o botão de ingerir e atualizar. Nasceu da análise do item A6.
+- **Ordem dos documentos de cada evento** (2026-12-14, ADR 0048): depois da aprovação do custo, o modelo põe os
+  documentos de cada evento com vários documentos na ordem dos atos (data e conteúdo), e a síntese é indexada nessa
+  ordem. Nasceu do evento 1 do 5000976-87.2013.8.27.2733 (autos físicos migrados): a decisão 1.7 homologa o
+  flagrante 1.8, numerado depois dela, e nunca se ligava a ele. Perfil novo `sintese-ordenar` (Haiku 5.5), já
+  criado neste banco; em outra instalação, `criar_perfis_sintese --ordenar <modelo>`. Falta o teste real (item C3).
+- **Resultado de cada referência** (2026-12-14, ADR 0049): a leitura diz o que a peça decidiu sobre cada documento
+  citado, e "aprecia" é só decidir. Nasceu do falso aviso de pedido pendente da 141.1 do 5000976-87.2013.8.27.2733,
+  que homologa o cálculo do evento 129 e só abre vista sobre o pedido do evento 133. Prompt do `sintese-mapear`
+  atualizado no banco. As leituras em cache deixaram de valer (esquema versão 3).
+- **Página do trecho corrigida** (2026-12-14, ADR 0050): o trecho literal atribuído à página errada tem a página
+  corrigida em vez de a leitura ser recusada. A execução 54 do 5000976-87.2013.8.27.2733 falhou por isso na sentença
+  1.6 (US$ 0,27 gastos; as outras 60 peças ficaram no cache).
 - **Olhadinha** ([olhadinha.md](olhadinha.md)): implementada (E1 a E9). Em 2026-12-11 entraram o grupo do MP que
   não é parte, a data e o local da audiência marcada e o "conforme a movimentação do evento N" (ADR 0036).
   "Abrir prazo" fica no pedido de dilação, e outros tribunais seguem adiados (`judicial/0020`).
@@ -29,7 +41,7 @@ reúne o que pode ser feito sem você.
   de valer.
 - **Avaliação com casos fictícios**: os 8 casos conferem (ADRs 0034 e 0035). Para rodar de novo:
   `docker compose exec -T web python manage.py avaliar_sintese` (sem custo) ou com `--gerar` (gasta).
-- **Testes**: 1012, todos verdes (`docker compose exec -T web python manage.py test`).
+- **Testes**: 1026, todos verdes (`docker compose exec -T web python manage.py test`).
 
 ---
 
@@ -106,6 +118,16 @@ Tabelas que montei ou ampliei e que alguém com formação jurídica precisa con
 - **Por que importa:** a síntese não deve apontar lacunas que não existem, nem inventar providências.
 - **O que preciso de você:** autorizar o ajuste dos prompts (que ficam nos perfis de IA, no admin) e uma rodada
   de avaliação dos 8 casos para conferir. A última rodada completa custou US$ 0,09.
+
+### C3. Conferir a ordem dos eventos no 5000976-87.2013.8.27.2733 (ADR 0048): feito em 2026-12-14, execução 53
+- **Resultado:** evento 1 na ordem 1.8, 1.7, 1.5, 1.2, 1.3, 1.10, 1.4, 1.6, 1.9, 1.11, 1.1. A decisão 1.7 passou a
+  apreciar o flagrante 1.8 (pela leitura da própria decisão), e o 1.5 a cumprir o 1.7. A narrativa da fase 1 segue a
+  ordem dos atos. Gasto total US$ 0,24; a ordem custou US$ 0,034 (10 chamadas para 7 eventos, com novas tentativas
+  de esquema), acima dos US$ 0,023 estimados: a estimativa não conta as novas tentativas.
+- **A conferir na tela:** a síntese aguarda a sua revisão. O escore caiu de 55 para 50 por dois avisos
+  `ordem_narrativa` a mais. Nenhum é erro da ordem: na fase 1, o primeiro parágrafo cita a denúncia como contexto; na
+  fase 2, a narrativa conta em ordem de data atos de eventos diferentes (a denúncia de 2010 do evento 56 depois das
+  sentenças do 55), e a ordem entre eventos continua a do tribunal.
 
 ---
 

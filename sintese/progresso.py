@@ -128,7 +128,7 @@ ETAPAS = (
 # Em que etapa a execução está, por estado (índice em ETAPAS); len(ETAPAS) = todas concluídas.
 # Todo estado tem de estar aqui, menos FALHOU e DESCARTADA, que usam o estado anterior (teste em test_progresso).
 POSICAO = {
-    Estado.PREPARANDO: 0, Estado.PREPARADA: 1, Estado.MAPEANDO: 1, Estado.MAPEADA: 2, Estado.VINCULANDO: 2,
+    Estado.PREPARANDO: 0, Estado.PREPARADA: 1, Estado.ORDENANDO: 1, Estado.MAPEANDO: 1, Estado.MAPEADA: 2, Estado.VINCULANDO: 2,
     Estado.VINCULADA: 3, Estado.CONSOLIDANDO: 3, Estado.CONSOLIDADA: 4,
     Estado.CONFIRMADA: len(ETAPAS), Estado.REJEITADA: len(ETAPAS),
 }

@@ -99,7 +99,7 @@ class Command(BaseCommand):
             else:
                 for _, e in preparadas:
                     with transaction.atomic():
-                        tasks.iniciar_mapeamento(e, motivo='avaliação (S11): estimativa aprovada no terminal')
+                        tasks.iniciar_analise(e, motivo='avaliação (S11): estimativa aprovada no terminal')
                     aguardar.append(e)
         self.esperar(aguardar, esperar)
 

@@ -126,6 +126,26 @@ class Paginas:
             inicio = self.continuo.find(alvo, inicio + 1)
         return False
 
+    def pagina_do_trecho(self, trecho, numero):
+        """A página em que o trecho é cópia literal: a indicada, se for; senão a mais próxima dela entre as enviadas
+        (o modelo copiou o texto certo e errou o número, sintese/docs/0050); None se não está em nenhuma."""
+        if self.confere(trecho, numero):
+            return numero
+        achadas = [n for n in self.faixas if n != numero and self.confere(trecho, n)]
+        return min(achadas, key=lambda n: (abs(n - numero), n)) if achadas else None
+
+
+def corrigir_pagina(trecho, paginas):
+    """Confere o trecho e, se ele é literal em outra página das enviadas, corrige o número da página nele (0050).
+    Devolve False se o trecho não é cópia literal de nenhuma página."""
+    pagina = paginas.pagina_do_trecho(trecho.texto, trecho.pagina)
+    if pagina is None:
+        return False
+    if pagina != trecho.pagina:
+        logger.info('trecho atribuído à página %s, encontrado na página %s: página corrigida', trecho.pagina, pagina)
+        trecho.pagina = pagina
+    return True
+
 
 def paginas_do_texto(texto):
     """As páginas, pelos marcadores '[página N]' de montar_texto."""
@@ -140,10 +160,12 @@ def problemas(extracao, unidade, paginas):
     posicao, evento = unidade.documento.chave_ordem, unidade.documento.evento
 
     def conferir_trecho(trecho, caminho):
+        if corrigir_pagina(trecho, paginas):  # literal em alguma página enviada; o número é corrigido (0050)
+            return
         if trecho.pagina not in paginas:
             erros.append(f'{caminho}.pagina: a página {trecho.pagina} não está entre as enviadas '
                          f'({unidade.pagina_inicial} a {unidade.pagina_final})')
-        elif not paginas.confere(trecho.texto, trecho.pagina):
+        else:
             erros.append(f'{caminho}.texto: não é cópia literal do texto da página {trecho.pagina}')
 
     for i, fato in enumerate(extracao.fatos):

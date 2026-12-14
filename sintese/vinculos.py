@@ -34,11 +34,12 @@ class Proposta:
     confianca: str
     evidencias: list = field(default_factory=list)
     trecho: dict | None = None
+    resultado: str = ''  # o que a origem decidiu sobre o destino, pela leitura da referência (sintese/docs/0049)
 
     def vinculo(self, execucao):
         return Vinculo(execucao=execucao, origem=self.origem, destino=self.destino, relacao=self.relacao,
-                       camada=self.camada, confianca=self.confianca, evidencia='; '.join(self.evidencias)[:500],
-                       trecho=self.trecho)
+                       resultado=self.resultado, camada=self.camada, confianca=self.confianca,
+                       evidencia='; '.join(self.evidencias)[:500], trecho=self.trecho)
 
 
 class Pecas:
@@ -81,6 +82,13 @@ class Pecas:
         """O resultado decidido na peça ('' se ela não decide); nas peças em faixas, o da junção (sintese.juncao)."""
         resultado = self.extracoes.get(documento.pk, {}).get('resultado', '')
         return '' if resultado in RESULTADOS_SEM_DECISAO else resultado
+
+    def resultado_do_vinculo(self, vinculo):
+        """O que a origem decidiu sobre o destino ('' se não decidiu): o resultado da referência, quando a leitura o
+        traz (sintese/docs/0049); senão (outras camadas, extrações anteriores), o da peça inteira."""
+        if not vinculo.resultado:
+            return self.resultado(vinculo.origem)
+        return '' if vinculo.resultado in RESULTADOS_SEM_DECISAO else vinculo.resultado
 
     def peca_do_evento(self, numero):
         """A peça principal do evento: o primeiro documento não formal."""
@@ -138,12 +146,22 @@ def _extracao(pecas, propostas):
             destino = pecas.por_id.get(identificador(ref['documento']))
             if destino is None or destino.chave_ordem >= origem.chave_ordem:
                 continue
+            relacao, resultado = relacao_da_referencia(ref), ref.get('resultado', '')
             if (proposta := propostas.get((origem.pk, destino.pk))) is None:
                 propostas[origem.pk, destino.pk] = Proposta(
-                    origem, destino, ref['relacao'], Camada.EXTRACAO, confianca, ['citada na peça'], ref['trecho'])
+                    origem, destino, relacao, Camada.EXTRACAO, confianca, ['citada na peça'], ref['trecho'], resultado)
             elif proposta.camada == Camada.ESTRUTURAL and proposta.trecho is None:
-                proposta.relacao, proposta.trecho = ref['relacao'], ref['trecho']
+                proposta.relacao, proposta.trecho, proposta.resultado = relacao, ref['trecho'], resultado
                 proposta.evidencias.append('confirmada pela análise da peça')
+
+
+def relacao_da_referencia(ref):
+    """A relação da referência lida. "aprecia" é decidir sobre o documento: a referência "aprecia" cujo resultado diz
+    que a peça não decidiu sobre ele (só deu vista, intimou, mencionou) vale como "menciona" (sintese/docs/0049). Sem
+    o resultado (extração anterior à 0049), fica a relação lida."""
+    if ref['relacao'] == 'aprecia' and ref.get('resultado') == 'nao_se_aplica':
+        return 'menciona'
+    return ref['relacao']
 
 
 def _processual(pecas, propostas):

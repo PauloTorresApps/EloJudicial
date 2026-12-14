@@ -20,7 +20,8 @@ def faixa(inicio, fim, resultado='nao_se_aplica', itens=(), referencias=(), tipo
           incertezas=()):
     return Faixa({'tipo_de_ato': tipo, 'autor': 'juizo', 'resumo': resumo, 'resultado': resultado, 'fatos': [],
                   'itens': list(itens), 'incertezas': list(incertezas),
-                  'referencias': [{'documento': d, 'relacao': r, 'trecho': {'pagina': inicio, 'texto': 'x'}}
+                  'referencias': [{'documento': d, 'relacao': r, 'resultado': 'nao_se_aplica',
+                                   'trecho': {'pagina': inicio, 'texto': 'x'}}
                                   for d, r in referencias]}, inicio, fim)
 
 

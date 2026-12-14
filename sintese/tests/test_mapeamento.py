@@ -22,7 +22,8 @@ def extracao(trecho=TEXTO_DECISAO, pagina=1, referencias=(), tipo='decisao'):
     return {'tipo_de_ato': tipo, 'autor': 'juizo', 'resumo': 'Resumo.', 'resultado': 'deferido',
             'fatos': [{'descricao': 'Fato.', 'data': None, 'trecho': {'pagina': pagina, 'texto': trecho}}],
             'itens': [], 'incertezas': [],
-            'referencias': [{'documento': d, 'relacao': 'aprecia', 'trecho': {'pagina': 1, 'texto': 'pedido de liberdade'}}
+            'referencias': [{'documento': d, 'relacao': 'aprecia', 'resultado': 'deferido',
+                             'trecho': {'pagina': 1, 'texto': 'pedido de liberdade'}}
                             for d in referencias]}
 
 
@@ -173,8 +174,18 @@ class ValidacaoSemantica(BaseMap):
 
     def test_pagina_fora_da_unidade(self):
         self.com_paginas(DECISAO, TEXTO_DECISAO)
-        e, simulado = self.gerar(resposta(extracao(pagina=7)), DECIDE)
+        e, simulado = self.gerar(resposta(extracao(trecho='Indefiro o pedido.', pagina=7)), DECIDE)
         self.assertIn('a página 7 não está entre as enviadas (1 a 1)', simulado.call_args_list[1].args[0]['messages'][-1]['content'])
+
+    def test_trecho_literal_em_outra_pagina_tem_a_pagina_corrigida(self):
+        """Execução 54 (5000976-87.2013.8.27.2733): a sentença 1.6 foi recusada três vezes porque o modelo pôs na página
+        1 trechos da página 2. O texto é literal: a página é corrigida, sem nova tentativa (sintese/docs/0050)."""
+        self.descricao(DECISAO, 'SENTENÇA')
+        self.com_paginas(DECISAO, 'Relatório da sentença.', TEXTO_DECISAO)
+        e, simulado = self.gerar(resposta(extracao(trecho=TEXTO_DECISAO, pagina=1)))
+        self.assertEqual((simulado.call_count, self.situacoes(e)), (1, [Situacao.EXTRAIDA]))
+        ex = MapeamentoUnidade.objects.get(unidade__documento__id_documento=DECISAO).extracao
+        self.assertEqual(ex.resultado['fatos'][0]['trecho']['pagina'], 2)
 
     def test_trecho_aceita_diferenca_de_espacos_e_caixa(self):
         self.com_paginas(DECISAO, 'Defiro   o pedido\nde liberdade.')
@@ -210,6 +221,12 @@ class Paginas(SimpleTestCase):
 
     def test_com_a_numeracao_copiada_no_meio(self):
         self.assertTrue(self.paginas.confere('para condenar Página 4 de 4 o réu', 4))
+
+    def test_pagina_do_trecho(self):
+        self.assertEqual(self.paginas.pagina_do_trecho('Ante o exposto', 3), 3)
+        self.assertEqual(self.paginas.pagina_do_trecho('Palmas, 10 de março', 3), 4)  # literal na 4: corrigida
+        self.assertEqual(self.paginas.pagina_do_trecho('Ante o exposto', 9), 3)  # fora das enviadas, mas literal
+        self.assertIsNone(self.paginas.pagina_do_trecho('julgo improcedente o pedido', 3))
 
     def test_continua_recusando_o_que_nao_esta_no_texto(self):
         self.assertFalse(self.paginas.confere('julgo improcedente o pedido', 3))

@@ -189,8 +189,9 @@ class Telas(BaseConsolidacao):
         self.assertEqual((antes.unidades, antes.no_cache, antes.fases), (1, 0, 1))
         self.assertGreater(antes.total, 0)
         u = e.unidades.get()
+        from sintese.esquemas import VERSAO_EXTRACAO_PECA
         from sintese.models import Extracao
-        Extracao.objects.create(usuario=self.ana, unidade_sha256=u.sha256, resultado={}, versao_esquema=2,
+        Extracao.objects.create(usuario=self.ana, unidade_sha256=u.sha256, resultado={}, versao_esquema=VERSAO_EXTRACAO_PECA,
                                 retrato_hash=llm.hash_do_retrato(e.perfis['mapear']))
         depois = llm.estimar_execucao(e)
         self.assertEqual((depois.unidades, depois.no_cache, depois.mapear), (0, 1, 0))
