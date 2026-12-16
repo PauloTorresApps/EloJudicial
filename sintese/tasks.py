@@ -97,6 +97,16 @@ def ordenar_evento(self, execucao_id, evento):
         logger.exception('execucao=%s evento=%s: erro na ordem dos documentos', execucao_id, evento)
         desfecho = ordenacao.Desfecho(falhou, '', motivo='Erro interno na avaliação da ordem.')
     logger.info('execucao=%s evento=%s: ordem %s', execucao_id, evento, desfecho.situacao)
+    try:
+        _registrar_ordem(execucao_id, evento, desfecho)
+    except Exception:
+        # A gravação desfez tudo: o evento fica na ordem do tribunal, para o contador chegar a zero (0048).
+        logger.exception('execucao=%s evento=%s: erro ao gravar a ordem dos documentos', execucao_id, evento)
+        _registrar_ordem(execucao_id, evento, ordenacao.Desfecho(falhou, desfecho.chave,
+                                                                motivo='Erro interno ao gravar a ordem avaliada.'))
+
+
+def _registrar_ordem(execucao_id, evento, desfecho):
     with transaction.atomic():
         ids = fluxo.registrar_ordem(execucao_id, evento, desfecho)
         if ids is not None:

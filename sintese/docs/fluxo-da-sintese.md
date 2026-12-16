@@ -172,7 +172,11 @@ análise das peças ([0048](0048-ordem-dos-documentos-do-evento-pelo-modelo.md))
    avaliada (mesmo dono, conteúdo e retrato do perfil) é reaproveitada sem chamada.
 3. O último evento reindexa (`ordem.aplicar_ordens`): troca a posição (`chave_ordem`) dos documentos ordenados entre
    si e as linhas deles no índice, grava o alerta `ordem_do_evento` e passa a MAPEANDO. A numeração do tribunal
-   (1.8, 1.7...) não muda. O evento que falhou fica na ordem do tribunal, com o aviso `ordem_do_evento_nao_avaliada`.
+   (1.8, 1.7...) não muda. Cada anexo fica logo depois do documento que o juntou
+   ([0051](0051-anexo-depois-do-principal-na-ordem-do-evento.md)). O evento que falhou, ou cujas linhas não foram
+   achadas no índice, fica na ordem do tribunal, com o aviso `ordem_do_evento_nao_avaliada`; um erro na gravação
+   ou na reindexação também, e a execução segue para o MAP. A descrição do evento acima do teto de sigilo vai ao
+   modelo como "evento sigiloso", como no índice.
 
 Execução sem o perfil (replay de uma anterior à 0048) e processo sem evento com vários documentos vão direto ao MAP.
 
@@ -243,7 +247,8 @@ nenhuma peça analisável foi analisada, também falha.
 **Documento dividido em faixas** ([0013](0013-juncao-das-faixas-de-um-documento.md)): antes da
 vinculação, `juncao.juntar` faz das extrações das faixas uma só extração do documento, que é a que as
 etapas seguintes leem. Tipo de ato e autor vêm da primeira faixa que os identifica; o resultado, da última
-faixa que decide algo; fatos e itens da página repetida entre faixas contam uma vez; o resumo junta os de
+faixa que decide algo; fatos e itens da página repetida entre faixas contam uma vez; na referência repetida ao
+mesmo documento, vale a que decide ([0052](0052-referencia-que-decide-prevalece.md)); o resumo junta os de
 todas as faixas. Faixas que decidem de modo diferente, ou a última indeterminada depois de outra que
 decidiu, geram o alerta `resultado_divergente_entre_trechos`; no segundo caso o resultado fica
 indeterminado.

@@ -11,7 +11,7 @@ reúne o que pode ser feito sem você.
 ## Onde paramos
 
 - **Síntese** ([sintese.md](sintese.md)): etapas S0 a S11 prontas. Falta o C4 (item B1). As decisões estão em
-  [sintese/docs](../sintese/docs/README.md), até a ADR 0050.
+  [sintese/docs](../sintese/docs/README.md), até a ADR 0053.
 - **Ligação sugere ingerir o que falta** (2026-12-14, ADR 0046): a peça que responde a um documento não ingerido,
   segundo a leitura da IA, e o vínculo achado pela IA para um documento não ingerido viram o aviso
   `citacao_nao_ingerida`, com o botão de ingerir e atualizar. Nasceu da análise do item A6.
@@ -27,6 +27,11 @@ reúne o que pode ser feito sem você.
 - **Página do trecho corrigida** (2026-12-14, ADR 0050): o trecho literal atribuído à página errada tem a página
   corrigida em vez de a leitura ser recusada. A execução 54 do 5000976-87.2013.8.27.2733 falhou por isso na sentença
   1.6 (US$ 0,27 gastos; as outras 60 peças ficaram no cache).
+- **Correções da revisão de código** (2026-12-15, ADRs 0051 a 0053): a descrição do evento sigiloso não vai mais ao
+  modelo na ordenação; o anexo fica logo depois da peça que o juntou (0051); posição e índice nunca divergem, e um
+  erro ao gravar ou reindexar a ordem não derruba mais a execução. Na referência repetida vale a que decide, e
+  `indeterminado` na referência volta ao resultado da peça (0052). A página do trecho só é corrigida quando o trecho
+  aparece uma vez no texto enviado (0053, substitui em parte a 0050).
 - **Olhadinha** ([olhadinha.md](olhadinha.md)): implementada (E1 a E9). Em 2026-12-11 entraram o grupo do MP que
   não é parte, a data e o local da audiência marcada e o "conforme a movimentação do evento N" (ADR 0036).
   "Abrir prazo" fica no pedido de dilação, e outros tribunais seguem adiados (`judicial/0020`).

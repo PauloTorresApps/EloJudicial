@@ -385,3 +385,19 @@ class ResultadoDaReferencia(BaseVinculo):
         origem = e.documentos.get(id_documento='d3')
         self.assertEqual(pecas.resultado_do_vinculo(Vinculo(origem=origem, resultado='')), 'homologado')
         self.assertEqual(vinculos.relacao_da_referencia({'relacao': 'aprecia'}), 'aprecia')
+
+    def test_indeterminado_na_referencia_vale_o_da_peca(self):
+        """A leitura não soube dizer o resultado sobre o documento: vale o da peça inteira (sintese/docs/0052)."""
+        self.evento(3, 'DECISÃO', texto=TEXTO_PETICAO)
+        e, _ = self.gerar(self.mapa((DECISAO, 'aprecia', 'homologado')))
+        pecas = vinculos.Pecas(e)
+        origem = e.documentos.get(id_documento='d3')
+        self.assertEqual(pecas.resultado_do_vinculo(Vinculo(origem=origem, resultado='indeterminado')), 'homologado')
+        self.assertEqual(pecas.resultado_do_vinculo(Vinculo(origem=origem, resultado='nao_se_aplica')), '')
+
+    def test_referencia_repetida_vale_a_que_decide(self):
+        """Vista sobre o cálculo e, adiante, a homologação dele: o vínculo fica com a homologação (0052)."""
+        self.evento(3, 'DECISÃO', texto=TEXTO_PETICAO)
+        e, _ = self.gerar(self.mapa((DECISAO, 'menciona', 'nao_se_aplica'), (DECISAO, 'aprecia', 'homologado')))
+        v = Vinculo.objects.get(execucao=e, destino__id_documento=DECISAO)
+        self.assertEqual((v.relacao, v.resultado), ('aprecia', 'homologado'))

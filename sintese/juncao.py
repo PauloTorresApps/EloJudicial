@@ -120,6 +120,26 @@ def _resultado(faixas):
     return ultima.extracao['resultado'], ''
 
 
+def decide(ref):
+    """A referência traz o que a peça decidiu sobre o documento (sintese/docs/0049)."""
+    return ref.get('resultado', '') not in ('', *SEM_DECISAO)
+
+
+def _referencias(faixas):
+    """As referências das faixas, sem repetir documento e relação. Na repetida vale a primeira, a não ser que uma
+    seguinte decida e a primeira não (sintese/docs/0052): a vista dada na faixa 1 não esconde a homologação da 2."""
+    referencias, posicao = [], {}
+    for f in faixas:
+        for ref in f.extracao['referencias']:
+            chave = (ref['documento'], ref['relacao'])
+            if chave not in posicao:
+                posicao[chave] = len(referencias)
+                referencias.append(ref)
+            elif decide(ref) and not decide(referencias[posicao[chave]]):
+                referencias[posicao[chave]] = ref
+    return referencias
+
+
 def _legivel(resultado):
     return resultado.replace('_', ' ')
 
@@ -134,12 +154,7 @@ def juntar(faixas):
         return {**extracao, 'resumos': [('', extracao['resumo'])], 'trechos': 1, 'divergencia': ''}
     repetidas = paginas_repetidas(faixas)
     resultado, divergencia = _resultado(faixas)
-    referencias, vistas = [], set()
-    for f in faixas:
-        for ref in f.extracao['referencias']:
-            if (chave := (ref['documento'], ref['relacao'])) not in vistas:
-                vistas.add(chave)
-                referencias.append(ref)
+    referencias = _referencias(faixas)
     incertezas = list(dict.fromkeys(i for f in faixas for i in f.extracao['incertezas']))
     resumos = [(f.rotulo(k), f.extracao['resumo']) for k, f in enumerate(faixas, start=1) if f.extracao['resumo']]
     return {

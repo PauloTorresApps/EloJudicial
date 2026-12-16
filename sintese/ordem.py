@@ -183,7 +183,10 @@ def bloco_do_evento(execucao, evento, documentos):
     começo e o fim), na ordem do tribunal. Estável byte a byte: é a base da chave do cache."""
     usuario = execucao.sintese.usuario
     movimento = execucao.movimentos.filter(numero=evento).first()
-    descricao = movimento.descricao if movimento and movimento.descricao else 'sem descrição'
+    if movimento is not None and movimento.nivel_sigilo is not None and movimento.nivel_sigilo > execucao.teto_sigilo:
+        descricao = 'evento sigiloso'  # como no índice (indice._evento): a descrição não vai ao provedor
+    else:
+        descricao = movimento.descricao if movimento and movimento.descricao else 'sem descrição'
     partes = [f'EVENTO {evento} — {descricao}. Documentos na ordem em que o tribunal os numerou:']
     for d in documentos:
         paginas = [p for p in _fonte.paginas(usuario, d.arquivo_id) if p.texto and p.texto.strip()]
@@ -202,30 +205,35 @@ def aplicar_ordens(execucao):
     """Reindexa a execução pelas ordens avaliadas (OrdemDoEvento): a posição no processo (chave_ordem) e as linhas
     do índice dos documentos de cada evento passam a seguir a ordem dos atos. Os documentos que não foram ao modelo
     ficam onde estavam; os ordenados trocam de lugar entre si. A numeração do tribunal (evento.sequência) não muda.
+    O anexo fica logo depois do seu documento principal, qualquer que seja a data dele (sintese/docs/0051).
 
     É a única escrita sobre o retrato depois da preparação (sintese/docs/0048): acontece uma vez, antes do MAP, quando
     nenhuma etapa usou a posição ainda. Grava um alerta por evento reordenado e por evento que ficou na ordem do
-    tribunal por falha. Chame com a execução travada."""
+    tribunal (ordem que falhou, ou índice em que as linhas do evento não foram achadas: posição e índice nunca
+    divergem). Chame com a execução travada."""
     documentos = {d.id_documento: d for d in execucao.documentos.all()}
-    novas, alertas, linhas_do_indice = {}, [], {}
+    alertas, grupos = [], {}
     for o in execucao.ordens.order_by('evento'):
         if o.situacao not in OrdemDoEvento.COM_ORDEM:
-            alertas.append(Alerta(
-                execucao=execucao, regra='ordem_do_evento_nao_avaliada', nivel=Alerta.Nivel.AVISO,
-                mensagem=f'Evento {o.evento}: os documentos ficaram na ordem do tribunal, que pode não ser a dos atos. '
-                         f'{o.motivo}'.strip()[:2000]))
+            alertas.append(_na_ordem_do_tribunal(execucao, o.evento, o.motivo))
             continue
-        ordenados = [documentos[i] for i in o.ids if i in documentos]
+        ordenados = anexos_depois_do_principal([documentos[i] for i in o.ids if i in documentos])
         atuais = sorted(ordenados, key=lambda d: d.chave_ordem)
-        if [d.pk for d in ordenados] == [d.pk for d in atuais]:
+        if [d.pk for d in ordenados] != [d.pk for d in atuais]:
+            grupos[o.evento] = (ordenados, atuais)
+    indice, aplicados = reordenar_indice(execucao.indice, {n: ordenados for n, (ordenados, _) in grupos.items()})
+    novas = {}
+    for evento, (ordenados, atuais) in grupos.items():
+        if evento not in aplicados:
+            alertas.append(_na_ordem_do_tribunal(
+                execucao, evento, 'As linhas dos documentos não foram achadas no índice para a reindexação.'))
             continue
         for documento, posicao in zip(ordenados, [d.chave_ordem for d in atuais]):
             novas[documento.pk] = posicao
-        linhas_do_indice[o.evento] = ordenados
         alertas.append(Alerta(
             execucao=execucao, regra='ordem_do_evento', nivel=Alerta.Nivel.INFO,
             documentos=[d.id_documento for d in ordenados],
-            mensagem=f'Evento {o.evento}: os documentos foram postos na ordem dos atos, pela data e pelo conteúdo, '
+            mensagem=f'Evento {evento}: os documentos foram postos na ordem dos atos, pela data e pelo conteúdo, '
                      f'avaliada pelo modelo de IA: {_lista(ordenados)}. A numeração do tribunal não muda.'))
     with transaction.atomic():
         if novas:
@@ -234,18 +242,47 @@ def aplicar_ordens(execucao):
             base.filter(pk__in=novas).update(chave_ordem=F('chave_ordem') + DESLOCAMENTO)
             for pk, posicao in novas.items():
                 base.filter(pk=pk).update(chave_ordem=posicao)
-            Execucao.objects.filter(pk=execucao.pk).update(
-                indice=reordenar_indice(execucao.indice, linhas_do_indice.values()))
+            Execucao.objects.filter(pk=execucao.pk).update(indice=indice)
         Alerta.objects.bulk_create(alertas)
 
 
+def _na_ordem_do_tribunal(execucao, evento, motivo):
+    return Alerta(execucao=execucao, regra='ordem_do_evento_nao_avaliada', nivel=Alerta.Nivel.AVISO,
+                  mensagem=f'Evento {evento}: os documentos ficaram na ordem do tribunal, que pode não ser a dos atos. '
+                           f'{motivo}'.strip()[:2000])
+
+
+def anexos_depois_do_principal(ordenados):
+    """A ordem avaliada com cada anexo logo depois do seu documento principal do mesmo grupo (sintese/docs/0051): o
+    anexo foi juntado pela peça, mesmo que o ato dele seja mais antigo. Entre si, os anexos de uma peça e as peças
+    seguem a ordem avaliada. Sem principal no grupo, o anexo fica onde o modelo o pôs."""
+    presentes = {d.id_documento for d in ordenados}
+    anexos = {}
+    for d in ordenados:
+        if d.id_principal in presentes and d.id_principal != d.id_documento:
+            anexos.setdefault(d.id_principal, []).append(d)
+    resultado = []
+
+    def incluir(documento):
+        resultado.append(documento)
+        for anexo in anexos.get(documento.id_documento, []):
+            incluir(anexo)
+
+    for d in ordenados:
+        if not (d.id_principal in presentes and d.id_principal != d.id_documento):
+            incluir(d)
+    return resultado if len(resultado) == len(ordenados) else ordenados  # ciclo de anexos: fica a avaliada
+
+
 def reordenar_indice(texto, grupos):
-    """O índice com as linhas dos documentos de cada grupo (lista de documentos na ordem nova) trocadas entre si, nos
-    lugares que já ocupavam. A linha de um documento começa pelo seu [doc:<id>], único no índice (a que cita outro,
-    "anexo de [doc:...]", o cita depois)."""
+    """(índice, eventos aplicados): o índice com as linhas dos documentos de cada grupo ({evento: documentos na ordem
+    nova}) trocadas entre si, nos lugares que já ocupavam. A linha de um documento começa pelo seu [doc:<id>], único
+    no índice (a que cita outro, "anexo de [doc:...]", o cita depois). O grupo cujas linhas não estão todas no
+    índice não é trocado nem entra nos aplicados."""
     linhas = texto.split('\n')
     primeira = {i: m.group(1) for i, linha in enumerate(linhas) if (m := _MARCA.search(linha))}
-    for ordenados in grupos:
+    aplicados = set()
+    for evento, ordenados in grupos.items():
         ids = [d.id_documento for d in ordenados]
         lugares = sorted(i for i, id_documento in primeira.items() if id_documento in ids)
         if len(lugares) != len(ids):
@@ -253,7 +290,8 @@ def reordenar_indice(texto, grupos):
         por_id = {primeira[i]: linhas[i] for i in lugares}
         for i, id_documento in zip(lugares, ids):
             linhas[i] = por_id[id_documento]
-    return '\n'.join(linhas)
+        aplicados.add(evento)
+    return '\n'.join(linhas), aplicados
 
 
 _MARCA = re.compile(r'\[doc:([^\]]+)\]')

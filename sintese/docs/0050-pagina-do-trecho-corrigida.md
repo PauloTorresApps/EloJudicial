@@ -1,6 +1,7 @@
 # 0050. Trecho literal em outra página: a página é corrigida, não a resposta recusada
 
-- **Status:** Aceita
+- **Status:** Substituída em parte por [0053](0053-pagina-corrigida-so-para-trecho-unico.md) (trecho repetido em
+  várias páginas)
 - **Data:** 2026-12-14
 - **Origem:** proposta técnica aceita pelo responsável pelo projeto, depois da falha da execução 54 do
   5000976-87.2013.8.27.2733.

@@ -5,6 +5,7 @@ Toda execução passa por `verificar_execucao_permitida` antes de enfileirar qua
 etapa terminou (sintese/docs/0002).
 """
 
+import logging
 from datetime import timedelta
 
 from django.conf import settings
@@ -18,6 +19,8 @@ from . import perspectiva as ponto_de_vista
 from .models import (Alerta, DecisaoGate, DocumentoAnalisado, EstadoFase, Execucao, MapeamentoUnidade, NarrativaFase,
                      OrdemDoEvento, ResiduoVinculo, Sintese, TransicaoExecucao, UnidadeAnalise, VersaoSintese, Vinculo)
 from .tabelas import natureza_bloqueante
+
+logger = logging.getLogger(__name__)
 
 Estado = Execucao.Estado
 
@@ -156,8 +159,17 @@ def registrar_ordem(execucao_id, evento, desfecho):
 
 def concluir_ordenacao(execucao):
     """Reindexa pela ordem avaliada e passa de ORDENANDO a MAPEANDO (a execução já travada). Uma ordem que falhou
-    nunca derruba a execução: o evento fica na ordem do tribunal, com um aviso. Devolve os ids das unidades."""
-    ordem.aplicar_ordens(execucao)
+    nunca derruba a execução: o evento fica na ordem do tribunal, com um aviso; um erro na reindexação deixa todos os
+    eventos na ordem do tribunal, com um aviso, e a execução segue. Devolve os ids das unidades."""
+    try:
+        with transaction.atomic():  # ponto de salvamento: o erro desfaz só a reindexação
+            ordem.aplicar_ordens(execucao)
+    except Exception:
+        logger.exception('execucao=%s: erro ao reindexar pela ordem dos eventos', execucao.pk)
+        Alerta.objects.create(
+            execucao=execucao, regra='ordem_do_evento_nao_avaliada', nivel=Alerta.Nivel.AVISO,
+            mensagem='Erro interno ao aplicar a ordem avaliada: os documentos de todos os eventos ficaram na ordem do '
+                     'tribunal, que pode não ser a dos atos.')
     execucao.refresh_from_db(fields=['indice'])
     return iniciar_mapeamento(execucao, motivo='documentos de cada evento ordenados', de=Estado.ORDENANDO)
 

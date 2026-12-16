@@ -85,8 +85,9 @@ class Pecas:
 
     def resultado_do_vinculo(self, vinculo):
         """O que a origem decidiu sobre o destino ('' se não decidiu): o resultado da referência, quando a leitura o
-        traz (sintese/docs/0049); senão (outras camadas, extrações anteriores), o da peça inteira."""
-        if not vinculo.resultado:
+        traz (sintese/docs/0049); `nao_se_aplica` é não ter decidido. Sem ele (outras camadas, extrações anteriores) ou
+        `indeterminado` (a leitura não soube dizer, sintese/docs/0052), o da peça inteira."""
+        if vinculo.resultado in ('', 'indeterminado'):
             return self.resultado(vinculo.origem)
         return '' if vinculo.resultado in RESULTADOS_SEM_DECISAO else vinculo.resultado
 
@@ -153,6 +154,9 @@ def _extracao(pecas, propostas):
             elif proposta.camada == Camada.ESTRUTURAL and proposta.trecho is None:
                 proposta.relacao, proposta.trecho, proposta.resultado = relacao, ref['trecho'], resultado
                 proposta.evidencias.append('confirmada pela análise da peça')
+            elif juncao.decide(ref) and not juncao.decide({'resultado': proposta.resultado}) and proposta.trecho:
+                # outra referência da peça ao mesmo documento, a que decide (sintese/docs/0052)
+                proposta.relacao, proposta.trecho, proposta.resultado = relacao, ref['trecho'], resultado
 
 
 def relacao_da_referencia(ref):

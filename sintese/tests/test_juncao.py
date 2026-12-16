@@ -92,6 +92,13 @@ class Demais(SimpleTestCase):
         self.assertEqual((junta['tipo_de_ato'], junta['incertezas'], junta['trechos']), ('sentenca', ['a', 'b'], 2))
         self.assertEqual(junta['resumo'], '(trecho 1, p. 1–10) Relatório. (trecho 2, p. 10–20) Dispositivo.')
 
+    def test_referencia_repetida_fica_com_a_faixa_que_decide(self):
+        """Faixa 1 dá vista sobre o cálculo; a 2 o homologa: a junção guarda a homologação (sintese/docs/0052)."""
+        vista, homologa = faixa(1, 10, referencias=[('doc:1', 'aprecia')]), faixa(10, 20, referencias=[('doc:1', 'aprecia')])
+        homologa.extracao['referencias'][0]['resultado'] = 'homologado'
+        self.assertEqual([r['resultado'] for r in juncao.juntar([vista, homologa])['referencias']], ['homologado'])
+        self.assertEqual([r['resultado'] for r in juncao.juntar([homologa, vista])['referencias']], ['homologado'])
+
     def test_paginas_repetidas(self):
         self.assertEqual(juncao.paginas_repetidas([faixa(1, 2), faixa(2, 3), faixa(3, 4)]), {2, 3})
 

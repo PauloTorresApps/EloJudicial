@@ -127,12 +127,27 @@ class Paginas:
         return False
 
     def pagina_do_trecho(self, trecho, numero):
-        """A página em que o trecho é cópia literal: a indicada, se for; senão a mais próxima dela entre as enviadas
-        (o modelo copiou o texto certo e errou o número, sintese/docs/0050); None se não está em nenhuma."""
+        """A página em que o trecho é cópia literal: a indicada, se for; senão, se o trecho aparece uma vez só no
+        texto enviado, a página dele (o modelo copiou o texto certo e errou o número, sintese/docs/0050). None se não
+        está em nenhuma ou se aparece mais de uma vez fora da indicada ("Intime-se.", "Cumpra-se."): não há como
+        saber de qual o modelo o tirou (sintese/docs/0053). Na virada, a página mais próxima da indicada."""
         if self.confere(trecho, numero):
             return numero
-        achadas = [n for n in self.faixas if n != numero and self.confere(trecho, n)]
-        return min(achadas, key=lambda n: (abs(n - numero), n)) if achadas else None
+        alvo = _letras_e_numeros(trecho)
+        if not alvo:
+            return None
+        ocorrencias = []
+        inicio = self.continuo.find(alvo)
+        while inicio != -1:
+            ocorrencias.append(inicio)
+            if len(ocorrencias) > 1:
+                return None
+            inicio = self.continuo.find(alvo, inicio + 1)
+        if not ocorrencias:
+            return None
+        comeco, fim = ocorrencias[0], ocorrencias[0] + len(alvo)
+        tocadas = [n for n, (i, f) in self.faixas.items() if comeco < f and fim > i]
+        return min(tocadas, key=lambda n: (abs(n - numero), n)) if tocadas else None
 
 
 def corrigir_pagina(trecho, paginas):

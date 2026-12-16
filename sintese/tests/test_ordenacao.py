@@ -1,10 +1,11 @@
 """Ordem dos documentos de cada evento antes da indexação (sintese/docs/0048), com o cliente do OpenRouter simulado."""
 from types import SimpleNamespace
+from unittest import mock
 
 from django.conf import settings
 from django.test import SimpleTestCase
 
-from judicial.models import DocumentoProcesso
+from judicial.models import DocumentoProcesso, Movimento
 from sintese import execucao as fluxo
 from sintese import llm, ordem, tasks
 from sintese.models import Alerta, Execucao, OrdemDoEvento, Vinculo
@@ -141,6 +142,64 @@ class Ordenacao(BaseOrdem):
         estimativa = llm.estimar_execucao(fluxo.preparar(self.execucao()))
         self.assertEqual((estimativa.eventos, estimativa.eventos_no_cache, estimativa.ordenar), (0, 1, 0))
 
+    def test_descricao_do_evento_sigiloso_nao_vai_ao_modelo(self):
+        """Como no índice: evento acima do teto vai como "evento sigiloso", mesmo com documentos públicos."""
+        self.flagrante()
+        Movimento.objects.filter(processo=self.processo, id_movimento='3').update(descricao='Segredo do evento',
+                                                                                 nivel_sigilo=5)
+        mapa = peca(tipo='decisao', trecho='flagrante')
+        e, simulado = self.aprovar(ordem_lida('apf', 'dec'), mapa, mapa)
+        bloco = self.corpo(simulado, 0)['messages'][-1]['content']
+        self.assertTrue(bloco.startswith('EVENTO 3 — evento sigiloso. '))
+        self.assertNotIn('Segredo do evento', bloco)
+
+    def test_anexo_fica_depois_da_peca_que_o_juntou(self):
+        """O contrato antigo anexado à petição não passa à frente dela (sintese/docs/0051)."""
+        self.evento_com(3, ('pet', 'PETIÇÃO', 'Petição de 2015, juntando o contrato.'),
+                        ('ctr', 'CONTRATO', 'Contrato firmado em 2010.'))
+        DocumentoProcesso.objects.filter(processo=self.processo, id_documento='ctr').update(
+            principal=DocumentoProcesso.objects.get(processo=self.processo, id_documento='pet'))
+        e, _ = self.aprovar(ordem_lida('ctr', 'pet'), peca(trecho='Petição'), peca(trecho='Contrato'))
+        self.assertEqual((e.estado, self.posicoes(e)), (Estado.MAPEADA, ['pet', 'ctr']))
+        self.assertFalse(e.alertas.filter(regra='ordem_do_evento').exists())
+
+    def test_indice_sem_as_linhas_nao_troca_as_posicoes(self):
+        """Posição e índice nunca divergem: sem as linhas no índice, o evento fica na ordem do tribunal, com aviso."""
+        self.flagrante()
+        mapa = peca(tipo='decisao', trecho='flagrante')
+        with mock.patch.object(ordem, 'reordenar_indice', lambda texto, grupos: (texto, set())):
+            e, _ = self.aprovar(ordem_lida('apf', 'dec'), mapa, mapa)
+        self.assertEqual((e.estado, self.posicoes(e)), (Estado.MAPEADA, ['dec', 'apf']))
+        self.assertFalse(e.alertas.filter(regra='ordem_do_evento').exists())
+        self.assertIn('não foram achadas no índice', e.alertas.get(regra='ordem_do_evento_nao_avaliada').mensagem)
+
+    def test_erro_na_reindexacao_nao_derruba_a_execucao(self):
+        self.flagrante()
+        mapa = peca(tipo='decisao', trecho='flagrante')
+        with mock.patch.object(ordem, 'aplicar_ordens', side_effect=RuntimeError('falha')):
+            e, _ = self.aprovar(ordem_lida('apf', 'dec'), mapa, mapa)
+        self.assertEqual((e.estado, self.posicoes(e)), (Estado.MAPEADA, ['dec', 'apf']))
+        self.assertEqual(OrdemDoEvento.objects.get(execucao=e).situacao, Situacao.ORDENADA)
+        self.assertIn('Erro interno', e.alertas.get(regra='ordem_do_evento_nao_avaliada').mensagem)
+
+    def test_erro_ao_gravar_a_ordem_registra_a_falha_e_segue(self):
+        self.flagrante()
+        mapa = peca(tipo='decisao', trecho='flagrante')
+        original = fluxo.registrar_ordem
+        chamadas = []
+
+        def registrar(execucao_id, evento, desfecho):
+            chamadas.append(desfecho.situacao)
+            if len(chamadas) == 1:
+                raise RuntimeError('falha')
+            return original(execucao_id, evento, desfecho)
+
+        with mock.patch.object(fluxo, 'registrar_ordem', registrar):
+            e, _ = self.aprovar(ordem_lida('apf', 'dec'), mapa, mapa)
+        self.assertEqual(chamadas, [Situacao.ORDENADA, Situacao.FALHOU])
+        self.assertEqual((e.estado, self.posicoes(e)), (Estado.MAPEADA, ['dec', 'apf']))
+        self.assertIn('gravar a ordem', OrdemDoEvento.objects.get(execucao=e).motivo)
+
 
 class Vinculacao(BaseOrdem):
     encadear = True
@@ -161,10 +220,23 @@ class ReordenarIndice(SimpleTestCase):
                            '  1.2 [doc:b] B (texto disponível, anexo de [doc:a])', '  1.3 [doc:c] C (não ingerido)',
                            'Evento 2 — y', '  2.1 [doc:d] D (texto disponível)'])
         grupo = [SimpleNamespace(id_documento=i) for i in ('b', 'a')]
-        self.assertEqual(ordem.reordenar_indice(texto, [grupo]).split('\n'),
+        novo, aplicados = ordem.reordenar_indice(texto, {1: grupo})
+        self.assertEqual(novo.split('\n'),
                          ['Evento 1 — x', '  1.2 [doc:b] B (texto disponível, anexo de [doc:a])',
                           '  1.1 [doc:a] A (texto disponível)', '  1.3 [doc:c] C (não ingerido)',
                           'Evento 2 — y', '  2.1 [doc:d] D (texto disponível)'])
+        self.assertEqual(aplicados, {1})
+        faltando = [SimpleNamespace(id_documento=i) for i in ('d', 'x')]
+        self.assertEqual(ordem.reordenar_indice(texto, {2: faltando}), (texto, set()))
+
+    def test_anexo_fica_logo_depois_do_principal(self):
+        def doc(i, principal=''):
+            return SimpleNamespace(id_documento=i, id_principal=principal)
+        peticao, contrato, procuracao, outra = doc('p'), doc('c', 'p'), doc('r', 'p'), doc('o')
+        self.assertEqual([d.id_documento for d in ordem.anexos_depois_do_principal([contrato, outra, peticao, procuracao])],
+                         ['o', 'p', 'c', 'r'])
+        sem_principal = doc('s', 'z')
+        self.assertEqual(ordem.anexos_depois_do_principal([sem_principal, peticao]), [sem_principal, peticao])
 
     def test_trecho_do_documento_longo(self):
         curto = 'x' * ordem.CARACTERES_INTEGRAIS

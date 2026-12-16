@@ -63,7 +63,10 @@ O fluxo completo da síntese (da solicitação à revisão do dono), em diagrama
 | [0047](0047-cache-das-analises-sem-validade-por-tempo.md) | Cache das análises sem validade por tempo: a chave já cobre texto e configuração do perfil | Aceita | 2026-12-14 |
 | [0048](0048-ordem-dos-documentos-do-evento-pelo-modelo.md) | O modelo de IA ordena os documentos de cada evento antes da indexação (exceção à R2 dentro do evento) | Aceita | 2026-12-14 |
 | [0049](0049-resultado-de-cada-referencia.md) | Cada referência da peça leva o resultado do seu comando; "aprecia" é decidir | Aceita | 2026-12-14 |
-| [0050](0050-pagina-do-trecho-corrigida.md) | Trecho literal em outra página: a página é corrigida, não a resposta recusada | Aceita | 2026-12-14 |
+| [0050](0050-pagina-do-trecho-corrigida.md) | Trecho literal em outra página: a página é corrigida, não a resposta recusada | Substituída em parte por 0053 | 2026-12-14 |
+| [0051](0051-anexo-depois-do-principal-na-ordem-do-evento.md) | Na ordem do evento, o anexo fica logo depois do documento que o juntou | Aceita | 2026-12-15 |
+| [0052](0052-referencia-que-decide-prevalece.md) | A referência que decide prevalece; "indeterminado" na referência volta ao resultado da peça | Aceita | 2026-12-15 |
+| [0053](0053-pagina-corrigida-so-para-trecho-unico.md) | A página do trecho só é corrigida quando o trecho aparece uma vez no texto enviado (substitui em parte a 0050) | Aceita | 2026-12-15 |
 
 ## Decisões em aberto
 

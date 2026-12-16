@@ -228,6 +228,14 @@ class Paginas(SimpleTestCase):
         self.assertEqual(self.paginas.pagina_do_trecho('Ante o exposto', 9), 3)  # fora das enviadas, mas literal
         self.assertIsNone(self.paginas.pagina_do_trecho('julgo improcedente o pedido', 3))
 
+    def test_trecho_repetido_em_outras_paginas_nao_e_corrigido(self):
+        """Literal em mais de uma página fora da indicada: não há como saber de qual veio (sintese/docs/0053)."""
+        paginas = mapeamento.paginas_do_texto('[página 1]\nVistos.\n\n[página 3]\nIntime-se.\n\n'
+                                              '[página 4]\nCumpra-se. Intime-se.')
+        self.assertIsNone(paginas.pagina_do_trecho('Intime-se.', 1))
+        self.assertEqual(paginas.pagina_do_trecho('Intime-se.', 3), 3)  # na indicada, vale
+        self.assertEqual(paginas.pagina_do_trecho('Cumpra-se.', 1), 4)  # uma vez só: corrigida
+
     def test_continua_recusando_o_que_nao_esta_no_texto(self):
         self.assertFalse(self.paginas.confere('julgo improcedente o pedido', 3))
         self.assertFalse(self.paginas.confere('condenar a ré', 4))
