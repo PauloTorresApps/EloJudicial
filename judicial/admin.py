@@ -22,7 +22,8 @@ class TipoDocumentoMarcadoInline(TabularInline):
     fields = ['codigo', 'descricao']
     extra = 0
     tab = True
-    # Paginado: com a lista toda (143 códigos no TJTO), a página ia a ~1 MB e salvar fazia uma consulta por linha.
+    # A lista padrão vem de ingestao/dados/tipos_marcados.toml (ingestao/docs/0026); o que se tira aqui não volta.
+    # Paginado: com a lista toda (151 códigos no TJTO), a página ia a ~1 MB e salvar fazia uma consulta por linha.
     per_page = 25
     show_count = True
     verbose_name_plural = 'tipos de documento marcados (já vêm selecionados na tabela de eventos)'

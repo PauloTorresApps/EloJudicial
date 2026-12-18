@@ -106,7 +106,8 @@ class TipoDocumentoMarcado(models.Model):
 
     O código é o LOCAL, da tabela própria do tribunal (codigoTipoDocumentoLocal no MNI 3.0,
     tipoDocumentoLocal no 2.2.2): por isso a lista é de cada sistema. Sem lista, nenhum
-    documento vem selecionado.
+    documento vem selecionado. A regra vem de ingestao/dados/tipos_marcados.toml, aplicada a cada
+    migrate; o admin ajusta a lista localmente (ingestao/docs/0026).
     """
 
     sistema = models.ForeignKey(

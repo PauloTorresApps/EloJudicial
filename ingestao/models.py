@@ -179,3 +179,24 @@ def _apagar_original(sender, instance, **kwargs):
     # O registro saiu do banco: o arquivo no volume também (inclusive ao apagar o lote ou o usuário).
     if instance.arquivo:
         instance.arquivo.delete(save=False)
+
+
+class TipoMarcadoAplicado(models.Model):
+    """Tipo de documento que ingestao/dados/tipos_marcados.toml já pôs na lista de um sistema (ingestao/docs/0026).
+
+    Guarda o que o arquivo ofereceu, não o que está na lista: assim o tipo que alguém tirou no admin não volta na
+    próxima aplicação, e o tipo retirado do arquivo sai da lista só se foi o arquivo que o pôs.
+    """
+
+    sistema = models.ForeignKey('judicial.SistemaJudicial', on_delete=models.CASCADE, related_name='+',
+                                verbose_name='sistema judicial')
+    codigo = models.CharField('código', max_length=20)
+    aplicado_em = models.DateTimeField('aplicado em', auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'tipo marcado aplicado pelo arquivo'
+        verbose_name_plural = 'tipos marcados aplicados pelo arquivo'
+        constraints = [models.UniqueConstraint(fields=['sistema', 'codigo'], name='ingestao_tipo_marcado_aplicado_unico')]
+
+    def __str__(self):
+        return f'{self.sistema} — {self.codigo}'

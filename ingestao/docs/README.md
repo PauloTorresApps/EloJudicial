@@ -39,6 +39,7 @@ O fluxo completo da ingestão (download, extração e armazenamento), em diagram
 | [0023](0023-sequencia-dos-arquivos-no-processo.md) | Sequência dos arquivos no processo | Aceita (numeração parcialmente substituída por [judicial/0007](../../judicial/docs/0007-numero-oficial-do-evento-e-ordem-no-evento.md)) | 2026-12-03 |
 | [0024](0024-pagina-desenhada-vai-para-o-ocr.md) | Página desenhada vai para o OCR | Aceita | 2026-12-08 |
 | [0025](0025-documento-ja-baixado-nao-vai-ao-tribunal.md) | Documento já baixado com o mesmo conteúdo não vai de novo ao tribunal | Aceita | 2026-12-11 |
+| [0026](0026-tipos-marcados-em-arquivo-da-ingestao.md) | A regra dos tipos marcados fica em `dados/tipos_marcados.toml`, aplicada a cada migrate, respeitando os ajustes do admin | Aceita | 2026-12-18 |
 
 ## Próximos passos
 

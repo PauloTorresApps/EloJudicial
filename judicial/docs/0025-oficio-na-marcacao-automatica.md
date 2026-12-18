@@ -14,8 +14,10 @@ tirava o ofício da síntese seguinte.
 
 ## Decisão
 
-Acrescentar o tipo 43 (Ofício) à lista do EPROC TJTO, pela migração `judicial/0026`, que só acrescenta e preserva o
-que cada instalação já tirou ou pôs na lista. A Fatura (tipo 174), avaliada junto, continua fora.
+Acrescentar o tipo 43 (Ofício) à lista do EPROC TJTO, em `ingestao/dados/tipos_marcados.toml`, onde a regra passou
+a ficar ([ingestao/docs/0026](../../ingestao/docs/0026-tipos-marcados-em-arquivo-da-ingestao.md)); vale em todas as
+instalações no próximo `migrate`, respeitando o que cada uma ajustou no admin. A Fatura (tipo 174), avaliada junto,
+continua fora.
 
 ## Motivo
 
@@ -27,6 +29,7 @@ equivalente.
 ## Alternativas consideradas
 
 - **Ajustar a lista só no banco, pelo admin:** valeria só para a instalação em que fosse feito. Descartada.
+- **Uma migração só para o Ofício:** chegou a ser escrita, e foi trocada pelo arquivo da ingestão (ingestao/docs/0026).
 - **Marcar também a Fatura:** descartada pelo motivo acima; continua podendo ser marcada à mão.
 
 ## Consequências

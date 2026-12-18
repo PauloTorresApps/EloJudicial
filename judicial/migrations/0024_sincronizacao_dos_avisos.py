@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('judicial', '0023_tipos_marcados_execucao_penal'),
+        ('judicial', '0022_sincronizacao_e_fila'),
     ]
 
     operations = [
