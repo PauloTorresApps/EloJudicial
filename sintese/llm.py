@@ -75,11 +75,12 @@ SEMENTE = {REFORCO_DO_MAP: 'mapear'}  # de que etapa vêm o prompt inicial, a de
 
 PROMPTS_PADRAO = Path(__file__).resolve().parent / 'prompts_padrao'
 
-# Provisório: limites de resposta e de raciocínio por etapa (max_tokens, reasoning.max_tokens). Modelos que
-# raciocinam gastam o max_tokens no raciocínio e devolvem texto vazio se ele não for limitado.
+# Provisório: limite de resposta e raciocínio por etapa (max_tokens, raciocínio). O raciocínio é um teto em tokens
+# (reasoning.max_tokens) ou um nível de esforço (reasoning.effort: low, medium, high, xhigh, max). Os modelos Claude 5.5
+# ignoram o teto e só obedecem ao esforço (sintese/docs/0054); o raciocínio conta dentro do max_tokens.
 LIMITES_PADRAO = {
     'ordenar': (4_000, 1_000),
-    'mapear': (16_000, 2_000),  # 16 000 desde 2026-12-10: o raciocínio passa do teto e cortava a resposta (0017)
+    'mapear': (32_000, 'high'),  # 2026-12-18: esforço alto; 32 000 para o raciocínio não cortar a resposta (0054)
     'vincular': (4_000, 1_000),
     'consolidar': (16_000, 4_000),
     'narrar': (16_000, 4_000),
@@ -123,12 +124,17 @@ def criar_perfis(modelos):
         Perfil.objects.create(
             chave=chave, descricao=DESCRICOES[semente] + (' (reforço)' if semente != etapa else ''), modelo=modelo,
             prompt_sistema=(PROMPTS_PADRAO / f'{PERFIS[semente]}.md').read_text(encoding='utf-8').strip(),
-            max_tokens=max_tokens, parametros_extras={'reasoning': {'max_tokens': raciocinio}},
+            max_tokens=max_tokens, parametros_extras={'reasoning': _raciocinio(raciocinio)},
             temperatura=Decimal(TEMPERATURA_PADRAO[semente]),
             negar_coleta_dados=True, somente_zdr=True,
         )
         resultado[chave] = True
     return resultado
+
+
+def _raciocinio(valor):
+    """Objeto "reasoning" do perfil: nível de esforço (texto) ou teto em tokens (número)."""
+    return {'effort': valor} if isinstance(valor, str) else {'max_tokens': valor}
 
 
 def modo_de_saida(identificador):

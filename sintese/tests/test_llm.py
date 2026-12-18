@@ -65,7 +65,9 @@ class Perfis(BaseLLM):
         self.assertIn('Fidelidade absoluta', perfil.prompt_sistema)
         self.assertEqual(perfil.temperatura, 0)  # sintese/docs/0045
         self.assertEqual(Perfil.objects.get(chave='sintese-narrar').temperatura, Decimal('0.15'))
-        self.assertEqual(perfil.parametros_extras, {'reasoning': {'max_tokens': 2000}})
+        self.assertEqual(perfil.parametros_extras, {'reasoning': {'effort': 'high'}})  # sintese/docs/0054
+        self.assertEqual(perfil.max_tokens, 32000)
+        self.assertEqual(Perfil.objects.get(chave='sintese-narrar').parametros_extras, {'reasoning': {'max_tokens': 4000}})
         self.assertEqual(Perfil.objects.get(chave='sintese-narrar').modelo.identificador, LUNA)
 
     def test_nao_sobrescreve(self):
@@ -109,7 +111,7 @@ class Chamar(BaseLLM):
         self.assertIn('Fidelidade absoluta', corpo['messages'][0]['content'])  # o prompt do perfil
         self.assertIn('JSON Schema', corpo['messages'][1]['content'])
         self.assertEqual(corpo['provider'], {'data_collection': 'deny', 'zdr': True})
-        self.assertEqual(corpo['reasoning'], {'max_tokens': 2000})
+        self.assertEqual(corpo['reasoning'], {'effort': 'high'})
         g = Geracao.objects.get()
         self.assertEqual((g.origem, g.usuario), (f'sintese:{e.pk}:mapear', self.ana))
 

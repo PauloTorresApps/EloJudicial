@@ -67,6 +67,7 @@ O fluxo completo da síntese (da solicitação à revisão do dono), em diagrama
 | [0051](0051-anexo-depois-do-principal-na-ordem-do-evento.md) | Na ordem do evento, o anexo fica logo depois do documento que o juntou | Aceita | 2026-12-15 |
 | [0052](0052-referencia-que-decide-prevalece.md) | A referência que decide prevalece; "indeterminado" na referência volta ao resultado da peça | Aceita | 2026-12-15 |
 | [0053](0053-pagina-corrigida-so-para-trecho-unico.md) | A página do trecho só é corrigida quando o trecho aparece uma vez no texto enviado (substitui em parte a 0050) | Aceita | 2026-12-15 |
+| [0054](0054-esforco-de-raciocinio-no-mapear.md) | Nível de esforço "high" no perfil de mapear, no lugar do teto de raciocínio, que o Haiku 5.5 ignora | Aceita | 2026-12-18 |
 
 ## Decisões em aberto
 
