@@ -1,7 +1,7 @@
 """Fases do processo (planos/sintese.md, S6): pela TPU, determinísticas, sem LLM (regra R1).
 
-Tabela em sintese/dados/tpu_fases.toml (validada no 🛑 C3); árvore da TPU em sintese/dados/tpu (gerada
-por manage.py gerar_tpu). Um código da tabela vale para os seus descendentes: o código do movimento é
+Tabela em sintese/dados/tpu_fases.toml (validada no 🛑 C3); árvore da TPU no módulo tpu, atualizada a
+partir do SGT do CNJ pelo admin (sintese/docs/0055). Um código da tabela vale para os seus descendentes: o código do movimento é
 procurado do próprio para os ancestrais, e vale o mais próximo que estiver na tabela.
 
 - A primeira fase vem da classe do processo (a mesma busca pelos ancestrais; fora das listas, postulação).

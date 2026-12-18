@@ -1,13 +1,8 @@
 """Fases do processo pela TPU (planos/sintese.md, S6)."""
-import io
-import json
-import tempfile
 from dataclasses import dataclass
-from pathlib import Path
 from unittest import mock
 
-from django.core.management import call_command
-from django.test import SimpleTestCase
+from django.test import TestCase
 
 from sintese import fases, tabelas
 from sintese.models import Fase
@@ -34,7 +29,7 @@ def resumo(lista):
     return [(f['tipo'], f['ciclo'], f['evento_inicial'], f['evento_final'], f['origem']) for f in lista]
 
 
-class Tabela(SimpleTestCase):
+class Tabela(TestCase):  # a árvore da TPU vem do banco (sintese/docs/0055)
     def test_codigos_da_tabela_estao_na_arvore_da_tpu(self):
         t = tabelas.tpu_fases()
         for fase, codigos in t['fase_inicial'].items():
@@ -57,7 +52,7 @@ class Tabela(SimpleTestCase):
         self.assertIn(JULGAMENTO, tabelas.ancestrais('movimentos', PROCEDENCIA))
 
 
-class Calculo(SimpleTestCase):
+class Calculo(TestCase):  # a árvore da TPU vem do banco (sintese/docs/0055)
     def calcular(self, classe, *movimentos, documentos=()):
         return resumo(fases.calcular(classe, [Mov(*m) if isinstance(m, tuple) else Mov(m) for m in movimentos],
                                      documentos))
@@ -112,26 +107,10 @@ class NaPreparacao(BaseRetrato):
         self.assertEqual(Fase.objects.filter(execucao=e).count(), 1)
 
 
-class GerarTPU(SimpleTestCase):
-    def test_converte_o_json_do_pdpj(self):
-        with tempfile.TemporaryDirectory() as pasta:
-            pasta = Path(pasta)
-            movimentos = [{'id': 2, 'cod_item_pai': 1, 'situacao': 'A', 'nome': ' Filho ', 'data_versao': '2025-09-11 10:00'},
-                          {'id': 1, 'cod_item_pai': None, 'situacao': 'I', 'nome': 'Raiz', 'data_versao': '2024-01-01 10:00'}]
-            classes = [{'cod_item': 7, 'cod_item_pai': None, 'situacao': 'A', 'nome': 'Classe', 'data_versao': '2025-01-01 10:00'}]
-            (pasta / 'm.json').write_text(json.dumps(movimentos))
-            (pasta / 'c.json').write_text(json.dumps(classes))
-            with mock.patch('sintese.management.commands.gerar_tpu.TPU', pasta):
-                call_command('gerar_tpu', str(pasta / 'm.json'), str(pasta / 'c.json'), stdout=io.StringIO())
-            linhas = (pasta / 'movimentos.tsv').read_text().splitlines()
-            self.assertIn('Versão 2025-09-11', linhas[0])
-            self.assertEqual(linhas[2:], ['1\t\tI\tRaiz', '2\t1\tA\tFilho'])
-
-
 PROGRESSAO, REGRESSAO, EXTINCAO_POR_CUMPRIMENTO, MERO_EXPEDIENTE = 1002, 1014, 1050, 11010
 
 
-class Trechos(SimpleTestCase):
+class Trechos(TestCase):  # a árvore da TPU vem do banco (sintese/docs/0055)
     """Fase longa em trechos (sintese/docs/0037)."""
 
     def calcular(self, classe, *movimentos, documentos=()):

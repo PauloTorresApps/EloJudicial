@@ -4,10 +4,10 @@ Sem banco: as peças, os movimentos e os vínculos são montados à mão sobre s
 """
 from types import SimpleNamespace
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 
 from sintese import vigencia
-from sintese.tabelas import DADOS, efeitos_dos_movimentos, vigencia as tabela
+from sintese.tabelas import efeitos_dos_movimentos, vigencia as tabela
 from sintese.vinculos import Pecas
 
 # Códigos da TPU usados nos casos (sintese/dados/vigencia.toml).
@@ -78,16 +78,12 @@ def efeito(decisao, tipo, produtor):
     return {'decisao': f'd{decisao}', 'efeito': tipo, 'documentos': [f'd{produtor}'], 'observacao': None, 'fase': 1}
 
 
-class Tabela(SimpleTestCase):
+class Tabela(TestCase):  # a árvore da TPU vem do banco (sintese/docs/0055)
     def test_nomes_conferem_com_a_tpu(self):
         """Cada código da tabela existe na TPU, com o nome escrito (pai > código), e só tem um efeito por seção."""
-        nomes, pais = {}, {}
-        with open(DADOS / 'tpu' / 'movimentos.tsv', encoding='utf-8') as f:
-            for linha in f:
-                if linha.startswith('#') or not linha.strip():
-                    continue
-                codigo, pai, _, nome = linha.rstrip('\n').split('\t')[:4]
-                nomes[int(codigo)], pais[int(codigo)] = nome, int(pai) if pai else None
+        from tpu import arvore
+
+        nomes, pais = arvore.nomes('movimentos'), arvore.pais('movimentos')
         for secao in ('decisao', 'processo'):
             vistos = []
             for efeito_, itens in tabela()[secao].items():
@@ -108,7 +104,7 @@ class Tabela(SimpleTestCase):
         self.assertLessEqual(set(tabela()['processo']), set(tabela()['situacoes_do_processo']))
 
 
-class Movimentos(SimpleTestCase):
+class Movimentos(TestCase):  # a árvore da TPU vem do banco (sintese/docs/0055)
     def caso(self, codigo, tipo_do_referido='decisao'):
         c = Caso()
         c.add(1, 'peticao')
@@ -136,12 +132,9 @@ class Movimentos(SimpleTestCase):
         """Sem herança pela árvore (decisão de 2026-12-10): o 1016, filho do 157 "Revogação", não está na tabela
         como filho, e um filho fora dela não vale pelo pai."""
         nos = efeitos_dos_movimentos()
-        pais = {}
-        with open(DADOS / 'tpu' / 'movimentos.tsv', encoding='utf-8') as f:
-            for linha in f:
-                if not linha.startswith('#') and linha.strip():
-                    codigo, pai = linha.split('\t')[:2]
-                    pais[int(codigo)] = int(pai) if pai else None
+        from tpu import arvore
+
+        pais = arvore.pais('movimentos')
         tabelados = set(nos['decisao']) | set(nos['processo'])
         filhos = sorted(c for c, p in pais.items() if p in tabelados and c not in tabelados)
         self.assertTrue(filhos)

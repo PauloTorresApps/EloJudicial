@@ -106,44 +106,22 @@ def efeitos_dos_movimentos():
 
 
 # --- TPU e fases (S6) -----------------------------------------------------------------------------
-
-TPU = DADOS / 'tpu'
-
-
-@functools.cache
-def _arvore(tabela):
-    """{código: código do pai} da TPU (sintese/dados/tpu/<tabela>.tsv, gerado por manage.py gerar_tpu)."""
-    pais = {}
-    with open(TPU / f'{tabela}.tsv', encoding='utf-8') as f:
-        for linha in f:
-            if linha.startswith('#') or not linha.strip():
-                continue
-            codigo, pai, *_ = linha.rstrip('\n').split('\t')
-            pais[int(codigo)] = int(pai) if pai else None
-    return pais
+# A árvore da TPU vem do módulo tpu, que a guarda no banco e a atualiza a partir do SGT do CNJ (tpu/docs/0001,
+# sintese/docs/0055).
 
 
-@functools.cache
 def nomes_tpu(tabela):
-    """{código: nome} da TPU (a quarta coluna de sintese/dados/tpu/<tabela>.tsv)."""
-    nomes = {}
-    with open(TPU / f'{tabela}.tsv', encoding='utf-8') as f:
-        for linha in f:
-            if linha.startswith('#') or not linha.strip():
-                continue
-            codigo, _, _, nome, *_ = linha.rstrip('\n').split('\t') + ['']
-            nomes[int(codigo)] = nome
-    return nomes
+    """{código: nome} da TPU ('movimentos' ou 'classes')."""
+    from tpu import arvore
+
+    return arvore.nomes(tabela)
 
 
 def ancestrais(tabela, codigo):
     """O código e os seus ancestrais na TPU, do próprio à raiz; [] se o código não existir."""
-    pais = _arvore(tabela)
-    cadeia = []
-    while codigo is not None and codigo in pais and codigo not in cadeia:
-        cadeia.append(codigo)
-        codigo = pais[codigo]
-    return cadeia
+    from tpu import arvore
+
+    return arvore.ancestrais(tabela, codigo)
 
 
 def tpu_fases():

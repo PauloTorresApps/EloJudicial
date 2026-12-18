@@ -1,8 +1,9 @@
-"""Única saída HTTP do EloJudicial para os tribunais (SOAP do MNI e download do WSDL).
+"""Única saída HTTP do EloJudicial para os tribunais (SOAP do MNI e download do WSDL) e para o CNJ (SGT, a TPU;
+tpu/docs/0001).
 
 Toda requisição passa pelo limitador (judicial/limitador.py): uma por vez por tribunal, com
 intervalo mínimo, porque rajadas de requisições podem levar ao bloqueio do IP. Nenhum outro
-módulo fala com os tribunais. A única outra saída HTTP é openrouter/cliente.py, só para o OpenRouter
+módulo fala com os tribunais nem com o CNJ. A única outra saída HTTP é openrouter/cliente.py, só para o OpenRouter
 (judicial/tests/test_limitador.py verifica que ninguém mais chama urllib.request.urlopen).
 """
 

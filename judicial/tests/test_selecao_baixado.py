@@ -1,5 +1,5 @@
 """Seleção para a ingestão de um processo baixado (judicial/docs/0021)."""
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 
 from judicial.mni.comum import Documento, Movimento, Processo
 from judicial.selecao_documentos import documentos_da_tabela, selecao_do_baixado, tabela_do_baixado
@@ -72,11 +72,11 @@ class ProcessoBaixado(SimpleTestCase):
         self.assertIsNone(selecionar(processo(*ACAO_PENAL, situacao='MOVIMENTO')))
 
 
-class Tabela(SimpleTestCase):
+class Tabela(TestCase):  # a árvore da TPU vem do banco (tpu/docs/0001)
     def test_julgamentos_sao_os_descendentes_de_193_na_tpu(self):
-        from sintese.tabelas import ancestrais  # só no teste: o judicial não depende da síntese
-        from sintese.tabelas import _arvore
-        descendentes = {c for c in _arvore('movimentos') if 193 in ancestrais('movimentos', c)}
+        from tpu import arvore
+
+        descendentes = {c for c in arvore.pais('movimentos') if 193 in arvore.ancestrais('movimentos', c)}
         self.assertEqual(tabela_do_baixado()['julgamentos'], descendentes)
         self.assertIn(EXTINCAO_DA_PENA, descendentes)
         self.assertIn(PROCEDENCIA, descendentes)

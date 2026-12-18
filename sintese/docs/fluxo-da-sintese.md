@@ -384,7 +384,7 @@ A confirmação automática nunca é ligada (R10).
 | **Recomposição na atualização** | `recomposicao.py` ([0033](0033-atualizacao-recompondo-da-fase-afetada.md)) | Documentos novos não pagam de novo a ligação e a redação do que não mudou: compara a assinatura de cada fase com a última síntese pronta |
 | **Modo degradado** | `linha_do_tempo.py`, `montar_linha_do_tempo` ([0031](0031-modo-degradado-linha-do-tempo.md)) | Sem IA (por escolha, sem custo, ou quando a redação falha), a síntese vira a linha do tempo dos eventos, em vez de falhar |
 | **Vinculação em camadas** | `vinculos.py` → `residuo.py` | Regras primeiro; a LLM só decide entre poucos candidatos, e pode dizer "indeterminado" |
-| **Fases pela TPU do CNJ** | `fases.py`, `dados/tpu/` | Divisão do processo por tabela oficial, não por interpretação do modelo |
+| **Fases pela TPU do CNJ** | `fases.py`, módulo `tpu` ([0055](0055-arvore-da-tpu-pelo-modulo-tpu.md)) | Divisão do processo por tabela oficial, não por interpretação do modelo |
 | **Verificação por regras + escore** | `verificacao.py` | Confere citações, situações, vigência e ordem da saída da IA |
 | **Human-in-the-loop em dois portões** | PREPARADA e CONSOLIDADA | Custo aprovado antes de gastar; nada vale sem confirmação do dono |
 | **Cache das extrações** | dono + SHA-256 + hash do retrato do perfil + versão do esquema ([0006](0006-cache-por-usuario-e-retrato-do-perfil.md)) | Gerar de novo não paga de novo as peças que não mudaram |

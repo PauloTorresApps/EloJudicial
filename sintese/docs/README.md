@@ -68,6 +68,7 @@ O fluxo completo da síntese (da solicitação à revisão do dono), em diagrama
 | [0052](0052-referencia-que-decide-prevalece.md) | A referência que decide prevalece; "indeterminado" na referência volta ao resultado da peça | Aceita | 2026-12-15 |
 | [0053](0053-pagina-corrigida-so-para-trecho-unico.md) | A página do trecho só é corrigida quando o trecho aparece uma vez no texto enviado (substitui em parte a 0050) | Aceita | 2026-12-15 |
 | [0054](0054-esforco-de-raciocinio-no-mapear.md) | Nível de esforço "high" no perfil de mapear, no lugar do teto de raciocínio, que o Haiku 5.5 ignora | Aceita | 2026-12-18 |
+| [0055](0055-arvore-da-tpu-pelo-modulo-tpu.md) | A árvore da TPU vem do módulo tpu, atualizado a partir do SGT do CNJ pelo admin (substitui em parte a S6) | Aceita | 2026-12-18 |
 
 ## Decisões em aberto
 
@@ -144,7 +145,7 @@ As decisões de produto pendentes (D3 a D8) estão na seção 9 do
   implementação: aceitam-se como "recorre" também `impugna` e o `responde` do vínculo estrutural, e como
   "aprecia" também o `responde` estrutural, porque o tipo padrão do "Refer." é `responde`.
 - **Autos apartados** (S5): adiados para a S8 (verificação), por escolha do responsável em 2026-12-07.
-- **Fases** (S6, 2026-12-07; `fases.py`, `dados/tpu/`): calculadas na preparação, junto com o retrato,
+- **Fases** (S6, 2026-12-07; `fases.py`, `dados/tpu/`; a árvore em arquivos foi substituída pela [0055](0055-arvore-da-tpu-pelo-modulo-tpu.md)): calculadas na preparação, junto com o retrato,
   porque dependem só dos metadados (classe, movimentos e tipos de documento) e não da LLM nem dos vínculos.
   A árvore da TPU fica no repositório em TSV (código, pai, situação, nome), gerada por
   `manage.py gerar_tpu` a partir do download público do PDPJ, sem acesso à rede no comando. O download de

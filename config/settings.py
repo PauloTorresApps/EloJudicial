@@ -74,6 +74,7 @@ INSTALLED_APPS = [
     'ingestao',
     'openrouter',
     'sintese',
+    'tpu',
 ]
 
 MIDDLEWARE = [
@@ -257,6 +258,7 @@ CELERY_TASK_ROUTES = {
     'ingestao.*': {'queue': 'ingestao'},
     # Captura dos hashes do consultarAlteracao (judicial/docs/0001): mesmo worker que já fala com os tribunais.
     'judicial.*': {'queue': 'ingestao'},
+    'tpu.*': {'queue': 'ingestao'},  # fala com o SGT do CNJ pelo mesmo limitador dos tribunais (tpu/docs/0001)
     # Síntese de processos (planos/sintese.md): worker-ia, separado da ingestão e do OCR.
     'sintese.*': {'queue': 'ia'},
 }
