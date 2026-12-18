@@ -191,6 +191,43 @@ class RitmoAdaptativoTests(SimpleTestCase):
         dormir.assert_not_called()
         self.assertIsNone(cache.get('mni:trava:tjto.jus.br'))  # a trava foi liberada
 
+    def test_espera_longa_renova_a_trava(self):
+        """O intervalo pedido pelo tribunal pode passar da validade da trava: ela é renovada durante a espera."""
+        cache.set('mni:ritmo:tjto.jus.br', 900, 60)
+        cache.set('mni:ultima:tjto.jus.br', limitador.agora(), 60)
+
+        def dormir(_segundos):
+            self.assertIsNotNone(cache.get('mni:trava:tjto.jus.br'))  # dorme com a trava
+
+        with mock.patch.object(limitador, 'sleep', side_effect=dormir) as sono, \
+                mock.patch.object(limitador.cache, 'touch', wraps=cache.touch) as renova, segundo_plano():
+            with vez_do_tribunal(URL_1G):
+                pass
+        trechos = [chamada.args[0] for chamada in sono.call_args_list]
+        self.assertTrue(all(t <= limitador.RENOVAR_TRAVA for t in trechos))
+        self.assertAlmostEqual(sum(trechos), 900, delta=1)
+        self.assertGreaterEqual(renova.call_count, len(trechos))  # renovou antes de cada trecho
+
+    def test_trava_perdida_na_espera_nao_requisita(self):
+        cache.set('mni:ritmo:tjto.jus.br', 900, 60)
+        cache.set('mni:ultima:tjto.jus.br', limitador.agora(), 60)
+
+        def outro_processo_pega_a_trava(_segundos):
+            cache.set('mni:trava:tjto.jus.br', 'outro-processo', 60)
+
+        with mock.patch.object(limitador, 'sleep', side_effect=outro_processo_pega_a_trava), segundo_plano(), \
+                self.assertRaises(TribunalOcupado), vez_do_tribunal(URL_1G):
+            self.fail('não deveria requisitar junto com o outro processo')
+        self.assertEqual(cache.get('mni:trava:tjto.jus.br'), 'outro-processo')  # a trava alheia fica
+
+    def test_marca_da_ultima_dura_mais_que_o_retry_after(self):
+        """Com Retry-After de 900 s, a marca da última requisição não pode sumir antes: a próxima teria de esperar."""
+        with mock.patch.object(limitador.cache, 'set', wraps=cache.set) as gravar:
+            self.requisitar(self.erro_http(503, retry_after=900))
+        self.assertEqual(limitador.intervalo_atual('tjto.jus.br'), 900)
+        validade = next(c.args[2] for c in gravar.call_args_list if c.args[0] == 'mni:ultima:tjto.jus.br')
+        self.assertGreater(validade, 900)
+
     def test_desligado_nao_muda_o_ritmo(self):
         with override_settings(MNI_RITMO_ADAPTATIVO=False):
             self.requisitar(self.erro_http(503))
@@ -207,3 +244,25 @@ class SaidaUnicaTests(SimpleTestCase):
             if 'tests' not in arquivo.parts and 'urlopen(' in arquivo.read_text(encoding='utf-8')
         )
         self.assertEqual(chamadores, ['judicial/http.py', 'openrouter/cliente.py'])
+
+
+class RespostaCortadaTests(SimpleTestCase):
+    """O tribunal fecha a conexão no meio da resposta (IncompleteRead): vira ErroMNI e conta como sobrecarga."""
+
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+    @override_settings(MNI_INTERVALO=2, MNI_RITMO_ADAPTATIVO=True, MNI_INTERVALO_MAXIMO=120)
+    def test_incomplete_read_vira_erro_mni_e_reduz_o_ritmo(self):
+        import http.client
+
+        resposta = mock.MagicMock(status=200)
+        resposta.__enter__.return_value = resposta
+        resposta.read.side_effect = http.client.IncompleteRead(b'<parcial', 100)
+        cliente = mni.ClienteMNI300(ambiente=None, endereco=URL_1G)
+        with mock.patch('judicial.http.urllib.request.urlopen', return_value=resposta), \
+                mock.patch.object(limitador, 'sleep'), \
+                self.assertRaisesMessage(mni.ErroMNI, 'Não foi possível conectar ao tribunal'):
+            cliente.consultar_alteracao('123', 'h', '00000000000000000000')
+        self.assertEqual(limitador.intervalo_atual('tjto.jus.br'), 4)

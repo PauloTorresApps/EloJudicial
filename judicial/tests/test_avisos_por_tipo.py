@@ -646,6 +646,16 @@ class LinhaDoProcessoNoPainelTests(Base):
         self.assertContains(resp, '<dd>DESTINATÁRIO EXEMPLO</dd>')
         self.assertContains(resp, '<span class="elo-rotulo">Juízo:</span> Vara Exemplo')  # o órgão vem no próprio aviso
 
+    def test_os_dois_cartoes_do_processo_tem_partes_e_assunto(self):
+        self.gravar_processo()
+        self.informar_senha()
+        resp, _ = self.consultar(resposta_avisos(
+            aviso_xml('1', 'INT', NUMERO, '2026-11-20T10:00:00-03:00', status='Aguardando Abertura'),
+            aviso_xml('2', 'CIT', NUMERO, '2026-11-21T10:00:00-03:00', status='Aguardando Abertura'),
+        ))
+        self.assertContains(resp, '<dd>POLÍCIA CIVIL/TO</dd>', count=2)
+        self.assertContains(resp, '>Estelionato</td>', count=2)
+
 
 class SincronizacaoDosAvisosTests(Base):
     """Os avisos guardados espelham a última consulta completa ao tribunal (judicial/docs/0012)."""
@@ -744,3 +754,4 @@ class SincronizacaoDosAvisosTests(Base):
         ConsultaAvisos.objects.create(usuario=self.user, ambiente=self.amb, login='123', resposta=b'', sucesso=True,
                                       tipos_aviso='URG')
         self.assertEqual(ultima_consulta(self.user, self.amb), geral.realizada_em)
+

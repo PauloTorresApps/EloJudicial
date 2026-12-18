@@ -35,6 +35,7 @@ from django.core.cache import cache
 logger = logging.getLogger('judicial.mni')
 
 TRAVA_TTL = 5 * 60  # segundos: se o processo morrer no meio da requisição, a trava expira sozinha
+RENOVAR_TRAVA = 60  # segundos: na espera do intervalo com a trava tomada, renova a trava a cada trecho deste tamanho
 PASSO = 0.2  # segundos entre as tentativas de pegar a trava
 ESPERA_TELA = 20  # telas: o gunicorn encerra a requisição em 30 s
 ESPERA_SEGUNDO_PLANO = 30 * 60  # segundo plano: cede a vez às telas pelo tempo que for preciso, até este limite
@@ -119,14 +120,31 @@ def vez_do_tribunal(url):
                     raise TribunalOcupado('O tribunal deu sinais de sobrecarga, e o EloJudicial reduziu o ritmo das '
                                           'consultas a ele. Tente novamente em instantes.')
                 raise TribunalOcupado(OCUPADO)
-            sleep(espera)
+            _esperar_com_a_trava(tribunal, trava, token, espera)
         requisitou = True
         yield
     finally:
         if requisitou:
-            cache.set(ultima, agora(), max(intervalo, 1) * 10)
+            # Relê o intervalo: a resposta pode tê-lo aumentado (sobrecarga, Retry-After), e a marca precisa durar
+            # mais que ele, senão some antes da hora e a próxima requisição sai sem esperar.
+            cache.set(ultima, agora(), max(intervalo, intervalo_atual(tribunal), 1) * 10)
         if cache.get(trava) == token:  # não apaga a trava de outro processo se a nossa expirou
             cache.delete(trava)
+
+
+def _esperar_com_a_trava(tribunal, trava, token, espera):
+    """Dorme a espera do intervalo sem largar a trava: o intervalo (até MNI_INTERVALO_MAXIMO, ou o Retry-After, até
+    RETRY_AFTER_MAXIMO) pode passar de TRAVA_TTL, e a trava expirada deixaria outro processo entrar e requisitar junto.
+    Por isso a espera vai em trechos, renovando a trava antes de cada um (judicial/docs/0023)."""
+    while espera > 0:
+        if cache.get(trava) != token:  # expirou apesar da renovação (ex.: Redis reiniciado): não requisita junto
+            logger.warning('Tribunal %s: a trava expirou durante a espera do intervalo', tribunal)
+            raise TribunalOcupado(OCUPADO)
+        cache.touch(trava, TRAVA_TTL)
+        trecho = min(espera, RENOVAR_TRAVA)
+        sleep(trecho)
+        espera -= trecho
+    cache.touch(trava, TRAVA_TTL)  # a requisição começa com a validade inteira da trava
 
 
 # --- ritmo adaptativo (judicial/docs/0006) --------------------------------------------------------------

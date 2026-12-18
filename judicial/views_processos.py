@@ -126,8 +126,9 @@ def processo_dados(request, sistema_pk, pk, numero):
     except mni.ErroMNI as exc:
         contexto['erro'] = str(exc)
     else:
-        if atualizar and (not chave or mni.cliente(ambiente).ACEITA_CHAVE_PROCESSO):
+        if atualizar and (not chave or acesso.chave_enviada):
             # Os downloads (abrir documento, ingerir) passam a levá-la; o campo vazio a esquece (judicial/docs/0010).
+            # Só a chave que foi mesmo ao tribunal: com a fila ocupada com o processo, ela não foi (o aviso diz).
             chaves_processo.lembrar(request, ambiente, numero, chave)
         resultado = acesso.resultado
         contexto['aviso'] = acesso.aviso
@@ -426,9 +427,9 @@ def _contexto_avisos(request, ambiente, credencial, consulta=None, todos_prazos=
     guardados = filtrar_por_prazo(todos, todos_prazos)
     secoes = separar_por_situacao(guardados, com_abertas=todos_prazos)
     urgentes = agrupar_urgentes(todos)
-    registros = {p.registro.pk: p.registro for g in [urgentes, *(g for s in secoes for g in s.grupos)] if g
-                 for p in g.processos if p.registro}
-    _resumir_processos(registros.values())
+    # Todas as instâncias: cada aviso traz a sua (select_related), e cada cartão usa a do primeiro aviso do grupo.
+    _resumir_processos([p.registro for g in [urgentes, *(g for s in secoes for g in s.grupos)] if g
+                        for p in g.processos if p.registro])
     # Para o diálogo de abertura de prazo: quantos avisos de cada processo aguardam abertura.
     aguardando = Counter(a.numero_processo for a in todos if a.pode_abrir_prazo and a.numero_processo)
     for a in todos:

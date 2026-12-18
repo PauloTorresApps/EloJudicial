@@ -6,6 +6,7 @@ módulo fala com os tribunais. A única outra saída HTTP é openrouter/cliente.
 (judicial/tests/test_limitador.py verifica que ninguém mais chama urllib.request.urlopen).
 """
 
+import http.client
 import logging
 import urllib.error
 import urllib.request
@@ -34,7 +35,8 @@ def requisitar(url, *, timeout, limite, dados=None, cabecalhos=None) -> Resposta
     """GET (ou POST, com `dados`) na vez do tribunal, lendo no máximo limite + 1 bytes.
 
     Erro HTTP volta como Resposta com o status (o SOAP Fault vem com HTTP 500 e corpo XML).
-    As demais falhas são propagadas: limitador.TribunalOcupado, TimeoutError, URLError, OSError.
+    As demais falhas são propagadas: limitador.TribunalOcupado, TimeoutError, URLError, OSError,
+    http.client.HTTPException (ex.: IncompleteRead, quando o tribunal fecha a conexão no meio da resposta).
 
     Timeout, falha de conexão e HTTP 429/502/503/504 são sinais de sobrecarga: o limitador reduz o ritmo das
     requisições ao tribunal (judicial/docs/0006). As demais respostas, inclusive o SOAP Fault, contam como normais.
@@ -52,7 +54,8 @@ def requisitar(url, *, timeout, limite, dados=None, cabecalhos=None) -> Resposta
         except urllib.error.HTTPError as exc:
             resultado = Resposta(exc.read(limite + 1), _tipo(exc), exc.code)
             pedido = _retry_after(exc)
-        except OSError as exc:  # timeout, URLError, conexão recusada ou reiniciada
+        except (OSError, http.client.HTTPException) as exc:
+            # timeout, URLError, conexão recusada ou reiniciada; resposta cortada no meio (IncompleteRead) ou malformada
             logger.info('%s %s [%s]: falha (%s) em %.1f s', host, operacao, origem, exc.__class__.__name__,
                         monotonic() - inicio)
             registrar_resposta(url, f'falha de conexão ({exc.__class__.__name__})')

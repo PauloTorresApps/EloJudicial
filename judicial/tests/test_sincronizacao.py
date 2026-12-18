@@ -505,6 +505,35 @@ class EntradaPelosAvisosTests(Base):
         self.assertFalse(AvisoPendente.objects.filter(processo__isnull=True).exists())
         self.assertTrue(AvisoPendente.objects.filter(processo=self.registro()).exists())
 
+    def test_aviso_de_outro_usuario_nao_apaga_o_colegiado_nem_o_nome(self):
+        """O órgão julgador é do ambiente: o aviso, com o órgão parcial, só completa o que falta."""
+        self.sincronizado()
+        orgao = self.registro().orgao_julgador
+        colegiado = m.OrgaoJulgador.objects.create(ambiente=self.amb, codigo='COLEG1', nome='Câmara Exemplo')
+        m.OrgaoJulgador.objects.filter(pk=orgao.pk).update(colegiado=colegiado, nome='Nome completo do órgão')
+        from judicial import avisos
+
+        bia = get_user_model().objects.create_user('bia', email='bia@exemplo.com', password='x')
+        with mock.patch.object(mni.ClienteMNI, '_enviar_bruto', autospec=True,
+                               side_effect=Tribunal(consultarAvisosPendentes=AVISOS_3_0)):
+            avisos.consultar_e_registrar(bia, self.amb, '456', 'h')
+        orgao.refresh_from_db()
+        self.assertEqual((orgao.colegiado, orgao.nome), (colegiado, 'Nome completo do órgão'))
+        self.assertEqual(m.Processo.objects.get(usuario=bia, numero=NUMERO).orgao_julgador, orgao)
+
+    def test_registro_leve_nao_desfaz_a_sincronizacao_que_terminou_antes(self):
+        """O aviso leu o processo ainda leve, mas a fila gravou antes dele: nada da sincronização é desfeito."""
+        self.receber_avisos(Tribunal(consultarAvisosPendentes=AVISOS_3_0))
+        leve = self.registro()  # a cópia que o aviso teria lido
+        self.acessar(Tribunal(consultarProcesso=RESPOSTA_COMPLETA))  # a "fila" sincroniza
+        m.Processo.objects.filter(pk=leve.pk).update(hash_cabecalho='c1')
+        p = mni.ClienteMNI300.interpretar_avisos_pendentes(AVISOS_3_0).avisos[0].processo
+        with mock.patch.object(m.Processo.objects, 'get_or_create', return_value=(leve, False)):
+            sincronizacao.registrar_do_aviso(self.user, self.amb, p)
+        registro = self.registro()
+        self.assertIsNotNone(registro.cabecalho_sincronizado_em)
+        self.assertEqual(registro.hash_cabecalho, 'c1')
+
 
 class ListaDeProcessosTests(Base):
     def lista(self, ambiente=None, **params):
@@ -662,3 +691,74 @@ class LimiteDosAvisosTests(Base):
         self.assertEqual(bytes(consulta.resposta), AVISOS_3_0[:1000])
         self.assertIn('acima do tamanho máximo', consulta.mensagens)
         self.assertFalse(AvisoPendente.objects.exists())
+
+
+class FalhaAoGravarTests(Base):
+    def test_falha_ao_gravar_na_verificacao_nao_repete_a_consulta_a_cada_recarga(self):
+        self.sincronizado()
+        tribunal = Tribunal(consultarAlteracao=ALTERACAO_FALHA, consultarProcesso=RESPOSTA_COMPLETA)
+        with mock.patch.object(sincronizacao, 'gravar', side_effect=RuntimeError('banco')):
+            self.acessar(tribunal)
+        self.assertEqual(tribunal.operacoes, ['consultarAlteracao', 'consultarProcesso'])
+        falha = cache.get(sincronizacao._chave_falha_verificacao(self.registro().pk))
+        self.assertEqual(falha[0], 'aviso')
+        tribunal = Tribunal()
+        _, agendar = self.acessar(tribunal, executar=False)  # a próxima recarga não agenda outra verificação
+        agendar.assert_not_called()
+        self.assertEqual(tribunal.operacoes, [])
+
+
+class TravaDoProcessoTests(Base):
+    def chave(self):
+        return sincronizacao._chave_trava_processo(self.user.pk, self.amb.pk, NUMERO)
+
+    def test_trava_e_renovada_enquanto_a_sincronizacao_roda(self):
+        import time
+
+        with mock.patch.object(sincronizacao, 'TRAVA_PROCESSO_TTL', 1), \
+                mock.patch.object(sincronizacao, 'RENOVAR_TRAVA_PROCESSO', 0.2):
+            with sincronizacao._trava_processo(self.user, self.amb, NUMERO, espera=0) as obtida:
+                self.assertTrue(obtida)
+                time.sleep(1.6)  # mais que a validade: sem renovação, teria expirado
+                self.assertIsNotNone(cache.get(self.chave()))
+        self.assertIsNone(cache.get(self.chave()))
+
+    def test_nao_apaga_a_trava_de_outro(self):
+        with sincronizacao._trava_processo(self.user, self.amb, NUMERO, espera=0):
+            cache.set(self.chave(), 'outro', 60)  # a nossa expirou e outro a pegou
+        self.assertEqual(cache.get(self.chave()), 'outro')
+
+    def test_chave_com_a_fila_ocupada_avisa_e_nao_fica_lembrada(self):
+        from itertools import count
+
+        from django.test import RequestFactory
+
+        from judicial import chaves_processo
+
+        self.sincronizado()
+        cache.set(self.chave(), 'fila', 60)
+        tribunal = Tribunal()
+        with mock.patch.object(sincronizacao, 'monotonic', side_effect=count(0, 100)), \
+                mock.patch.object(mni, 'cliente', side_effect=mni.ErroMNI('WSDL fora do cache')) as cliente:
+            resp, _ = self.acessar(tribunal, atualizar=True, chave='CHAVE123', executar=False)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(tribunal.operacoes, [])
+        cliente.assert_not_called()  # a tela não consulta o WSDL só para saber se a chave é aceita
+        self.assertContains(resp, 'A consulta com a chave do processo não foi feita')
+        request = RequestFactory().get('/')
+        request.user, request.session = self.user, self.client.session
+        self.assertEqual(chaves_processo.lembrada(request, self.amb, NUMERO), '')
+
+
+class CapturaDosHashesTardiaTests(Base):
+    def test_hash_capturado_muito_depois_da_gravacao_e_descartado(self):
+        self.acessar(Tribunal(consultarProcesso=RESPOSTA_COMPLETA))
+        registro = self.registro()
+        antes = timezone.now() - timedelta(minutes=20)
+        m.Processo.objects.filter(pk=registro.pk).update(
+            cabecalho_sincronizado_em=antes, movimentos_sincronizados_em=antes, documentos_sincronizados_em=antes)
+        with mock.patch.object(mni.ClienteMNI, '_enviar_bruto', autospec=True,
+                               side_effect=Tribunal(consultarAlteracao=alteracao('c', 'm', 'd'))):
+            capturar_hashes(registro.pk)
+        registro.refresh_from_db()
+        self.assertEqual(set(registro.hashes.values()), {''})  # o próximo acesso sincroniza de novo por completo

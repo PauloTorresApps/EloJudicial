@@ -8,6 +8,7 @@ A senha do consultante nunca é registrada em log nem incluída em mensagens de 
 """
 
 import logging
+import http.client as http_client
 import urllib.error
 from abc import ABC, abstractmethod
 
@@ -211,7 +212,7 @@ class ClienteMNI(ABC):
             raise ErroMNI(str(exc)) from exc
         except TimeoutError as exc:
             raise ErroMNI('O tribunal demorou demais para responder. Tente novamente em instantes.') from exc
-        except (urllib.error.URLError, OSError) as exc:
+        except (urllib.error.URLError, OSError, http_client.HTTPException) as exc:  # HTTPException: resposta cortada
             logger.warning('MNI %s: falha de conexão: %s', operacao, exc)
             raise ErroMNI('Não foi possível conectar ao tribunal. Tente novamente em instantes.') from exc
         if resposta.status >= 400 and not resposta.conteudo:  # com corpo, é um SOAP Fault: interpretado adiante

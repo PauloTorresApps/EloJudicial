@@ -25,6 +25,8 @@ A tela sempre é montada a partir do banco (carregar), com os mesmos dataclasses
 import contextvars
 import logging
 import re
+import secrets
+import threading
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import timedelta
@@ -43,7 +45,10 @@ from .mni import CABECALHO, DOCUMENTOS, MOVIMENTOS, TODOS_OS_CONJUNTOS
 logger = logging.getLogger('judicial.sincronizacao')
 
 ESPERA_CAPTURA = 5  # segundos entre a primeira sincronização e o consultarAlteracao que captura os hashes
-TRAVA_PROCESSO_TTL = 5 * 60  # segundos: a sincronização de um processo nunca passa disso (expira sozinha)
+# Segundos: renovada enquanto a sincronização roda (judicial/docs/0023), a trava só expira se o processo que a tem morrer.
+TRAVA_PROCESSO_TTL = 5 * 60
+RENOVAR_TRAVA_PROCESSO = 60  # segundos entre as renovações
+CAPTURA_VALIDADE = 2 * 60  # segundos: hashes capturados depois disso da gravação são descartados (judicial/docs/0024)
 ESPERA_TRAVA_TELA = 15  # segundos que a tela espera a fila terminar o mesmo processo (gunicorn: 30 s)
 CAMPO_HASH = {CABECALHO: 'hash_cabecalho', MOVIMENTOS: 'hash_movimentos', DOCUMENTOS: 'hash_documentos'}
 CAMPO_SINCRONIZADO = {
@@ -65,9 +70,12 @@ class Acesso:
     conjuntos_atualizados: frozenset = frozenset()
     em_sincronizacao: bool = False  # a fila está atualizando o processo: a tela recarrega quando ela terminar
     verificando: bool = False  # exibido do banco enquanto o worker verifica no tribunal (judicial/docs/0005)
+    chave_enviada: bool = False  # a chave do processo foi ao tribunal (a tela só a lembra nesse caso, docs/0010)
 
 
 EM_SEGUNDO_PLANO = 'O processo está sendo atualizado em segundo plano.'
+CHAVE_NAO_ENVIADA = ('A consulta com a chave do processo não foi feita, porque ele estava sendo atualizado em segundo '
+                     'plano. Clique em "Atualizar" de novo quando a atualização terminar.')
 
 # No worker (fila, verificação da tela), o acesso só precisa do desfecho: o processo não é montado do banco.
 _montar = contextvars.ContextVar('montar_processo', default=True)
@@ -101,18 +109,41 @@ def _chave_trava_processo(usuario_id, ambiente_id, numero):
 
 @contextmanager
 def _trava_processo(usuario, ambiente, numero, espera):
-    """Um processo é sincronizado por uma só tela ou fila de cada vez. Rende True se conseguiu a trava."""
+    """Um processo é sincronizado por uma só tela ou fila de cada vez. Rende True se conseguiu a trava.
+
+    A trava tem dono (um token) e é renovada enquanto o bloco roda (judicial/docs/0023): a fila pode esperar a vez
+    do tribunal por muito mais que TRAVA_PROCESSO_TTL, e a trava não pode expirar no meio. Na saída, só o dono a apaga.
+    """
     chave = _chave_trava_processo(usuario.pk, ambiente.pk, numero)
+    token = secrets.token_hex(8)
     limite = monotonic() + espera
-    obtida = cache.add(chave, True, TRAVA_PROCESSO_TTL)
+    obtida = cache.add(chave, token, TRAVA_PROCESSO_TTL)
     while not obtida and monotonic() < limite:
         sleep(0.5)
-        obtida = cache.add(chave, True, TRAVA_PROCESSO_TTL)
+        obtida = cache.add(chave, token, TRAVA_PROCESSO_TTL)
+    if not obtida:
+        yield False
+        return
+    parar = threading.Event()
+    renovacao = threading.Thread(target=_renovar_trava, args=(chave, token, parar), daemon=True,
+                                 name=f'trava-processo-{numero}')
+    renovacao.start()
     try:
-        yield obtida
+        yield True
     finally:
-        if obtida:
+        parar.set()
+        renovacao.join()
+        if cache.get(chave) == token:  # não apaga a trava que outro pegou se a nossa expirou
             cache.delete(chave)
+
+
+def _renovar_trava(chave, token, parar):
+    """Renova a trava do processo a cada RENOVAR_TRAVA_PROCESSO segundos até o bloco terminar, enquanto ela for nossa."""
+    while not parar.wait(RENOVAR_TRAVA_PROCESSO):
+        if cache.get(chave) != token:
+            logger.warning('Trava %s perdida durante a sincronização', chave)
+            return
+        cache.touch(chave, TRAVA_PROCESSO_TTL)
 
 
 def abrir(usuario, ambiente, login, senha_hash, numero, forcar=False, chave='') -> Acesso:
@@ -221,6 +252,8 @@ def verificar(processo_id):
                 falha = ('recusa', list(resultado.mensagens))
             elif obtido.aviso and not obtido.em_sincronizacao:
                 falha = ('aviso', obtido.aviso)
+            elif obtido.registro is None:  # ex.: o tribunal disse sucesso, mas não mandou o processo
+                falha = ('aviso', 'Não foi possível verificar atualizações no tribunal.')
     finally:
         if falha is not None:
             cache.set(_chave_falha_verificacao(processo_id), falha, FALHA_VERIFICACAO_TTL)
@@ -242,9 +275,14 @@ def acessar(usuario, ambiente, login, senha_hash, numero, forcar=False, espera=E
         registro = _buscar(usuario, ambiente, numero)  # pode ter sido sincronizado enquanto esperava
         if not obtida:
             # A fila está com o processo: a tela não dá erro, mostra o que houver e recarrega sozinha.
+            # A chave informada não foi ao tribunal: a tela avisa, em vez de dar a entender que foi usada.
             if registro is not None and registro.cabecalho_sincronizado_em is not None:
-                return _na_fila(registro)
-            raise EmSincronizacao('O processo está sendo sincronizado. Ele será exibido assim que terminar.')
+                acesso = _na_fila(registro)
+                if chave:
+                    acesso.aviso = CHAVE_NAO_ENVIADA
+                return acesso
+            raise EmSincronizacao(CHAVE_NAO_ENVIADA if chave else
+                                  'O processo está sendo sincronizado. Ele será exibido assim que terminar.')
         if not forcar and recente(registro):
             return _local(registro, recarregar=False)
         if chave:
@@ -293,8 +331,9 @@ def _sincronizar_completo(usuario, ambiente, login, senha_hash, numero, registro
         if registro is None or registro.cabecalho_sincronizado_em is None:
             raise  # nada guardado para mostrar (no máximo o registro leve de um aviso): o erro vai para a tela
         return _local(registro, aviso=f'Não foi possível atualizar o processo: {exc}')
+    chave_enviada = bool(chave)  # sem ErroMNI, a consulta saiu com ela
     if not resultado.sucesso or resultado.processo is None:
-        return Acesso(resultado=resultado)
+        return Acesso(resultado=resultado, chave_enviada=chave_enviada)
     if not resultado.processo.numero:
         resultado.processo.numero = numero
     mni.descrever_competencia(ambiente, resultado.processo)
@@ -302,10 +341,14 @@ def _sincronizar_completo(usuario, ambiente, login, senha_hash, numero, registro
         registro = gravar(usuario, ambiente, numero, resultado)
     except Exception:  # a falha ao gravar não pode deixar o usuário sem o processo
         logger.exception('Falha ao gravar o processo %s (ambiente %s)', numero, ambiente.pk)
-        return Acesso(resultado=resultado)
+        # Com o aviso, a verificação em segundo plano registra a falha e a tela não repete a consulta a cada recarga.
+        return Acesso(resultado=resultado, chave_enviada=chave_enviada,
+                      aviso='Não foi possível guardar os dados do processo no EloJudicial.')
     if capturar:
         agendar_captura(registro, login, senha_hash)
-    return _local(registro, conjuntos_atualizados=resultado.conjuntos)
+    acesso = _local(registro, conjuntos_atualizados=resultado.conjuntos)
+    acesso.chave_enviada = chave_enviada
+    return acesso
 
 
 def _local(registro, aviso='', conjuntos_atualizados=frozenset(), recarregar=True) -> Acesso:
@@ -343,19 +386,23 @@ def registrar_do_aviso(usuario, ambiente, p) -> m.Processo | None:
         return None
     with transaction.atomic():
         registro, _ = m.Processo.objects.get_or_create(usuario=usuario, ambiente=ambiente, numero=numero)
+        # Trava a linha, como em gravar: uma sincronização terminada agora não é desfeita por este registro leve.
+        registro = m.Processo.objects.select_for_update().get(pk=registro.pk)
         if registro.cabecalho_sincronizado_em is not None:
             return registro
         campos = {
             'classe_codigo': p.classe[:20], 'classe_descricao': p.classe_descricao[:255],
             'competencia': p.competencia[:20], 'codigo_localidade': p.codigo_localidade[:20],
-            'orgao_julgador': _orgao(ambiente, p.orgao), 'orgao_julgador_nome': p.orgao_julgador[:255],
+            'orgao_julgador': _orgao_do_aviso(ambiente, p.orgao), 'orgao_julgador_nome': p.orgao_julgador[:255],
             'situacao': p.situacao[:100], 'rito': p.rito[:100], 'data_autuacao': p.data_autuacao,
             'nivel_sigilo': p.nivel_sigilo if p.nivel_sigilo is not None and 0 <= p.nivel_sigilo <= 5 else None,
         }
-        for campo, valor in campos.items():
-            if valor not in (None, ''):  # um aviso com menos dados não apaga o que outro aviso trouxe
-                setattr(registro, campo, valor)
-        registro.save()
+        alterados = [campo for campo, valor in campos.items()
+                     if valor not in (None, '')]  # um aviso com menos dados não apaga o que outro aviso trouxe
+        for campo in alterados:
+            setattr(registro, campo, campos[campo])
+        if alterados:
+            registro.save(update_fields=alterados)  # só o que o aviso trouxe: nunca as marcas da sincronização
     return registro
 
 
@@ -541,12 +588,31 @@ def processar_fila(tribunal):
 
 
 def gravar_hashes(registro, alteracao):
-    """Hashes capturados depois da primeira sincronização: só dos conjuntos já gravados."""
-    campos = {'verificado_em': timezone.now(), 'algoritmo_hash': alteracao.algoritmo}
-    for conjunto, valor in alteracao.hashes.items():
-        if getattr(registro, CAMPO_SINCRONIZADO[conjunto]) is not None:
+    """Hashes capturados depois da primeira sincronização: só dos conjuntos gravados há menos de CAPTURA_VALIDADE.
+
+    O hash é do estado atual no tribunal, e os dados gravados são do instante da consulta. Se a captura demorou (a
+    vez do tribunal, no segundo plano, pode levar minutos), algo juntado nesse meio entraria no hash sem estar no
+    banco e nunca seria baixado (judicial/docs/0024). Sem o hash, o próximo acesso sincroniza o conjunto de novo.
+    Relê o processo: uma sincronização feita depois da tarefa ser agendada pode ter mudado as datas.
+    """
+    agora = timezone.now()
+    with transaction.atomic():
+        registro = m.Processo.objects.select_for_update().filter(pk=registro.pk).first()
+        if registro is None:
+            return
+        campos = {}
+        for conjunto, valor in alteracao.hashes.items():
+            gravado_em = getattr(registro, CAMPO_SINCRONIZADO[conjunto])
+            if gravado_em is None or getattr(registro, CAMPO_HASH[conjunto]):
+                continue  # conjunto nunca gravado, ou já com hash (de uma verificação mais nova)
+            if (agora - gravado_em).total_seconds() > CAPTURA_VALIDADE:
+                logger.info('Hash de %s do processo #%s descartado: capturado %.0f s depois da gravação.',
+                            conjunto, registro.pk, (agora - gravado_em).total_seconds())
+                continue
             campos[CAMPO_HASH[conjunto]] = valor
-    m.Processo.objects.filter(pk=registro.pk).update(**campos)
+        if campos:
+            campos.update(verificado_em=agora, algoritmo_hash=alteracao.algoritmo)
+            m.Processo.objects.filter(pk=registro.pk).update(**campos)
 
 
 # --- gravação ---------------------------------------------------------------------------------------
@@ -604,6 +670,26 @@ def _orgao(ambiente, orgao):
                   'codigo_localidade': orgao.codigo_localidade[:20],
                   'codigo_municipio_ibge': orgao.codigo_municipio_ibge[:7], 'colegiado': colegiado},
     )
+    return registro
+
+
+def _orgao_do_aviso(ambiente, orgao):
+    """Órgão julgador de um aviso. O órgão é do ambiente, compartilhado por todos os usuários, e o do aviso é parcial
+    (em geral sem o colegiado): um órgão já gravado só recebe os campos que lhe faltam, nunca perde os que tem."""
+    if orgao is None or not orgao.codigo:
+        return None
+    colegiado = _orgao_do_aviso(ambiente, orgao.colegiado)
+    valores = {'nome': orgao.nome[:255], 'instancia': orgao.instancia[:4],
+               'codigo_localidade': orgao.codigo_localidade[:20],
+               'codigo_municipio_ibge': orgao.codigo_municipio_ibge[:7], 'colegiado': colegiado}
+    registro, criado = m.OrgaoJulgador.objects.get_or_create(ambiente=ambiente, codigo=orgao.codigo[:50],
+                                                             defaults=valores)
+    if not criado:
+        faltando = [campo for campo, valor in valores.items() if valor not in (None, '') and not getattr(registro, campo)]
+        for campo in faltando:
+            setattr(registro, campo, valores[campo])
+        if faltando:
+            registro.save(update_fields=faltando)
     return registro
 
 
