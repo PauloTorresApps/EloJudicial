@@ -32,3 +32,4 @@ nem reescrita. Se mudar, uma nova decisão a substitui.
 | [0022](0022-citados-na-selecao-sugerida.md) | Seleção sugerida com os documentos citados por peças lidas | Aceita | 2026-12-11 |
 | [0023](0023-trava-do-processo-com-dono-e-renovada.md) | Trava do processo e do tribunal com dono e renovada enquanto a requisição espera | Aceita | 2026-12-18 |
 | [0024](0024-captura-dos-hashes-com-prazo.md) | Captura dos hashes só vale até 2 minutos depois da gravação | Aceita | 2026-12-18 |
+| [0025](0025-oficio-na-marcacao-automatica.md) | Ofício (tipo 43) na marcação automática da ingestão do EPROC TJTO; Fatura continua fora | Aceita | 2026-12-18 |
