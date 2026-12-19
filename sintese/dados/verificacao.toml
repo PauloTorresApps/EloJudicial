@@ -29,6 +29,14 @@ registram_pedidos = ["termo_ou_ata"]
 # Categorias que são ordem do juízo: dirigidas a uma parte, precisam citar um ato do juízo.
 ordens = ["determinacao", "medida", "obrigacao"]
 
+# Leitura vazia do MAP (sintese/docs/0056): a conferência pede uma nova leitura uma vez, e a verificação avisa a que
+# ficou vazia (alerta leitura_vazia). Tokens estimados do texto da unidade (UnidadeAnalise.tokens, estimados para mais).
+# Nasceu da petição de progressão do 5000976-87.2013.8.27.2733 (evento 81.1), lida sem resumo, sem fatos e sem itens.
+[leitura_vazia]
+tokens_minimos_resumo = 30   # texto de uma linha já tem o que resumir
+paginas_minimas = 2          # "sem fatos e sem itens" só na peça de várias páginas, lida inteira numa unidade
+tokens_minimos = 500
+
 # Escore da execução: 100 menos o peso de cada alerta pelo nível, nunca abaixo de 0.
 [escore]
 # Versão 2 (2026-12-07): regras cuja falta o usuário já vê na estimativa, antes de aprovar, não pesam (medem a
@@ -37,6 +45,7 @@ ordens = ["determinacao", "medida", "obrigacao"]
 # Versão 4 (2026-12-10, planos/olhadinha.md E8): entram polo_nao_identificado, polo_incompativel, prazo_sem_fonte,
 # pendencia_com_decisao_posterior (avisos), riscos_diferentes_entre_polos e olhadinha_sem_citacao (erros). Escores
 # já gravados ficam com a versão deles: a verificação não roda de novo numa execução que já tem escore.
-versao = 4
+# Versão 5 (2026-12-18, sintese/docs/0056): entra leitura_vazia (aviso).
+versao = 5
 pesos = { erro = 20, aviso = 5, info = 0 }
 regras_sem_peso = ["decisao_nao_ingerida", "citacao_nao_ingerida"]  # falta de documento na entrada, não erro da síntese

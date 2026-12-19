@@ -121,7 +121,10 @@ def validar(cls, dados):
 # infância, juizados, execução, criminal), não só as do desenvolvimento, que são quase todas penais.
 # Mudar um campo ou um valor é mudar a versão: as extrações antigas deixam de ser reaproveitadas.
 
-VERSAO_EXTRACAO_PECA = 3  # 3: resultado de cada referência (sintese/docs/0049)
+VERSAO_EXTRACAO_PECA = 4  # 3: resultado de cada referência (sintese/docs/0049); 4: leitura vazia conferida (0056)
+# Versões anteriores ainda reaproveitadas: o esquema é o mesmo, e a leitura vale se passar na conferência da leitura
+# vazia (sintese.leitura_vazia.aproveitavel).
+VERSOES_COMPATIVEIS_DA_EXTRACAO = (3,)
 
 TipoDeAto = Literal['inicial', 'resposta', 'peticao', 'recurso', 'contrarrazoes', 'alegacoes_finais',
                     'decisao', 'despacho', 'sentenca', 'acordao', 'acordo_ou_transacao', 'certidao',

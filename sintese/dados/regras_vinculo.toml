@@ -29,6 +29,22 @@ relacao = "responde"
 codigos_tpu = [106]   # Mandado devolvido (entregue, não entregue...)
 relacao = "cumpre"
 
+# Anexo da peça (sintese/docs/0057): o documento juntado por uma peça complementa a peça. Vale para o vinculado
+# pelo tribunal (documento com principal) e para o juntado no mesmo evento, depois da peça principal do evento (o
+# eproc junta a petição e os documentos dela como documentos separados do mesmo evento). Decisão nunca é anexo:
+# é um ato próprio. Nasceu da certidão carcerária 81.2 do 5000976-87.2013.8.27.2733, juntada com a petição 81.1.
+[anexo]
+relacao = "complementa"
+confianca_do_tribunal = "alta"   # o tribunal diz de que documento ele é anexo
+confianca_do_evento = "media"    # só a posição no evento
+# Pela leitura (esquemas.TipoDeAto). Só as peças de parte ou do MP juntam documentos no mesmo evento; e só os tipos
+# de documento de apoio contam como anexo, para que dois atos distintos no mesmo evento (autos físicos migrados,
+# duas petições) não fiquem presos um ao outro.
+principais = ["inicial", "resposta", "peticao", "recurso", "contrarrazoes", "alegacoes_finais",
+              "manifestacao_ministerial"]
+anexos = ["documento_de_prova", "calculo", "laudo_ou_parecer", "certidao", "peca_de_investigacao_ou_administrativa",
+          "comunicacao", "outro"]
+
 # --- Camada 2: extração (MAP) ---------------------------------------------------------------------------
 # As referências de ExtracaoPeca.referencias, só as que apontam para documento existente no índice da
 # execução e anterior à origem. O tipo vem da extração.
@@ -71,7 +87,8 @@ relacao = "aprecia"
 
 # --- Camada 4: resíduo por LLM (perfil sintese-vincular) -----------------------------------------------
 # Só para peças não formais sem nenhum vínculo das camadas 1–3, com uma lista curta de candidatos
-# (os da camada 3 e as peças anteriores mais próximas). "indeterminado" é resposta válida e vira o alerta
+# (os documentos dos eventos que o texto da peça cita, sintese/docs/0058; os da camada 3; e as peças anteriores mais
+# próximas). "indeterminado" é resposta válida e vira o alerta
 # vinculo_indeterminado.
 [residuo]
 confianca = "llm"

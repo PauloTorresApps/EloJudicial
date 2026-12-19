@@ -22,7 +22,7 @@ from openrouter.models import Geracao, Modelo, Perfil
 from . import esquemas, fonte, ordem
 from .comum import estimar_tokens
 from .minimizacao import minimizar
-from .models import Extracao, OrdemDoEvento
+from .models import OrdemDoEvento
 
 logger = logging.getLogger(__name__)
 
@@ -267,10 +267,8 @@ def estimar_execucao(execucao):
     unidades = list(execucao.unidades.filter(formal=False).select_related('documento'))
     usuario = execucao.sintese.usuario
     hash_mapear = hash_do_retrato(retratos['mapear']) if 'mapear' in retratos else ''
-    em_cache = set(Extracao.objects.filter(usuario=usuario, retrato_hash=hash_mapear,
-                                           versao_esquema=esquemas.VERSAO_EXTRACAO_PECA,
-                                           unidade_sha256__in=[u.sha256 for u in unidades])
-                   .values_list('unidade_sha256', flat=True))
+    from .mapeamento import em_cache as extracoes_em_cache  # o mapeamento importa este módulo
+    em_cache = set(extracoes_em_cache(usuario, unidades, hash_mapear))
     a_mapear = [u for u in unidades if u.sha256 not in em_cache]
     mapear = sum((estimar_custo(retratos['mapear'], indice + u.tokens) for u in a_mapear), Decimal(0))
     pecas = {u.documento_id for u in unidades}

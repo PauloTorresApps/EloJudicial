@@ -18,9 +18,9 @@ from dataclasses import dataclass
 
 from django.db import IntegrityError, transaction
 
-from . import esquemas, fonte, llm
+from . import esquemas, fonte, leitura_vazia, llm
 from .comum import identificador
-from .esquemas import VERSAO_EXTRACAO_PECA, ExtracaoPeca
+from .esquemas import VERSAO_EXTRACAO_PECA, VERSOES_COMPATIVEIS_DA_EXTRACAO, ExtracaoPeca
 from .models import Extracao, MapeamentoUnidade
 from .unidades import montar_texto
 
@@ -201,19 +201,42 @@ def problemas(extracao, unidade, paginas):
 
 
 def validador(unidade):
+    pediu_de_novo = []  # a leitura vazia é pedida de novo uma vez; se o modelo insistir, fica com a ressalva (0056)
+
     def validar(extracao, enviadas):
         erros = problemas(extracao, unidade, paginas_do_texto(enviadas[-1]))
         if erros:
             resto = f' (e mais {len(erros) - MAX_PROBLEMAS})' if len(erros) > MAX_PROBLEMAS else ''
             raise esquemas.SaidaInvalida('; '.join(erros[:MAX_PROBLEMAS]) + resto)
+        if faltando := leitura_vazia.faltas_da_unidade(extracao, unidade):
+            if not pediu_de_novo:
+                pediu_de_novo.append(True)
+                raise esquemas.SaidaInvalida(leitura_vazia.pedido(faltando, unidade))
+            extracao.incertezas.append(leitura_vazia.ressalva(faltando))
     return validar
 
 
 # --- cache e chamada ------------------------------------------------------------------------------
 
+def em_cache(usuario, unidades, retrato_hash):
+    """{sha256 da unidade: Extracao} reaproveitáveis: a da versão atual ou, sem ela, a de uma versão compatível que
+    passa na conferência da leitura vazia (sintese/docs/0056)."""
+    por_sha = {u.sha256: u for u in unidades}
+    achadas = {}
+    versoes = (VERSAO_EXTRACAO_PECA, *VERSOES_COMPATIVEIS_DA_EXTRACAO)
+    for extracao in (Extracao.objects.filter(usuario=usuario, retrato_hash=retrato_hash, versao_esquema__in=versoes,
+                                             unidade_sha256__in=list(por_sha))
+                     .order_by('unidade_sha256', '-versao_esquema')):
+        if extracao.unidade_sha256 in achadas:
+            continue
+        if (extracao.versao_esquema == VERSAO_EXTRACAO_PECA
+                or leitura_vazia.aproveitavel(extracao.resultado, por_sha[extracao.unidade_sha256])):
+            achadas[extracao.unidade_sha256] = extracao
+    return achadas
+
+
 def _no_cache(usuario, unidade, retrato):
-    return Extracao.objects.filter(usuario=usuario, unidade_sha256=unidade.sha256, retrato_hash=llm.hash_do_retrato(retrato),
-                                   versao_esquema=VERSAO_EXTRACAO_PECA).first()
+    return em_cache(usuario, [unidade], llm.hash_do_retrato(retrato)).get(unidade.sha256)
 
 
 def _perfis_de_tentativa(execucao):

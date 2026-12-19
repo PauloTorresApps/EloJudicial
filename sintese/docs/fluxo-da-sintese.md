@@ -234,7 +234,9 @@ anteriores à peça ou anexos dela no mesmo evento ([0019](0019-referencia-a-ane
 trechos precisam ser **cópia literal** do texto enviado, na página indicada (aceitando a frase que atravessa a
 virada de página, sem a numeração impressa), comparados pelas letras e números, sem contar espaços,
 pontuação e hífens ([0020](0020-citacao-literal-por-letras-e-numeros.md)). É a defesa contra
-alucinação: o que o modelo afirma precisa estar ancorado no texto.
+alucinação: o que o modelo afirma precisa estar ancorado no texto. A leitura vazia (sem resumo; ou sem fatos e sem
+itens numa peça de várias páginas lida inteira) é pedida de novo uma vez; se o modelo insistir, fica com a ressalva
+nas incertezas, e a verificação grava o alerta `leitura_vazia` ([0056](0056-leitura-vazia-lida-de-novo.md)).
 
 **Erros:** limite de requisições, 5xx ou queda de conexão (`ErroTransitorio`) fazem a tarefa voltar
 à fila com espera crescente (30 s, 60 s, 120 s); erro definitivo vira desfecho FALHOU. Toda unidade
@@ -260,10 +262,10 @@ quatro camadas; uma camada mais confiável nunca é desfeita pelas de baixo:
 
 | Camada | Fonte | LLM? |
 |---|---|---|
-| 1. Estrutural | "Refer. ao Evento N" dos complementos do eproc, atravessando intimações sem documento (até 3 saltos) | não |
+| 1. Estrutural | "Refer. ao Evento N" dos complementos do eproc, atravessando intimações sem documento (até 3 saltos); o anexo "complementa" a peça que o juntou ([0057](0057-anexo-complementa-a-peca.md)) | não |
 | 2. Extração | As referências que o MAP achou no texto (dão o tipo da relação: recorre, aprecia, cumpre…) | não (usa a saída do MAP) |
 | 3. Regras processuais | `dados/regras_vinculo.toml`: só propõem; confirmam a camada 1–2 ou viram candidatos | não |
-| 4. Resíduo | Perfil `sintese-vincular`: recebe o índice, o começo da peça e até 8 candidatos (os não ingeridos marcados); escolhe um, responde `sem_vinculo`, `contexto`, `nao_ingerido` ou `indeterminado` | sim |
+| 4. Resíduo | Perfil `sintese-vincular`: recebe o índice, o começo da peça e até 8 candidatos, primeiro os dos eventos que a peça cita ([0058](0058-candidatos-do-evento-citado-primeiro.md); os não ingeridos marcados); escolhe um, responde `sem_vinculo`, `contexto`, `nao_ingerido` ou `indeterminado` | sim |
 
 A camada 4 roda uma tarefa por peça pendente (`vincular_peca`), com o mesmo fan-in por contador
 (`pecas_por_vincular`). A resposta é conferida: o documento precisa estar entre os candidatos e o

@@ -55,7 +55,10 @@ reúne o que pode ser feito sem você.
   antigas foram apagadas; o computador do trabalho passa antes pelo commit 0bad045 (ver "Observações").
 - **Reabrir o processo com a última seleção ingerida** (2026-12-18, `judicial/0027`): o que foi marcado à mão não
   se perde mais ao reingerir.
-- **Testes**: 1095, todos verdes (`docker compose exec -T web python manage.py test`).
+- **Pendência A6 resolvida** (2026-12-18, ADRs 0056 a 0058): a leitura vazia é pedida de novo e avisada
+  (`leitura_vazia`); o anexo "complementa" a peça que o juntou; na ligação pelo modelo, os documentos do evento citado
+  vêm primeiro. Nasceu das peças 81.1 e 81.2 do 5000976-87.2013.8.27.2733. Falta o teste real (item C5).
+- **Testes**: 1109, todos verdes (`docker compose exec -T web python manage.py test`).
 
 ---
 
@@ -71,21 +74,6 @@ Ficaram em aberto desde o começo, e nenhuma bloqueia o uso atual:
   (Ainda sem resposta.)
 
 ---
-
-### A6. Peças indeterminadas do 5000976-87.2013.8.27.2733 (analisadas em 2026-12-14)
-- **Conclusão:** só uma das peças é limite do modelo, e trocar o modelo não compensa.
-  - 37.1 já vira contexto pela ADR 0039.
-  - 38.1 responde à cota 33.1, não ingerida: resolvida pela ADR 0046.
-  - 81.1 é a petição de progressão que cita "o cálculo juntado no evento 74". O modelo tinha o que precisava e
-    errou. Antes disso, a leitura do MAP veio vazia: `sentenca`, autor MP, sem resumo, sem fatos e sem itens, e a
-    conferência aceitou. Por isso o pedido de progressão não entra na síntese.
-  - 81.2 é a certidão carcerária anexa à 81.1. Nenhuma regra liga o anexo à peça principal do mesmo evento, e o
-    resumo da 81.1 que o modelo recebeu estava vazio.
-- **Propostas sem custo, à espera da sua decisão:**
-  1. a conferência do MAP recusa extração com resumo vazio, ou sem fatos e sem itens numa peça de várias páginas;
-  2. ligar cada anexo do mesmo evento à peça principal ("complementa"), menos os decisórios;
-  3. pôr primeiro na lista de candidatos os documentos do evento que a peça cita.
-- **O que preciso de você:** dizer quais dessas três implementar.
 
 ---
 
@@ -142,6 +130,14 @@ Tabelas que montei ou ampliei e que alguém com formação jurídica precisa con
   `ordem_narrativa` a mais. Nenhum é erro da ordem: na fase 1, o primeiro parágrafo cita a denúncia como contexto; na
   fase 2, a narrativa conta em ordem de data atos de eventos diferentes (a denúncia de 2010 do evento 56 depois das
   sentenças do 55), e a ordem entre eventos continua a do tribunal.
+
+### C5. Conferir no 5000976-87.2013.8.27.2733 a leitura vazia, o anexo e os candidatos (ADRs 0056 a 0058)
+- **O que é:** gerar de novo a síntese desse processo. A leitura vazia da 81.1, que está no cache, é refeita; a
+  81.2 deve sair ligada à 81.1 ("complementa"); e o cálculo do evento 74 deve aparecer entre os candidatos da 81.1,
+  se ela ainda for à ligação pelo modelo.
+- **O que observar:** se o pedido de progressão entra na síntese e se aparece algum alerta `leitura_vazia`.
+- **Custo:** só as peças sem leitura válida no cache vão ao modelo (a 81.1 e as que mudaram), mais a ligação e a
+  consolidação. O sistema mostra a estimativa antes de gastar.
 
 ---
 

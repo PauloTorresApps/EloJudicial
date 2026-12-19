@@ -138,6 +138,28 @@ def _estrutural(pecas, propostas):
                     [f'Refer. ao evento {numero}{cadeia}'])
 
 
+def _anexos(pecas, propostas):
+    """O anexo complementa a peça que o juntou (sintese/docs/0057): o vinculado pelo tribunal, ou o documento de apoio
+    juntado no mesmo evento, depois da peça de parte que é a principal do evento. Decisão nunca é anexo."""
+    regras = regras_vinculo()['anexo']
+    for origem in pecas.documentos:
+        if pecas.formal(origem) or pecas.decisorio(origem):
+            continue
+        principal = None
+        if origem.id_principal and origem.id_principal != origem.id_documento:
+            principal = pecas.por_id.get(origem.id_principal)
+            confianca, evidencia = regras['confianca_do_tribunal'], 'anexo da peça, pelo tribunal'
+        elif origem.evento is not None and pecas.tipo(origem) in regras['anexos']:
+            candidata = pecas.peca_do_evento(origem.evento)
+            if candidata is not None and candidata != origem and pecas.tipo(candidata) in regras['principais']:
+                principal = candidata
+                confianca, evidencia = regras['confianca_do_evento'], 'juntado com a peça, no mesmo evento'
+        if principal is None or principal.chave_ordem >= origem.chave_ordem or (origem.pk, principal.pk) in propostas:
+            continue
+        propostas[origem.pk, principal.pk] = Proposta(origem, principal, regras['relacao'], Camada.ESTRUTURAL,
+                                                      confianca, [evidencia])
+
+
 def _extracao(pecas, propostas):
     confianca = regras_vinculo()['extracao']['confianca']
     for origem in pecas.documentos:
@@ -199,21 +221,32 @@ def propor(pecas):
     """As propostas das camadas 1 e 2 (confirmadas pela 3) e os candidatos da camada 3 por origem."""
     propostas = {}
     _estrutural(pecas, propostas)
+    _anexos(pecas, propostas)
     _extracao(pecas, propostas)
     candidatos = _processual(pecas, propostas)
     return propostas, candidatos
 
 
+def citados_no_texto(pecas, documento):
+    """Os documentos não formais anteriores dos eventos que o texto da peça cita ("o cálculo juntado no evento 74"), na
+    ordem do processo (sintese/docs/0058)."""
+    from . import citados  # o módulo de citados usa o mapeamento, que não pode vir antes destas classes
+    eventos = citados.eventos_citados(citados.texto_da_peca(documento))
+    return [d for d in pecas.documentos if d.evento in eventos and d.chave_ordem < documento.chave_ordem
+            and not pecas.formal(d)]
+
+
 def candidatos_do_residuo(pecas, documento, propostos):
-    """Os candidatos da camada 4: os propostos pela camada 3 e os anteriores mais próximos, até o limite."""
+    """Os candidatos da camada 4, até o limite: os dos eventos que a peça cita (sintese/docs/0058), os propostos pela
+    camada 3 e os anteriores mais próximos."""
     limite = regras_vinculo()['residuo']['max_candidatos']
-    lista = list(propostos)
-    for d in pecas.anteriores(documento):
+    lista = []
+    for d in [*citados_no_texto(pecas, documento), *propostos, *pecas.anteriores(documento)]:
         if len(lista) >= limite:
             break
         if d not in lista:
             lista.append(d)
-    return lista[:limite]
+    return lista
 
 
 def vincular(execucao):

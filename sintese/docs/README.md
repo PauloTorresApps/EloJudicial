@@ -69,6 +69,9 @@ O fluxo completo da síntese (da solicitação à revisão do dono), em diagrama
 | [0053](0053-pagina-corrigida-so-para-trecho-unico.md) | A página do trecho só é corrigida quando o trecho aparece uma vez no texto enviado (substitui em parte a 0050) | Aceita | 2026-12-15 |
 | [0054](0054-esforco-de-raciocinio-no-mapear.md) | Nível de esforço "high" no perfil de mapear, no lugar do teto de raciocínio, que o Haiku 5.5 ignora | Aceita | 2026-12-18 |
 | [0055](0055-arvore-da-tpu-pelo-modulo-tpu.md) | A árvore da TPU vem do módulo tpu, atualizado a partir do SGT do CNJ pelo admin (substitui em parte a S6) | Aceita | 2026-12-18 |
+| [0056](0056-leitura-vazia-lida-de-novo.md) | Leitura vazia do MAP: pedida de novo uma vez, aceita com ressalva se o modelo insistir, e avisada (`leitura_vazia`) | Aceita | 2026-12-18 |
+| [0057](0057-anexo-complementa-a-peca.md) | O anexo (vinculado pelo tribunal ou documento de apoio no mesmo evento) complementa a peça que o juntou | Aceita | 2026-12-18 |
+| [0058](0058-candidatos-do-evento-citado-primeiro.md) | Na ligação pelo modelo, os documentos dos eventos citados no texto vêm primeiro entre os candidatos | Aceita | 2026-12-18 |
 
 ## Decisões em aberto
 

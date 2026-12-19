@@ -18,14 +18,14 @@ from sintese.tests.test_vinculos import TEXTO_PETICAO, peca, residuo
 class Escore(SimpleTestCase):
     def test_pesos_por_nivel(self):
         alertas = [SimpleNamespace(nivel=n, regra='x') for n in ('erro', 'aviso', 'aviso', 'info')]
-        self.assertEqual(verificacao.escore(alertas), (70, 4))
+        self.assertEqual(verificacao.escore(alertas), (70, 5))
         self.assertEqual(verificacao.escore([SimpleNamespace(nivel='erro', regra='x')] * 9)[0], 0)
 
     def test_decisao_nao_ingerida_nao_pesa(self):
         """Mede a entrada, não a síntese: na execução 206, 15 despachos não ingeridos zeravam o escore."""
         alertas = [SimpleNamespace(nivel='aviso', regra='decisao_nao_ingerida')] * 15
         alertas.append(SimpleNamespace(nivel='aviso', regra='ordem_narrativa'))
-        self.assertEqual(verificacao.escore(alertas), (95, 4))
+        self.assertEqual(verificacao.escore(alertas), (95, 5))
 
 
 class Regras(BaseConsolidacao):
@@ -34,7 +34,16 @@ class Regras(BaseConsolidacao):
 
     def test_sintese_limpa_tem_escore_cheio(self):
         e, _ = self.uma_fase(delta([item(situacao='deferido')]), narrativa())
-        self.assertEqual((e.escore, e.versao_escore, self.regras(e)), (100, 4, []))
+        self.assertEqual((e.escore, e.versao_escore, self.regras(e)), (100, 5, []))
+
+    def test_leitura_que_ficou_vazia_vira_aviso(self):
+        pagina = 'Requer a progressao de regime, pois cumpriu o tempo exigido. ' * 30
+        self.com_paginas(DECISAO, pagina, pagina)
+        vazia = peca('peticao', resumo='Pede algo.')  # sem fatos e sem itens, nas duas leituras
+        e, _ = self.gerar(vazia, vazia, residuo('sem_vinculo'), delta([item(situacao='deferido')]), narrativa())
+        alerta = e.alertas.get(regra='leitura_vazia')
+        self.assertEqual((alerta.nivel, alerta.documentos), ('aviso', [DECISAO]))
+        self.assertIn('veio sem os fatos e os itens, mesmo lida de novo', alerta.mensagem)
 
     def test_contradicao_com_o_resultado_da_decisao(self):
         self.com_paginas(DECISAO, TEXTO_DECISAO)

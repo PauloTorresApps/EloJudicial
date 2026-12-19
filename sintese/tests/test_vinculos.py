@@ -291,6 +291,74 @@ class Residuo(BaseVinculo):
         self.assertEqual(candidatos, [INICIAL, 'd3', DECISAO])
 
 
+class Anexo(BaseVinculo):
+    """O anexo complementa a peça que o juntou (sintese/docs/0057)."""
+
+    def junto(self, numero, id_documento, descricao, texto, rotulo='DOC2', principal=''):
+        """Outro documento no evento `numero`, depois do primeiro."""
+        DocumentoProcesso.objects.create(
+            processo=self.processo, id_documento=id_documento, id_movimento=str(numero), rotulo=rotulo,
+            descricao=descricao, nivel_sigilo=0,
+            principal=self.processo.documentos.get(id_documento=principal) if principal else None)
+        arquivo = self.com_paginas(id_documento, texto)
+        arquivo.sequencia = 2
+        arquivo.save(update_fields=['sequencia'])
+        return id_documento
+
+    def test_documento_de_apoio_no_mesmo_evento_complementa_a_peticao(self):
+        d3 = self.evento(3, 'PETIÇÃO', texto=TEXTO_PETICAO)
+        certidao = self.junto(3, 'd3b', 'CERTIDÃO', 'Certidão carcerária do apenado.')
+        e, simulado = self.gerar(peca(), peca('certidao', trecho='Certidão carcerária do apenado.'),
+                                 residuo('sem_vinculo'))
+        self.assertIn((certidao, d3, 'complementa', Camada.ESTRUTURAL), self.vinculos(e))
+        v = Vinculo.objects.get(execucao=e, origem__id_documento=certidao)
+        self.assertEqual((v.confianca, v.evidencia), ('media', 'juntado com a peça, no mesmo evento'))
+        self.assertFalse(ResiduoVinculo.objects.filter(execucao=e, documento__id_documento=certidao).exists())
+        self.assertEqual(simulado.call_count, 3)  # o anexo não vai ao resíduo
+
+    def test_decisao_no_mesmo_evento_nao_e_anexo(self):
+        self.evento(3, 'PETIÇÃO', texto=TEXTO_PETICAO)
+        despacho = self.junto(3, 'd3b', 'DESPACHO', 'Diga o MP.')
+        e, _ = self.gerar(peca(), peca('decisao', resultado='deferido', trecho='Diga o MP.'),
+                          residuo('sem_vinculo'), residuo('sem_vinculo'))
+        self.assertFalse(Vinculo.objects.filter(execucao=e, origem__id_documento=despacho).exists())
+
+    def test_duas_peticoes_no_mesmo_evento_nao_se_prendem(self):
+        self.evento(3, 'PETIÇÃO', texto=TEXTO_PETICAO)
+        outra = self.junto(3, 'd3b', 'PETIÇÃO', 'Outra petição.')
+        e, _ = self.gerar(peca(), peca(trecho='Outra petição.'), residuo('sem_vinculo'), residuo('sem_vinculo'))
+        self.assertFalse(Vinculo.objects.filter(execucao=e, origem__id_documento=outra).exists())
+
+    def test_vinculado_pelo_tribunal_complementa_com_confianca_alta(self):
+        d3 = self.evento(3, 'PETIÇÃO', texto=TEXTO_PETICAO)
+        anexo = self.junto(3, 'd3b', 'PETIÇÃO', 'Procuração e declaração.', principal=d3)
+        e, _ = self.gerar(peca(), peca(trecho='Procuração e declaração.'), residuo('sem_vinculo'))
+        v = Vinculo.objects.get(execucao=e, origem__id_documento=anexo)
+        self.assertEqual((v.destino.id_documento, v.relacao, v.confianca, v.evidencia),
+                         (d3, 'complementa', 'alta', 'anexo da peça, pelo tribunal'))
+
+
+class CandidatosCitados(BaseVinculo):
+    def test_documentos_do_evento_citado_vem_primeiro(self):
+        """sintese/docs/0058: a petição que cita "o cálculo juntado no evento 3"."""
+        self.evento(3, 'CÁLCULO', texto='Cálculo da pena.')
+        self.evento(4, 'CERTIDÃO', texto='Certifico o decurso.')
+        texto = 'Conforme o cálculo juntado no evento 3, requer a progressão.'
+        d5 = self.evento(5, 'PETIÇÃO', texto=texto)
+        e, _ = self.gerar(peca('calculo', trecho='Cálculo da pena.'), peca('certidao', trecho='Certifico o decurso.'),
+                          peca(trecho=texto), residuo('sem_vinculo'), residuo('sem_vinculo'), residuo('sem_vinculo'))
+        candidatos = ResiduoVinculo.objects.get(execucao=e, documento__id_documento=d5).candidatos
+        self.assertEqual(candidatos[:2], ['d3', 'd4'])  # sem a citação, a certidão (mais próxima) vinha antes
+
+    def test_sem_citacao_fica_a_ordem_de_proximidade(self):
+        self.evento(3, 'CÁLCULO', texto='Cálculo da pena.')
+        self.evento(4, 'CERTIDÃO', texto='Certifico o decurso.')
+        d5 = self.evento(5, 'PETIÇÃO', texto=TEXTO_PETICAO)
+        e, _ = self.gerar(peca('calculo', trecho='Cálculo da pena.'), peca('certidao', trecho='Certifico o decurso.'),
+                          peca(), residuo('sem_vinculo'), residuo('sem_vinculo'), residuo('sem_vinculo'))
+        self.assertEqual(ResiduoVinculo.objects.get(execucao=e, documento__id_documento=d5).candidatos[:2], ['d4', 'd3'])
+
+
 class FanIn(BaseVinculo):
     def test_entrega_duplicada_conta_uma_vez(self):
         self.evento(3, 'PETIÇÃO', texto=TEXTO_PETICAO)

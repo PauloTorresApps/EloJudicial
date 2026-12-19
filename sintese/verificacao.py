@@ -16,6 +16,7 @@ import re
 
 from django.db import transaction
 
+from . import leitura_vazia
 from .comum import numero_exibido
 from .esquemas import POLOS_FIXOS
 from .estado import citacoes
@@ -333,6 +334,24 @@ class Verificador:
                         f'{paginas} página(s) sem texto aproveitável foram analisadas assim mesmo; '
                         'confira a peça.')
 
+    def leitura_vazia(self):
+        """A peça lida sem resumo, ou de várias páginas e sem fatos nem itens, mesmo depois da nova leitura pedida
+        pela conferência do MAP (sintese/docs/0056)."""
+        unidades = {}
+        for u in UnidadeAnalise.objects.filter(execucao=self.execucao, formal=False):
+            unidades.setdefault(u.documento_id, []).append(u)
+        for d in self.pecas.documentos:
+            extracao, faixas = self.pecas.extracoes.get(d.pk), unidades.get(d.pk)
+            if not extracao or not faixas:
+                continue
+            paginas = max(u.pagina_final for u in faixas) - min(u.pagina_inicial for u in faixas) + 1
+            faltando = leitura_vazia.faltas(extracao, paginas, sum(u.tokens for u in faixas), len(faixas) == 1)
+            if faltando:
+                self.alerta('leitura_vazia', Nivel.AVISO, [d.id_documento],
+                            f'Evento {numero_exibido(d.evento, d.sequencia)} ({d.descricao or "tipo não informado"}): '
+                            f'a leitura da IA veio sem {" e sem ".join(faltando)}, mesmo lida de novo. O que a peça '
+                            'pede ou relata pode faltar na síntese; confira a peça.')
+
     def verificar(self):
         self.citacao_inexistente()
         self.natureza_e_contradicao()
@@ -342,6 +361,7 @@ class Verificador:
         self.efeito_sem_amparo()
         self.ordem_narrativa()
         self.insumo_baixa_qualidade()
+        self.leitura_vazia()
         self.polo_nao_identificado()
         self.polo_incompativel()
         self.prazo_sem_fonte()
