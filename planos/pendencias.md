@@ -1,6 +1,6 @@
 # O que falta concluir
 
-Situação em 2026-12-14. Ponto de partida para retomar o trabalho em qualquer computador.
+Situação em 2026-12-18. Ponto de partida para retomar o trabalho em qualquer computador.
 
 Cada item diz **o que é**, **por que importa**, **o que precisa vir de você** e **o que acontece depois**. Os itens
 estão agrupados pelo tipo de providência: decisão, material, autorização de gasto e teste no tribunal. A seção F
@@ -46,7 +46,16 @@ reúne o que pode ser feito sem você.
   de valer.
 - **Avaliação com casos fictícios**: os 8 casos conferem (ADRs 0034 e 0035). Para rodar de novo:
   `docker compose exec -T web python manage.py avaliar_sintese` (sem custo) ou com `--gerar` (gasta).
-- **Testes**: 1026, todos verdes (`docker compose exec -T web python manage.py test`).
+- **TPU pelo SGT do CNJ** (2026-12-18, `tpu/docs/0001` e `0002`): a tabela de movimentos e classes vem do SGT,
+  com o botão "Atualizar TPU" no admin; a semente garante a tabela mesmo sem acesso ao CNJ.
+- **Ofício na marcação automática** (2026-12-18, `judicial/0025`); a lista de tipos marcados saiu da migração para
+  `ingestao/dados/tipos_marcados.toml` (`ingestao/0026`).
+- **Consolidação das migrações, etapa 1** (2026-12-18, `core/0004`): uma migração consolidada por módulo; sistemas
+  e ambientes em `judicial/dados/sistemas.toml` (`judicial/0026`). Etapa 2 feita no mesmo dia (`core/0005`): as
+  antigas foram apagadas; o computador do trabalho passa antes pelo commit 0bad045 (ver "Observações").
+- **Reabrir o processo com a última seleção ingerida** (2026-12-18, `judicial/0027`): o que foi marcado à mão não
+  se perde mais ao reingerir.
+- **Testes**: 1095, todos verdes (`docker compose exec -T web python manage.py test`).
 
 ---
 
@@ -167,11 +176,7 @@ Itens que funcionam em homologação, mas ainda não foram vistos em produção.
 
 ## F. O que posso fazer sem você
 
-- **Etapa 2 da consolidação das migrações** (ADR `core/docs/0004`): depois que o computador do trabalho fizer o
-  `pull` e o `migrate` da etapa 1 (o `showmigrations` mostra `0001_consolidada` aplicada em `judicial`, `ingestao`,
-  `sintese` e `tpu`), apagar as migrações antigas desses módulos, tirar a lista `replaces` das consolidadas e
-  apontar a `judicial` 0002 só para a consolidada. Até lá, não editar as migrações antigas.
-
+- Nada pendente neste momento. A etapa 2 da consolidação das migrações foi feita em 2026-12-18 (`core/docs/0005`).
 ---
 
 ## Observações para retomar em outro computador
@@ -184,9 +189,12 @@ Itens que funcionam em homologação, mas ainda não foram vistos em produção.
   0044), ajustar as temperaturas (ADR 0045) e pôr no `sintese-vincular` a regra 6, "nao_ingerido" (ADR 0046); os
   textos estão em `sintese/prompts_padrao/`. Neste computador, o perfil já foi
   atualizado em 2026-12-14.
-- Depois de puxar o código: `docker compose exec -T web python manage.py migrate` (migrações 0016 a 0019 da
-  síntese) e
-  `docker compose restart web worker worker-ia`.
+- **Computador do trabalho, antes de qualquer `pull`:** as migrações antigas foram apagadas (`core/docs/0005`).
+  Primeiro `git fetch origin && git checkout 0bad045` e `docker compose exec -T web python manage.py migrate`;
+  só depois `git checkout main && git pull`, `migrate` de novo, `docker compose restart web worker worker-ia` e, no
+  admin, "Atualizar TPU".
+- No admin de lá, o perfil `sintese-mapear` deve ter "outros parâmetros" `{"reasoning": {"effort": "high"}}` e
+  `max_tokens` 32 000; o `sintese-ordenar` precisa existir (`criar_perfis_sintese --ordenar <modelo>`).
 - Mudança nas tabelas `sintese/dados/*.toml` só vale depois de `docker compose restart web worker-ia`.
 - Os casos fictícios rodam no usuário `avaliacao-sintese`, que não entra no sistema. Para ler as sínteses:
   `avaliar_sintese --mostrar`.

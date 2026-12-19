@@ -439,3 +439,31 @@ class RegistroDeLoginsRecusadosTests(TestCase):
         self.assertEqual(len(mail.outbox), 1)  # um alerta só, na 3ª recusa
         self.assertEqual(mail.outbox[0].to, ['adm@exemplo.com'])
         self.assertIn('3 logins recusados', mail.outbox[0].subject)
+
+
+class BancoSemConsolidacaoTests(TestCase):
+    """O migrate recusa o banco que não passou pela etapa 1 da consolidação (core/docs/0005)."""
+
+    def setUp(self):
+        from django.db.migrations.recorder import MigrationRecorder
+        self.registros = MigrationRecorder.Migration.objects
+
+    def test_banco_em_dia_passa(self):
+        from core.consolidacao import ao_pre_migrar, atrasados
+        self.assertEqual(atrasados(), [])
+        ao_pre_migrar(sender=None)
+
+    def test_banco_com_as_antigas_e_sem_a_consolidada_e_recusado(self):
+        from django.core.management.base import CommandError
+
+        from core.consolidacao import ao_pre_migrar, atrasados
+        self.registros.filter(app='tpu', name='0001_consolidada').delete()
+        self.registros.create(app='tpu', name='0001_initial')
+        self.assertEqual(atrasados(), ['tpu'])
+        with self.assertRaisesMessage(CommandError, 'git checkout 0bad045'):
+            ao_pre_migrar(sender=None)
+
+    def test_modulo_sem_nenhuma_migracao_aplicada_passa(self):
+        from core.consolidacao import atrasados
+        self.registros.filter(app='tpu').delete()  # banco que ainda não tem o módulo: roda a consolidada
+        self.assertEqual(atrasados(), [])

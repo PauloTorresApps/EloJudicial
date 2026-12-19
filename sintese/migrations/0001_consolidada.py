@@ -1,7 +1,8 @@
 """Estado do módulo da síntese até a 0021, numa migração só (core/docs/0004).
 
-Substitui as migrações antigas (replaces): banco que já as aplicou só registra esta como aplicada; banco
-novo roda só esta. Os cadastros que as antigas carregavam vêm de arquivos de dados a cada migrate.
+As antigas foram apagadas na etapa 2 da consolidação: um banco que não chegou a aplicar esta migração precisa
+passar antes pelo commit 0bad045 (ver core/docs/0004). Os cadastros que as antigas carregavam vêm de arquivos de
+dados a cada migrate.
 """
 
 import django.db.models.deletion
@@ -12,30 +13,6 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     initial = True
-
-    replaces = [
-        ('sintese', '0001_initial'),
-        ('sintese', '0002_unidades'),
-        ('sintese', '0003_perfis_da_execucao'),
-        ('sintese', '0004_mapeamento'),
-        ('sintese', '0005_vinculacao_e_vigencia'),
-        ('sintese', '0006_fases'),
-        ('sintese', '0007_consolidacao'),
-        ('sintese', '0008_escore'),
-        ('sintese', '0009_decisao'),
-        ('sintese', '0010_perspectiva'),
-        ('sintese', '0011_partes_da_execucao'),
-        ('sintese', '0012_vigencia_ampliada'),
-        ('sintese', '0013_intimacoes_da_execucao'),
-        ('sintese', '0014_modo_degradado'),
-        ('sintese', '0015_replay_de'),
-        ('sintese', '0016_marcado_para'),
-        ('sintese', '0017_fase_trecho'),
-        ('sintese', '0018_residuo_contexto'),
-        ('sintese', '0019_residuo_documento_nao_ingerido'),
-        ('sintese', '0020_ordem_dos_documentos_do_evento'),
-        ('sintese', '0021_resultado_do_vinculo'),
-    ]
 
     dependencies = [
         ('ingestao', '0001_consolidada'),

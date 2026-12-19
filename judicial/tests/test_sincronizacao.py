@@ -641,29 +641,6 @@ class CamposCompletosDosAvisosTests(Base):
                          ('00000000000', 'TO0000790', 12265))
         self.assertIn(['codigoMovimento', '540400415'], intimacao.parametros)
 
-    def test_migracao_preenche_os_avisos_guardados_antes(self):
-        import importlib
-
-        from django.apps import apps
-
-        from judicial.models import AvisoPendente
-
-        self.receber_avisos(Tribunal(consultarAvisosPendentes=AVISOS_3_0))
-        AvisoPendente.objects.update(destinatario_documento='', orgao_julgador_codigo='', codigo_movimento=None,
-                                     codigo_movimento_nacional=None, parametros=[])  # como antes da 0018
-        migracao = importlib.import_module('judicial.migrations.0018_campos_completos_dos_avisos')
-        migracao.preencher(apps, None)
-        intimacao = AvisoPendente.objects.get(evento=52)
-        self.assertEqual((intimacao.destinatario_documento, intimacao.destinatario_qualificacao, intimacao.orgao_julgador_codigo,
-                          intimacao.codigo_movimento, intimacao.codigo_movimento_nacional),
-                         ('00000000000', 'FIS', 'TO0000790', 540400415, 12265))
-        self.assertIn(['status', 'Aguardando Abertura'], intimacao.parametros)
-        # o 2.2.2 também (destinatário em atributos, órgão dentro do processo)
-        aviso_222 = mni.ClienteMNI222.interpretar_avisos_pendentes(AVISOS_2_2_2).avisos
-        campos = migracao._campos(next(av for av in aviso_222 if av.id == '9001').xml)
-        self.assertEqual((campos['destinatario_documento'], campos['destinatario_qualificacao'], campos['orgao_julgador_codigo']),
-                         ('04142491000166', 'JUR', '10'))
-
 
 class LimiteDosAvisosTests(Base):
     def test_resposta_maior_que_o_limite_geral_e_aceita(self):

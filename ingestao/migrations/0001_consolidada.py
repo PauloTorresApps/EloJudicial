@@ -1,7 +1,8 @@
 """Estado do módulo de ingestão até a 0010, numa migração só (core/docs/0004).
 
-Substitui as migrações antigas (replaces): banco que já as aplicou só registra esta como aplicada; banco
-novo roda só esta. Os cadastros que as antigas carregavam vêm de arquivos de dados a cada migrate.
+As antigas foram apagadas na etapa 2 da consolidação: um banco que não chegou a aplicar esta migração precisa
+passar antes pelo commit 0bad045 (ver core/docs/0004). Os cadastros que as antigas carregavam vêm de arquivos de
+dados a cada migrate.
 """
 
 import django.db.models.deletion
@@ -13,19 +14,6 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     initial = True
-
-    replaces = [
-        ('ingestao', '0001_initial'),
-        ('ingestao', '0002_arquivoingerido_evento'),
-        ('ingestao', '0003_ocr_das_paginas'),
-        ('ingestao', '0004_pagina_ilegivel'),
-        ('ingestao', '0005_arquivo_reconhecendo'),
-        ('ingestao', '0006_leituras_do_ocr'),
-        ('ingestao', '0007_sequencia_no_evento'),
-        ('ingestao', '0008_textos_da_numeracao'),
-        ('ingestao', '0009_desenho_da_pagina'),
-        ('ingestao', '0010_tipos_marcados_aplicados'),
-    ]
 
     dependencies = [
         ('judicial', '0001_consolidada'),

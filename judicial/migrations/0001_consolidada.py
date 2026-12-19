@@ -1,7 +1,8 @@
 """Estado do módulo judicial até a 0025, numa migração só (core/docs/0004).
 
-Substitui as migrações antigas (replaces): banco que já as aplicou só registra esta como aplicada; banco
-novo roda só esta. Os cadastros que as antigas carregavam vêm de arquivos de dados a cada migrate.
+As antigas foram apagadas na etapa 2 da consolidação: um banco que não chegou a aplicar esta migração precisa
+passar antes pelo commit 0bad045 (ver core/docs/0004). Os cadastros que as antigas carregavam vêm de arquivos de
+dados a cada migrate.
 """
 
 import django.db.models.deletion
@@ -14,33 +15,6 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     initial = True
-
-    replaces = [
-        ('judicial', '0001_initial'),
-        ('judicial', '0002_sistemas_iniciais'),
-        ('judicial', '0003_ambientes'),
-        ('judicial', '0004_eproc_tjto'),
-        ('judicial', '0005_preferencia'),
-        ('judicial', '0006_avisos_pendentes'),
-        ('judicial', '0007_sistemas_confirmados'),
-        ('judicial', '0008_eproc_tjmg'),
-        ('judicial', '0009_eproc_tjto_mni22'),
-        ('judicial', '0010_projudi_tjgo'),
-        ('judicial', '0011_tjsp'),
-        ('judicial', '0012_tipos_documento_marcados'),
-        ('judicial', '0013_ambiente_homologacao'),
-        ('judicial', '0014_eproc_tjto_homologacao'),
-        ('judicial', '0015_detalhes_dos_avisos'),
-        ('judicial', '0016_processos_sincronizados'),
-        ('judicial', '0017_aviso_do_processo'),
-        ('judicial', '0018_campos_completos_dos_avisos'),
-        ('judicial', '0019_avisos_todos_prazos'),
-        ('judicial', '0020_avisos_urgentes'),
-        ('judicial', '0021_abertura_de_prazo'),
-        ('judicial', '0022_sincronizacao_e_fila'),
-        ('judicial', '0024_sincronizacao_dos_avisos'),
-        ('judicial', '0025_toggle_todos_prazos_ligado'),
-    ]
 
     dependencies = [
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),

@@ -1,8 +1,9 @@
 """Estado do módulo tpu até a 0002, numa migração só (core/docs/0004). A carga inicial da TPU saiu da
 migração: vem de tpu/semente.py, a cada migrate (tpu/docs/0002).
 
-Substitui as migrações antigas (replaces): banco que já as aplicou só registra esta como aplicada; banco
-novo roda só esta. Os cadastros que as antigas carregavam vêm de arquivos de dados a cada migrate.
+As antigas foram apagadas na etapa 2 da consolidação: um banco que não chegou a aplicar esta migração precisa
+passar antes pelo commit 0bad045 (ver core/docs/0004). Os cadastros que as antigas carregavam vêm de arquivos de
+dados a cada migrate.
 """
 
 import django.db.models.deletion
@@ -13,11 +14,6 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     initial = True
-
-    replaces = [
-        ('tpu', '0001_initial'),
-        ('tpu', '0002_carga_inicial'),
-    ]
 
     dependencies = [
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),

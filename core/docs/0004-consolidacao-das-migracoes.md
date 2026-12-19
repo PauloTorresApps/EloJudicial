@@ -1,6 +1,6 @@
 # 0004. Uma migração por módulo, e nenhum dado de produto em migração
 
-- **Status:** Aceita
+- **Status:** Aceita; o momento da etapa 2 foi substituído pela [0005](0005-etapa-2-da-consolidacao-antecipada.md)
 - **Data:** 2026-12-18
 - **Origem:** escolha do responsável pelo projeto
 
