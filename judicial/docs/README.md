@@ -35,3 +35,4 @@ nem reescrita. Se mudar, uma nova decisão a substitui.
 | [0025](0025-oficio-na-marcacao-automatica.md) | Ofício (tipo 43) na marcação automática da ingestão do EPROC TJTO; Fatura continua fora | Aceita | 2026-12-18 |
 | [0026](0026-sistemas-judiciais-em-arquivo.md) | Sistemas judiciais e ambientes de toda instalação em `dados/sistemas.toml`, aplicados a cada migrate; retirada só desativa | Aceita | 2026-12-18 |
 | [0027](0027-reabrir-com-a-ultima-selecao-ingerida.md) | Reabrir o processo com a última seleção ingerida; nos eventos novos, a regra de sempre | Aceita | 2026-12-18 |
+| [0028](0028-telas-em-paralelo-e-ingestao-em-segundo-plano.md) | Gunicorn com threads (telas não travam juntas) e a ingestão cede a vez do tribunal às telas | Aceita | 2026-12-18 |

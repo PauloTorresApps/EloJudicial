@@ -58,20 +58,16 @@ reúne o que pode ser feito sem você.
 - **Pendência A6 resolvida** (2026-12-18, ADRs 0056 a 0058): a leitura vazia é pedida de novo e avisada
   (`leitura_vazia`); o anexo "complementa" a peça que o juntou; na ligação pelo modelo, os documentos do evento citado
   vêm primeiro. Nasceu das peças 81.1 e 81.2 do 5000976-87.2013.8.27.2733. Falta o teste real (item C5).
-- **Testes**: 1109, todos verdes (`docker compose exec -T web python manage.py test`).
+- **Pendência A5 decidida** (2026-12-18, `judicial/0028`): gunicorn com 8 threads por processo, para uma tela
+  esperando o tribunal não travar as outras; a ingestão cede a vez do tribunal às telas. A fila própria para a
+  sincronização e as partes na lista ficam como estão.
+- **Testes**: 1110, todos verdes (`docker compose exec -T web python manage.py test`).
 
 ---
 
 ## A. Precisa de uma decisão sua
 
-### A5. Decisões antigas de infraestrutura (ADR `judicial/docs/0004`)
-Ficaram em aberto desde o começo, e nenhuma bloqueia o uso atual:
-- uma fila própria para a sincronização dos processos, para não disputar com outras tarefas;
-- o servidor web com mais de uma tarefa ao mesmo tempo (gunicorn com threads);
-- a ingestão de documentos ceder a vez às telas, quando o tribunal está lento;
-- quantas partes mostrar na lista de processos.
-- **O que preciso de você:** dizer se algum desses incomoda no uso. O que não incomoda pode ficar como está.
-  (Ainda sem resposta.)
+Nada pendente neste momento. A A5 foi decidida em 2026-12-18 (`judicial/docs/0028`).
 
 ---
 
@@ -151,6 +147,8 @@ Itens que funcionam em homologação, mas ainda não foram vistos em produção.
 - nomes sequenciais dos arquivos baixados (ADR `ingestao/0023`);
 - marcação do processo baixado (`judicial/0021`): abrir um processo baixado que tenha sentença ou extinção e
   conferir a linha que explica a marcação e os documentos marcados (neste banco não há nenhum assim);
+- telas em paralelo e ingestão em segundo plano (`judicial/0028`): em produção, depois de reconstruir a imagem do
+  `web`, abrir processos enquanto uma ingestão grande baixa documentos;
 - reingestão sem baixar de novo o que já foi baixado (ADR `ingestao/0025`): ingerir um documento, depois ingerir
   de novo junto com outro, e confirmar que o primeiro aparece pronto na hora.
 

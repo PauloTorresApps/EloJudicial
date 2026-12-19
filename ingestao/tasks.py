@@ -34,7 +34,6 @@ logger = logging.getLogger(__name__)
 Situacao = ArquivoIngerido.Situacao
 
 TENTATIVAS = 3  # falhas de comunicação com o tribunal: tenta de novo, com espera crescente
-ESPERA_TRIBUNAL = 3 * 60  # segundos pela vez do tribunal (judicial.limitador); depois, nova tentativa
 # Páginas lidas por tarefa de OCR; o resto do arquivo segue numa nova tarefa, no fim da fila (docs/0021).
 # 50 páginas levam ~5 min no pior caso (~5,5 s cada, docs/0019), longe do visibility_timeout de 2 h.
 PAGINAS_POR_TAREFA = 50
@@ -73,7 +72,7 @@ def ingerir_lote(self, lote_id, arquivos_ids):
                 'A senha do sistema expirou ou não foi informada. Informe-a e retome o lote.')
         return
 
-    with limitador.paciencia(ESPERA_TRIBUNAL):  # em segundo plano pode esperar mais pela vez do tribunal
+    with limitador.segundo_plano():  # cede a vez às telas e espera por ela (judicial/docs/0028)
         restantes, exc = _baixar(lote, senha_hash, arquivos)
     if not restantes:
         return

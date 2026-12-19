@@ -114,7 +114,9 @@ consultando avisos?"
 4. **Gunicorn com threads** (por exemplo `--workers 3 --threads 8`), para que telas esperando o tribunal
    não travem o site. O código já usa o Redis para as travas e não depende de estado em memória.
 
-As propostas 3 e 4 continuam aguardando decisão.
+As propostas 3 e 4 continuavam aguardando decisão. Em 2026-12-18, a 4 foi aceita, junto com a ingestão em
+segundo plano ([0028](0028-telas-em-paralelo-e-ingestao-em-segundo-plano.md)); a 3 e a quantidade de partes na lista
+ficam como estão, porque não incomodam no uso.
 
 ## Decisão: a tela tem prioridade (2026-12-01)
 
@@ -141,7 +143,8 @@ processo, o processo deverá ser consultado e carregado."
      fila termina, o processo está sincronizado há menos de uma hora e aparece do banco, sem nova
      requisição.
 3. A ingestão de documentos (`ingestao/tasks.py`) **não** entrou no segundo plano: ela continua
-   disputando a vez com as telas, como antes. Incluí-la é uma decisão à parte.
+   disputando a vez com as telas, como antes. Incluí-la é uma decisão à parte. (Incluída em 2026-12-18, pela
+   [0028](0028-telas-em-paralelo-e-ingestao-em-segundo-plano.md).)
 
 ## Decisão: uma fila por tribunal (2026-12-01)
 

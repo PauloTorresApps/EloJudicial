@@ -129,6 +129,20 @@ class IngestaoTests(ArmazenamentoTemporario, Base):
         self.assertContains(resp, f'action="{reverse("ingestao:ingerir", args=[self.eproc.pk, self.amb1.pk, NUMERO])}"')
         self.assertContains(resp, 'form="form-ingestao"')
 
+    def test_download_cede_a_vez_as_telas(self):
+        """judicial/docs/0028: a ingestão roda no segundo plano do limitador, como a fila de sincronização."""
+        from judicial import limitador
+        vistos = []
+
+        def consultar(ids, **_):
+            vistos.append((limitador.em_segundo_plano(), limitador._espera_maxima.get()))
+            return tribunal_lote(ids)
+
+        self.exibir_processo()
+        self.ingerir(['d1'], consultar=consultar)
+        self.assertEqual(vistos, [(True, limitador.ESPERA_SEGUNDO_PLANO)])
+        self.assertFalse(limitador.em_segundo_plano())  # fora da tarefa, volta a ser tela
+
     def test_ingere_os_marcados_guarda_o_original_e_extrai_o_texto(self):
         self.exibir_processo()
         resp, consultar = self.ingerir(['d1', 'd3', 'd1', 'inexistente'])
