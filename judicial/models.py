@@ -134,6 +134,25 @@ class TipoDocumentoMarcado(models.Model):
         return f'{self.codigo} — {self.descricao}' if self.descricao else self.codigo
 
 
+class CadastroAplicado(models.Model):
+    """Sistema ou ambiente que judicial/dados/sistemas.toml já criou ou encontrou (judicial/docs/0026).
+
+    Guarda o que o arquivo ofereceu: o que alguém apagou ou corrigiu no admin não é refeito na próxima aplicação, e
+    o que sai do arquivo é desativado só se foi o arquivo que o ofereceu.
+    """
+
+    chave = models.CharField('chave', max_length=400, unique=True,
+                             help_text='"sistema:<nome>" ou "ambiente:<sistema>:<descrição>", em minúsculas.')
+    aplicado_em = models.DateTimeField('aplicado em', auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'cadastro aplicado pelo arquivo'
+        verbose_name_plural = 'cadastros aplicados pelo arquivo'
+
+    def __str__(self):
+        return self.chave
+
+
 class Credencial(models.Model):
     usuario = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE,

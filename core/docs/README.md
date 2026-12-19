@@ -11,3 +11,4 @@ nem reescrita. Se mudar, uma nova decisão a substitui.
 | [0001](0001-configuracao-falha-fechada.md) | Configuração que falha fechada: sem chave nem depuração de reserva | Aceita | 2026-12-08 |
 | [0002](0002-registro-de-logins-recusados-e-alertas.md) | Registro de logins recusados e alerta por e-mail (ADMINS) | Aceita | 2026-12-08 |
 | [0003](0003-limite-de-envios-nos-formularios-de-conta.md) | Limite de envios nos formulários de conta, no nginx (10/min por IP) | Aceita | 2026-12-09 |
+| [0004](0004-consolidacao-das-migracoes.md) | Uma migração por módulo (consolidada em duas etapas) e nenhum dado de produto em migração | Aceita | 2026-12-18 |

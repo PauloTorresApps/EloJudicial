@@ -167,7 +167,10 @@ Itens que funcionam em homologação, mas ainda não foram vistos em produção.
 
 ## F. O que posso fazer sem você
 
-- Nada pendente. O gabarito do caso 5 já proíbe o "não foi lida na íntegra" (commit de 2026-12-11).
+- **Etapa 2 da consolidação das migrações** (ADR `core/docs/0004`): depois que o computador do trabalho fizer o
+  `pull` e o `migrate` da etapa 1 (o `showmigrations` mostra `0001_consolidada` aplicada em `judicial`, `ingestao`,
+  `sintese` e `tpu`), apagar as migrações antigas desses módulos, tirar a lista `replaces` das consolidadas e
+  apontar a `judicial` 0002 só para a consolidada. Até lá, não editar as migrações antigas.
 
 ---
 

@@ -1,0 +1,205 @@
+
+# Sistemas judiciais e ambientes cadastrados em toda instalação (judicial/docs/0026).
+#
+# Uma tabela por sistema, pelo nome. Campos do sistema: descricao, url (portal, opcional), ativo (padrão true).
+# Cada ambiente: ordem, descricao, url (o WSDL do serviço), homologacao e ativo (padrões false e true).
+#
+# Vale a cada `migrate` (ou `manage.py aplicar_sistemas`): sistema ou ambiente novo aqui é criado (se já existe com o
+# mesmo nome, ou o ambiente com a mesma descrição ou URL, fica como está). O admin manda no cadastro depois disso:
+# o que se corrige ou apaga lá não é refeito. Sistema ou ambiente retirado daqui é desativado, nunca apagado, porque
+# leva consigo credenciais, processos e avisos.
+
+# Fonte: planilha "Endpoints MNI — Tribunais do Brasil" (pesquisa de 13/11/2026), situação "Confirmado".
+# Endereço não testado ao vivo na carga: teste o WSDL antes de usar.
+["EPROC TJM-RS"]
+descricao = "eproc do Tribunal de Justiça Militar do Estado do Rio Grande do Sul (MNI 2.2)"
+ambientes = [
+    { ordem = 1, descricao = "1º Grau", url = "https://eproc1g.tjmrs.jus.br/eproc/wsdl.php?srv=intercomunicacao2.2" },
+    { ordem = 2, descricao = "2º Grau", url = "https://eproc2g.tjmrs.jus.br/eproc/wsdl.php?srv=intercomunicacao2.2" },
+]
+
+# Na planilha aparecia como "Padrão (não confirmado)". Os WSDLs foram baixados e interpretados em
+# 14/11/2026: MNI 3.0, com o serviço em eproc1g-ws / eproc2g-ws, como no TJTO.
+["EPROC TJMG"]
+descricao = "eproc do Tribunal de Justiça do Estado de Minas Gerais"
+ambientes = [
+    { ordem = 1, descricao = "1º Grau", url = "https://eproc1g.tjmg.jus.br/eproc/wsdl.php?srv=intercomunicacao3.0" },
+    { ordem = 2, descricao = "2º Grau", url = "https://eproc2g.tjmg.jus.br/eproc/wsdl.php?srv=intercomunicacao3.0" },
+]
+
+# WSDL interpretado em 16/11/2026, servido por wsdl.php (controlador_ws.php é o endpoint SOAP e responde
+# vazio a GET). Os serviços ficam nos hosts eproc1gws e eproc2gws.
+["EPROC TJSP"]
+descricao = "eproc do Tribunal de Justiça do Estado de São Paulo (MNI 2.2.2)"
+ambientes = [
+    { ordem = 1, descricao = "1º Grau", url = "https://eproc1g.tjsp.jus.br/eproc/wsdl.php?srv=intercomunicacao2.2" },
+    { ordem = 2, descricao = "2º Grau", url = "https://eproc2g.tjsp.jus.br/eproc/wsdl.php?srv=intercomunicacao2.2" },
+]
+
+# Publica as duas versões do MNI. Os WSDLs da 2.2 foram validados em 14/11/2026 e a autenticação e a
+# consulta de avisos, testadas com uma credencial real; mesma credencial dos ambientes 3.0.
+# Homologação (MNI 3.0) validada em 25/11/2026; fica oculta quando ELOJUDICIAL_PRODUCAO=True.
+["EPROC TJTO"]
+descricao = "eproc do Tribunal de Justiça do Estado do Tocantins"
+ambientes = [
+    { ordem = 1, descricao = "1º Grau", url = "https://eproc1g-ws.tjto.jus.br/eprocV2_prod_1grau/wsdl.php?srv=intercomunicacao3.0" },
+    { ordem = 2, descricao = "2º Grau", url = "https://eproc2g-ws.tjto.jus.br/eprocV2_prod_2grau/wsdl.php?srv=intercomunicacao3.0" },
+    { ordem = 3, descricao = "1º Grau (MNI 2.2)", url = "https://eproc1g-ws.tjto.jus.br/eprocV2_prod_1grau/wsdl.php?srv=intercomunicacao2.2" },
+    { ordem = 4, descricao = "2º Grau (MNI 2.2)", url = "https://eproc2g-ws.tjto.jus.br/eprocV2_prod_2grau/wsdl.php?srv=intercomunicacao2.2" },
+    { ordem = 10, descricao = "1º Grau (Homologação)", url = "https://eproc1g.hmlg.tjto.jus.br/eproc1g-homolog/wsdl.php?srv=intercomunicacao3.0", homologacao = true },
+    { ordem = 11, descricao = "2º Grau (Homologação)", url = "https://eproc2g.hmlg.tjto.jus.br/eproc2g-homolog/wsdl.php?srv=intercomunicacao3.0", homologacao = true },
+]
+
+# Fonte: planilha "Endpoints MNI — Tribunais do Brasil" (pesquisa de 13/11/2026), situação "Confirmado".
+# Endereço não testado ao vivo na carga: teste o WSDL antes de usar.
+["ESAJ TJAM"]
+descricao = "e-SAJ do Tribunal de Justiça do Estado do Amazonas (MNI 2.2.2)"
+ambientes = [
+    { ordem = 1, descricao = "1º e 2º Grau", url = "https://consultasaj.tjam.jus.br/mniws/servico-intercomunicacao-2.2.2/intercomunicacao?wsdl" },
+]
+
+# WSDL interpretado em 16/11/2026. Como no TJAM, um único endereço (mniws) atende 1º e 2º grau; o
+# caminho mniws2 responde 404.
+["ESAJ TJSP"]
+descricao = "e-SAJ do Tribunal de Justiça do Estado de São Paulo (MNI 2.2.2)"
+ambientes = [
+    { ordem = 1, descricao = "1º e 2º Grau", url = "https://esaj.tjsp.jus.br/mniws/servico-intercomunicacao-2.2.2/intercomunicacao?wsdl" },
+]
+
+# WSDL em arquivo único. Equivalente, com imports externos: https://www12.tjrj.jus.br/MNI/Servico.svc?wsdl
+# Fonte: planilha "Endpoints MNI — Tribunais do Brasil" (pesquisa de 13/11/2026), situação "Confirmado".
+# Endereço não testado ao vivo na carga: teste o WSDL antes de usar.
+["MNI TJRJ"]
+descricao = "Serviço MNI próprio do Tribunal de Justiça do Estado do Rio de Janeiro (MNI 2.2.2)"
+ambientes = [
+    { ordem = 1, descricao = "1º e 2º Grau", url = "https://www12.tjrj.jus.br/MNI/Servico.svc?singleWsdl" },
+]
+
+# Fonte: planilha "Endpoints MNI — Tribunais do Brasil" (pesquisa de 13/11/2026), situação "Confirmado".
+# Endereço não testado ao vivo na carga: teste o WSDL antes de usar.
+["PJE TJBA"]
+descricao = "PJe do Tribunal de Justiça do Estado da Bahia (MNI 2.2.2)"
+ambientes = [
+    { ordem = 1, descricao = "1º Grau", url = "https://pje1g-mni.tjba.jus.br/pje/intercomunicacao?wsdl" },
+    { ordem = 2, descricao = "2º Grau", url = "https://pje2g-mni.tjba.jus.br/pje/intercomunicacao?wsdl" },
+]
+
+# Fonte: planilha "Endpoints MNI — Tribunais do Brasil" (pesquisa de 13/11/2026), situação "Confirmado".
+# Endereço não testado ao vivo na carga: teste o WSDL antes de usar.
+["PJE TJES"]
+descricao = "PJe do Tribunal de Justiça do Estado do Espírito Santo (MNI 2.2.2)"
+ambientes = [
+    { ordem = 1, descricao = "1º Grau", url = "https://pje.tjes.jus.br/pje/intercomunicacao?wsdl" },
+]
+
+# Fonte: planilha "Endpoints MNI — Tribunais do Brasil" (pesquisa de 13/11/2026), situação "Confirmado".
+# Endereço não testado ao vivo na carga: teste o WSDL antes de usar.
+["PJE TJMA"]
+descricao = "PJe do Tribunal de Justiça do Estado do Maranhão (MNI 2.2.3)"
+ambientes = [
+    { ordem = 1, descricao = "1º Grau", url = "https://pje.tjma.jus.br/pje/intercomunicacao/v223?wsdl" },
+    { ordem = 2, descricao = "2º Grau", url = "https://pje2.tjma.jus.br/pje2g/intercomunicacao/v223?wsdl" },
+]
+
+# Fonte: planilha "Endpoints MNI — Tribunais do Brasil" (pesquisa de 13/11/2026), situação "Confirmado".
+# Endereço não testado ao vivo na carga: teste o WSDL antes de usar.
+["PJE TJPE"]
+descricao = "PJe do Tribunal de Justiça do Estado de Pernambuco (MNI 2.2.2)"
+ambientes = [
+    { ordem = 1, descricao = "1º Grau", url = "https://pjemni.app.tjpe.jus.br/1g/servico-intercomunicacao-2.2.2?wsdl" },
+    { ordem = 2, descricao = "2º Grau", url = "https://pjemni.app.tjpe.jus.br/2g/servico-intercomunicacao-2.2.2?wsdl" },
+]
+
+# Fonte: planilha "Endpoints MNI — Tribunais do Brasil" (pesquisa de 13/11/2026), situação "Confirmado".
+# Endereço não testado ao vivo na carga: teste o WSDL antes de usar.
+["PJE TJPI"]
+descricao = "PJe do Tribunal de Justiça do Estado do Piauí (MNI 2.2.2)"
+ambientes = [
+    { ordem = 1, descricao = "1º Grau", url = "https://pje.tjpi.jus.br/1g/intercomunicacao?wsdl" },
+    { ordem = 2, descricao = "2º Grau", url = "https://pje.tjpi.jus.br/2g/intercomunicacao?wsdl" },
+]
+
+# Fonte: planilha "Endpoints MNI — Tribunais do Brasil" (pesquisa de 13/11/2026), situação "Confirmado".
+# Endereço não testado ao vivo na carga: teste o WSDL antes de usar.
+["PJE TRE-DF"]
+descricao = "PJe do Tribunal Regional Eleitoral do Distrito Federal (MNI 2.2.2)"
+ambientes = [
+    { ordem = 1, descricao = "1º Grau (zonas eleitorais)", url = "https://pje1g-df.tse.jus.br/pje/intercomunicacao?wsdl" },
+    { ordem = 2, descricao = "2º Grau", url = "https://pje.tre-df.jus.br/pje/intercomunicacao?wsdl" },
+]
+
+# Fonte: planilha "Endpoints MNI — Tribunais do Brasil" (pesquisa de 13/11/2026), situação "Confirmado".
+# Endereço não testado ao vivo na carga: teste o WSDL antes de usar.
+["PJE TRF1"]
+descricao = "PJe do Tribunal Regional Federal da 1ª Região (MNI 2.2.3)"
+ambientes = [
+    { ordem = 1, descricao = "1º Grau", url = "https://pje1g.trf1.jus.br/pje/intercomunicacao/v223?wsdl" },
+    { ordem = 2, descricao = "2º Grau", url = "https://pje2g.trf1.jus.br/pje/intercomunicacao/v223?wsdl" },
+]
+
+# Fonte: planilha "Endpoints MNI — Tribunais do Brasil" (pesquisa de 13/11/2026), situação "Confirmado".
+# Endereço não testado ao vivo na carga: teste o WSDL antes de usar.
+["PJE-JT TRT1"]
+descricao = "PJe da Justiça do Trabalho — TRT da 1ª Região"
+ambientes = [
+    { ordem = 1, descricao = "1º e 2º Grau", url = "https://pje.trt1.jus.br/pje-integracao-api/mni300/intercomunicacao?wsdl" },
+]
+
+# Fonte: planilha "Endpoints MNI — Tribunais do Brasil" (pesquisa de 13/11/2026), situação "Confirmado".
+# Endereço não testado ao vivo na carga: teste o WSDL antes de usar.
+["PJE-JT TRT15"]
+descricao = "PJe da Justiça do Trabalho — TRT da 15ª Região"
+ambientes = [
+    { ordem = 1, descricao = "1º e 2º Grau", url = "https://pje.trt15.jus.br/pje-integracao-api/mni300/intercomunicacao?wsdl" },
+]
+
+# Fonte: planilha "Endpoints MNI — Tribunais do Brasil" (pesquisa de 13/11/2026), situação "Confirmado".
+# Endereço não testado ao vivo na carga: teste o WSDL antes de usar.
+["PJE-JT TRT6"]
+descricao = "PJe da Justiça do Trabalho — TRT da 6ª Região"
+ambientes = [
+    { ordem = 1, descricao = "1º e 2º Grau", url = "https://pje.trt6.jus.br/pje-integracao-api/mni300/intercomunicacao?wsdl" },
+]
+
+# Cadastro genérico da carga inicial, sem ambientes.
+["PJe"]
+descricao = "Processo Judicial Eletrônico (CNJ)"
+
+# Cadastro genérico da carga inicial, sem ambientes.
+["PROJUD"]
+descricao = "Processo Judicial Digital"
+
+# Webservice de consulta processual do Projudi, não é o contrato MNI: fica inativo.
+# Fonte: planilha "Endpoints MNI — Tribunais do Brasil" (pesquisa de 13/11/2026), situação "Confirmado".
+# Endereço não testado ao vivo na carga: teste o WSDL antes de usar.
+["PROJUDI TJAM"]
+descricao = "Projudi do Tribunal de Justiça do Estado do Amazonas (webservice próprio, não MNI)"
+ativo = false
+ambientes = [
+    { ordem = 1, descricao = "1º e 2º Grau", url = "https://projudi.tjam.jus.br/projudi/webservices/consultaProcessualWebService?wsdl" },
+]
+
+# WSDL interpretado em 16/11/2026, serviço em https://projudi.tjgo.jus.br/IntercomunicacaoService; um
+# endereço atende 1º e 2º grau. Publica também a operação própria consultarRelatorioDeIntimacoesTJGO.
+["PROJUDI TJGO"]
+descricao = "Projudi do Tribunal de Justiça do Estado de Goiás (MNI 2.2.2)"
+ambientes = [
+    { ordem = 1, descricao = "1º e 2º Grau", url = "https://projudi.tjgo.jus.br/IntercomunicacaoService?WSDL" },
+]
+
+# Fonte: planilha "Endpoints MNI — Tribunais do Brasil" (pesquisa de 13/11/2026), situação "Confirmado".
+# Endereço não testado ao vivo na carga: teste o WSDL antes de usar.
+["PROJUDI TJPR"]
+descricao = "Projudi do Tribunal de Justiça do Estado do Paraná (MNI 2.2.2)"
+ambientes = [
+    { ordem = 1, descricao = "1º Grau", url = "https://projudi.tjpr.jus.br/projudi_consulta/webservices/projudiIntercomunicacaoWebService222?wsdl" },
+    { ordem = 2, descricao = "2º Grau", url = "https://projudi.tjpr.jus.br/projudi_consulta/webservices/projudiIntercomunicacaoWebService2G222?wsdl" },
+]
+
+# Fonte: planilha "Endpoints MNI — Tribunais do Brasil" (pesquisa de 13/11/2026), situação "Confirmado".
+# Endereço não testado ao vivo na carga: teste o WSDL antes de usar.
+["STF"]
+descricao = "Sistema próprio do Supremo Tribunal Federal (MNI 2.2.2)"
+ambientes = [
+    { ordem = 1, descricao = "Grau único", url = "https://ws.stf.jus.br/servico-intercomunicacao-2.2.2/intercomunicacao?wsdl" },
+]
