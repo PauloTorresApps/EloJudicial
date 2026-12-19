@@ -18,8 +18,8 @@ from .arquivos import nome_de_arquivo
 from .models import AvisoPendente, Parte as ParteGravada, Processo as ProcessoGravado, ProcessoAssunto
 from .preferencias import ambiente_padrao, avisos_todos_prazos, definir_avisos_todos_prazos
 from . import chaves_processo
-from .selecao_documentos import (documentos_da_tabela, lembrar_documentos, selecao_do_baixado, selecao_inicial,
-                                 selecao_sugerida,
+from .selecao_documentos import (documentos_da_tabela, lembrar_documentos, selecao_anterior, selecao_da_ultima_ingestao,
+                                 selecao_do_baixado, selecao_inicial, selecao_sugerida,
                                  sugestao)
 from .avisos import (
     agrupar_urgentes, avisos_guardados, chave_do_processo, filtrar_por_prazo, resumir_audiencias, resumir_prazos,
@@ -68,8 +68,10 @@ def numero_valido(numero):
 
 
 def _marcar(request):
-    """?marcar=sugestao: a seleção sugerida por outro módulo (atualização da síntese, judicial/docs/0019)."""
-    return 'sugestao' if request.GET.get('marcar') == 'sugestao' else ''
+    """?marcar=sugestao: a seleção sugerida por outro módulo (atualização da síntese, judicial/docs/0019);
+    ?marcar=tipo: a regra de sempre, sem a última seleção ingerida (judicial/docs/0027)."""
+    valor = request.GET.get('marcar')
+    return valor if valor in ('sugestao', 'tipo') else ''
 
 
 def processo(request, sistema_pk, pk, numero):
@@ -139,12 +141,16 @@ def processo_dados(request, sistema_pk, pk, numero):
             if not resultado.processo.numero:
                 resultado.processo.numero = numero
             documentos = documentos_da_tabela(resultado.processo)
-            if contexto['marcar'] and (sugerida := sugestao(request.user, ambiente, numero)) is not None:
+            if contexto['marcar'] == 'sugestao' and (sugerida := sugestao(request.user, ambiente, numero)) is not None:
                 contexto.update(selecao_sugerida(documentos, sugerida))
             else:
                 marcados = sistema.codigos_marcados()
-                contexto.update(selecao_inicial(documentos, marcados))
-                contexto.update(selecao_do_baixado(resultado.processo, documentos, marcados) or {})
+                padrao = selecao_inicial(documentos, marcados)
+                padrao.update(selecao_do_baixado(resultado.processo, documentos, marcados) or {})
+                anterior = (None if contexto['marcar'] == 'tipo'
+                            else selecao_anterior(request.user, ambiente, numero))
+                pela_ingestao = anterior and selecao_da_ultima_ingestao(resultado.processo, documentos, anterior, padrao)
+                contexto.update(pela_ingestao or padrao)
             lembrar_documentos(request.user, ambiente, numero, documentos)
         if mni.falha_de_autenticacao(resultado):
             senhas.esquecer(request, sistema)

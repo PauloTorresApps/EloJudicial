@@ -3,7 +3,8 @@
 Cada documento (inclusive vinculado) tem um toggle, que vem marcado quando o tipo local
 do documento está na lista do sistema judicial (ver TipoDocumentoMarcado). Os marcados
 podem ser enviados para a ingestão (app ingestao). No processo baixado, vêm marcados só os do
-começo e os do fim (judicial/docs/0021); na atualização da síntese, os sugeridos (judicial/docs/0019).
+começo e os do fim (judicial/docs/0021); na atualização da síntese, os sugeridos (judicial/docs/0019). No processo
+já ingerido, a última seleção ingerida e, nos eventos novos, a regra de sempre (judicial/docs/0027).
 """
 
 import tomllib
@@ -101,6 +102,53 @@ def selecao_do_baixado(processo, documentos, codigos_marcados: set[str]) -> dict
         'total_arquivos': len(documentos),
         'baixado': {'inicio_evento': primeiro, 'inicio': len(inicio), 'desde_evento': desde, 'fim': len(fim - inicio),
                     'baixa_evento': baixa},
+    }
+
+
+# --- última seleção ingerida (judicial/docs/0027) ------------------------------------------
+# Reaberto um processo já ingerido, vêm marcados os documentos da última ingestão do usuário (o que ele escolheu,
+# inclusive o que marcou à mão e o que desmarcou) e, nos eventos que apareceram depois dela, os da regra de sempre
+# (tipo ou processo baixado). Quem sabe o que foi ingerido é a ingestão: ela registra aqui a função que informa
+# (registrar_selecao_anterior), e o judicial continua sem depender dela.
+
+_FONTES_DA_SELECAO_ANTERIOR = []
+
+
+def registrar_selecao_anterior(funcao):
+    """`funcao(usuario, ambiente, numero)` devolve {'ids': ids ingeridos, 'em': quando} da última ingestão, ou None."""
+    if funcao not in _FONTES_DA_SELECAO_ANTERIOR:
+        _FONTES_DA_SELECAO_ANTERIOR.append(funcao)
+
+
+def selecao_anterior(usuario, ambiente, numero):
+    for funcao in _FONTES_DA_SELECAO_ANTERIOR:
+        if (anterior := funcao(usuario, ambiente, numero)) is not None:
+            return anterior
+    return None
+
+
+def _evento_novo(movimento, desde):
+    return movimento.data_hora is not None and movimento.data_hora > desde
+
+
+def selecao_da_ultima_ingestao(processo, documentos, anterior, padrao: dict) -> dict | None:
+    """Como selecao_inicial, pela última seleção ingerida (`anterior`, de selecao_anterior). `padrao`: a seleção de
+    sempre (tipo ou processo baixado), que vale nos eventos registrados depois da ingestão. None se nenhum documento
+    da ingestão está na tabela (outro processo com o mesmo número, ou tabela trocada): fica a seleção de sempre."""
+    ids = set(anterior['ids'])
+    mantidos = {d.id for d in documentos if d.id in ids}
+    if not mantidos:
+        return None
+    eventos_novos = {m.numero for m in processo.movimentos if _evento_novo(m, anterior['em'])}
+    novos = {d.id for d in documentos if d.evento in eventos_novos and d.id in padrao.get('documentos_marcados', ())}
+    novos -= mantidos
+    marcados = mantidos | novos
+    return {
+        'documentos_marcados': marcados,
+        'arquivos_selecionados': sum(1 for d in documentos if d.id in marcados),
+        'total_arquivos': len(documentos),
+        'anterior': {'em': anterior['em'], 'mantidos': len(mantidos), 'novos': len(novos),
+                     'eventos_novos': len(eventos_novos)},
     }
 
 

@@ -34,3 +34,4 @@ nem reescrita. Se mudar, uma nova decisão a substitui.
 | [0024](0024-captura-dos-hashes-com-prazo.md) | Captura dos hashes só vale até 2 minutos depois da gravação | Aceita | 2026-12-18 |
 | [0025](0025-oficio-na-marcacao-automatica.md) | Ofício (tipo 43) na marcação automática da ingestão do EPROC TJTO; Fatura continua fora | Aceita | 2026-12-18 |
 | [0026](0026-sistemas-judiciais-em-arquivo.md) | Sistemas judiciais e ambientes de toda instalação em `dados/sistemas.toml`, aplicados a cada migrate; retirada só desativa | Aceita | 2026-12-18 |
+| [0027](0027-reabrir-com-a-ultima-selecao-ingerida.md) | Reabrir o processo com a última seleção ingerida; nos eventos novos, a regra de sempre | Aceita | 2026-12-18 |

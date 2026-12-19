@@ -184,6 +184,14 @@
                     <span>{% if sugestao.citados %}Para a síntese ter o que as peças citam: {{ sugestao.citados }} documento{{ sugestao.citados|pluralize }} citado{{ sugestao.citados|pluralize }} e ainda não ingerido{{ sugestao.citados|pluralize }}{% if sugestao.novos %}, {{ sugestao.novos }} novo{{ sugestao.novos|pluralize }} (eventos depois do {{ sugestao.desde_evento }}){% endif %} e os {{ sugestao.mantidos }} que ela já considera. Os já baixados não são pedidos de novo ao tribunal.{% elif sugestao.novos %}Para atualizar a síntese: {{ sugestao.novos }} documento{{ sugestao.novos|pluralize }} novo{{ sugestao.novos|pluralize }} (eventos depois do {{ sugestao.desde_evento }}) e os {{ sugestao.mantidos }} que ela já considera. Os já baixados não são pedidos de novo ao tribunal.{% else %}Nenhum documento depois do evento {{ sugestao.desde_evento }}, o último que a síntese considera. Se o processo mudou há pouco, clique em Atualizar.{% endif %}</span>
                 </p>
             {% endif %}
+            {% if anterior %}
+                {# Processo já ingerido (judicial/docs/0027): a última seleção ingerida e, nos eventos novos, a regra de sempre. #}
+                <p class="elo-selecao-texto">
+                    <span class="material-symbols-outlined" aria-hidden="true">history</span>
+                    <span>Marcados os {{ anterior.mantidos }} documento{{ anterior.mantidos|pluralize }} da sua última ingestão ({{ anterior.em|date:"d/m/Y H:i" }}){% if anterior.novos %} e {{ anterior.novos }} de evento{{ anterior.novos|pluralize }} posterior{{ anterior.novos|pluralize:"es" }} a ela, pelo tipo{% elif anterior.eventos_novos %}; nos eventos posteriores a ela, nenhum documento de tipo marcado{% endif %}.
+                        <button type="button" class="elo-botao-texto" hx-get="{{ url_dados }}?marcar=tipo" hx-target="#processo" hx-swap="innerHTML">Usar a seleção pelo tipo</button></span>
+                </p>
+            {% endif %}
             {% if baixado %}
                 {# Processo baixado (judicial/docs/0021): começo e fim marcados; o usuário marca o que mais quiser. #}
                 <p class="elo-selecao-texto">
